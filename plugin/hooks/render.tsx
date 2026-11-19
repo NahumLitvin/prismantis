@@ -1360,6 +1360,26 @@ const treeRuns = (tree: Tree | undefined, style: Style, group: Group | undefined
   runs: tree ? { column: 0, starts: tree.starts[0]!, sizes: tree.sizes[0]! } : group,
 })
 
+const squeeze = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+export const selectionInCell = (selection: string, cell: string): string | undefined => {
+  const whole = squeeze(cell)
+  const longest = (line: string) => line.split(/│|\s{2,}/).map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length)[0]
+  const pieces = selection.split('\n').map(longest).filter((piece): piece is string => piece !== undefined)
+  if (!pieces.length) return undefined
+  return [pieces.join(' '), pieces.join('')].find(joined => whole.includes(joined))
+}
+
+const linksIn = (nodes: Inline[]): boolean => nodes.some(n => n.kind === 'link' || ((n.kind === 'code' || n.kind === 'path') && n.href !== undefined) || ('children' in n && linksIn(n.children)))
+
+const pressToCopy = (el: ElementTable, style: Style, whole: Inline[], key: string, cell: string, text: RenderElement): RenderElement => {
+  const value = inlineText(whole).trim()
+  const copyCell = style.copyCell
+  if (!copyCell || !value || linksIn(whole)) return text
+  const { Button } = el
+  return <Button key={key} plain label={value} hover={{ scope: `cell:${style.noteKey ?? ''}:${cell}`, inverse: true }} onPress={press => copyCell(value, press.surface)}>{text}</Button>
+}
+
 const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kind: 'table' }>, columns: number, key: string, rtl: boolean, tip?: Tip) => {
   const { Box, Text } = el
   const t = style.theme
@@ -1435,7 +1455,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
     return <Text key={k}>{renderInline(el, style, terminalLine(parts), k)}</Text>
   }
 
-  const row = (cells: Inline[][], k: string, isHeader: boolean, border: (k: string, text: string) => RenderElement = bar, at?: number, whole = cells) => drawsTextRows(style, rtl) ? terminalRow(cells, k, isHeader) : (
+  const row = (cells: Inline[][], k: string, isHeader: boolean, border: (k: string, text: string) => RenderElement = bar, at?: number, whole = cells, cellKey = k) => drawsTextRows(style, rtl) ? terminalRow(cells, k, isHeader) : (
     <Box key={k} flexDirection="row" columnGap={columnGap} alignItems="stretch" {...laidLine(style)}>
       {!box && lead(k)}
       {box && border(`${k}.l`, wall('│ '))}
@@ -1453,7 +1473,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
               ?? (isHeader
                 ? <Text bold color={t.tableHeader}>{style.gridFace || runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
                 : mirror && inlineText(content).trim() === '' ? <Text>{' '.repeat(w)}</Text>
-                : <Text {...face}>{renderInline(el, style, runs, `${k}.${c}`, numberFace)}</Text>)}
+                : pressToCopy(el, style, whole[c]!, `${k}.${c}.copy`, `${cellKey}.${c}`, <Text {...face}>{renderInline(el, style, runs, `${k}.${c}`, numberFace)}</Text>))}
           </Box>
         )
         return [i > 0 && (box ? border(`${k}.${c}s`, wall(' │ ')) : spacer(`${k}.${c}g`)), cellBox]
@@ -1471,7 +1491,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       return wrapInline(isHeader ? headerRuns(content) : content, w)
     })
     return Array.from({ length: Math.max(...wrapped.map(l => l.length)) }, (_, i) =>
-      row(wrapped.map(l => l[i] ?? []), `${k}.${i}`, isHeader, undefined, at, cells))
+      row(wrapped.map(l => l[i] ?? []), `${k}.${i}`, isHeader, undefined, at, cells, k))
   }
 
   if (box) {

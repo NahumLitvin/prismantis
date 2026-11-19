@@ -77,6 +77,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `copyButtonStyle` | `dim`, `inline`, `hover` | `dim` |
 | `textCopyButtons` | `true`, `false` | `true` |
 | `sectionCopyButtons` | `true`, `false` | `false` |
+| `cellCopy` | `true` (press a table cell to copy its text), `false` | `false` |
 | `promptCopyButtons` | `true`, `false` | `false` |
 | `diagramOpen` | `true` (on macOS with Claude Code 2.1.333+, a `⤢ open` button on mermaid diagrams opens them in the browser, see [Diagrams](diagrams.md#open-a-diagram-in-the-browser)), `false` | `false` |
 | `diagramHints` | `true`, `false` | `true` |

@@ -707,6 +707,12 @@
       "description": "Put a copy button on each heading that copies its section as markdown: every block under it up to the next heading of the same or a higher level. A heading whose section is empty, or is one block that has its own button, gets none. Needs copyButtons on.",
       "default": false
     },
+    "cellCopy": {
+      "type": "boolean",
+      "title": "Copy a table cell by pressing it",
+      "description": "Press a table cell to copy its text, the whole cell even when it wraps over several lines. Header cells and cells with a link stay as they are.",
+      "default": false
+    },
     "promptCopyButtons": {
       "type": "boolean",
       "title": "Copy buttons on your prompts",

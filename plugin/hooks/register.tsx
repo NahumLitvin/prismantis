@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, selectionInCell, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, ORCA_IMAGES_OFF, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -752,6 +752,18 @@ const folder = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolv
 
 const copies = { last: 0, pending: 0, queue: Promise.resolve() as Promise<unknown> }
 
+const usedSelection = { last: '' }
+
+const selectedPart = async ($: EngineInterface, cell: string, id: string | undefined): Promise<string | undefined> => {
+  if (id === undefined) return undefined
+  const selected = await $.ui.selection().catch(() => undefined)
+  if (!selected || selected.requestId !== id) return undefined
+  const seen = `${id}\n${selected.text}`
+  const part = seen === usedSelection.last ? undefined : selectionInCell(selected.text, cell)
+  if (part) usedSelection.last = seen
+  return part
+}
+
 const lastCopy = (run: () => Promise<string>): Promise<string | null> => {
   const turn = ++copies.last
   const done = copies.pending ? copies.queue.then(() => (turn === copies.last ? run() : null)) : run()
@@ -838,7 +850,12 @@ const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['
     }
   }
   const tip = notes?.press ? noteTip(blocks, text => void $.ui.toast(text)) : undefined
-  const elements = renderBlocks(el, notes ? { ...style, noteKey: instanceKey(notes.id) } : style, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)
+  const copyCell = (text: string, surface: RenderSurface) => void selectedPart($, text, notes?.id)
+    .then(part => lastCopy(() => copyNow($, style, part ?? text, surface)).then(said => said && $.ui.toast(part && said === 'Copied' ? 'Copied selection' : said)))
+    .catch(() => $.ui.toast('Copy failed'))
+  const noted = notes ? { ...style, noteKey: instanceKey(notes.id) } : style
+  const drawnStyle = style.cellCopy ? { ...noted, copyCell } : noted
+  const elements = renderBlocks(el, drawnStyle, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)
   const button = reply === undefined ? null : copy(reply, 'reply', '⧉ copy reply')
   if (!button) return elements
   return [...elements, style.copyButtonStyle === 'hover' ? replyMarker(el, button, notes?.id) : <el.Box key="reply" alignSelf="flex-end">{button}</el.Box>]

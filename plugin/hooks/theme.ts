@@ -95,6 +95,8 @@ export type Style = {
   copyButtonStyle: 'dim' | 'inline' | 'hover'
   textCopyButtons: boolean
   sectionCopyButtons: boolean
+  cellCopy: boolean
+  copyCell?: (text: string, surface: RenderSurface) => void
   promptCopyButtons: boolean
   diagramOpen: boolean
   htmlCopy: ClipboardBackend | null
@@ -226,6 +228,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     copyButtonStyle: pick(options.copyButtonStyle, ['dim', 'inline', 'hover'] as const, 'dim'),
     textCopyButtons: options.textCopyButtons !== false,
     sectionCopyButtons: options.sectionCopyButtons === true,
+    cellCopy: options.cellCopy === true,
     promptCopyButtons: options.promptCopyButtons === true,
     diagramOpen: options.diagramOpen === true,
     htmlCopy: null,

@@ -535,6 +535,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('copyButtonStyle')
   expect(showcaseText([])).toContain('textCopyButtons')
   expect(showcaseText([])).toContain('sectionCopyButtons')
+  expect(showcaseText([])).toContain('cellCopy')
   expect(showcaseText([])).toContain('promptCopyButtons')
   expect(showcaseText([])).toContain('Set `diagramOpen` in `/config` and on macOS that line and every drawn diagram get a `⤢ open` button')
   expect(showcaseText([])).toContain('each block shows a dim ⧉ instead: point at it for its buttons')
@@ -3993,6 +3994,19 @@ test('a clickable Bash-edits diff keeps its linked file title as text, since a B
   }
   expect(drawn).toBeDefined()
   expect(linkUnderButton(drawn)).toBe(false)
+})
+
+test('cellCopy leaves a table cell whose path or code span is a link as text, since a Button holds no Link', async ($, on) => {
+  const style = { ...resolveStyle({ cellCopy: true }), copyCell: () => {}, httpLinks: true, fileLinks: 'file://', pathLinks: true, home: '/home/me', cwd: '/work/app' }
+  const blocks = parse('| File | Note |\n|--|--|\n| /work/app/src/a.ts | plain |\n| `/work/app/src/b.ts` | plain |', hl)
+  on('ui.render', ($, e) => {
+    const el = $.ui.resolve(e)
+    return <el.Box flexDirection="column">{renderBlocks(el, style, blocks, 80)}</el.Box>
+  })
+  const ui = await $.ui.mount(mount(''))
+  expect((await ui.findAll({ type: 'Link' })).length).toBe(2)
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['plain', 'plain'])
+  await ui.unmount()
 })
 
 test('a <br> in a table cell parses as a line break, but not inside a code span', async () => {

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { LINUX_TABLE_COPY, MAC_IMAGE_COPY, WIN_IMAGE_COPY, WIN_TABLE_COPY, imageCommand } from '../hooks/clipboard'
 import { PRESETS } from '../hooks/presets'
+import { selectionInCell } from '../hooks/render'
 import { clipboardEnv, payloadOf, recordCopies, recordToasts, runResult, startSession } from './clipboard-env'
 
 const source = '| Name | Value |\n|--|--:|\n| **שלום** | `$(ignored)` |'
@@ -621,4 +622,111 @@ test('a Latin table copies to html with no dir', async ($, on) => {
   await ui.press({ key: 'html0' })
   expect(JSON.parse(inputs[0]!).html).toMatch(/^<table>/)
   await ui.unmount()
+})
+
+const cellNote = 'Origin certificate for the load balancer so the edge reaches the origin over HTTPS'
+const cellSource = `| Item | Note |\n|--|--|\n| cert | ${cellNote} |\n| docs | [guide](https://example.com/guide) |`
+const cellMount = { ...mount, props: { text: cellSource, isFirstOfReply: true }, viewport: { columns: 40, rows: 40 } }
+const cellButtons = async (ui: { findAll: (q: { type: string }) => Promise<{ key: string | undefined; props: Record<string, unknown> }[]> }, label: string) =>
+  (await ui.findAll({ type: 'Button' })).filter(button => button.props.label === label)
+
+test('cellCopy: pressing any line of a wrapped table cell copies the whole cell', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  const copies = recordCopies(on)
+  const toasts = recordToasts(on)
+  await startSession($, on)
+  const ui = await $.ui.mount(cellMount)
+  const lines = await cellButtons(ui, cellNote)
+  expect(lines.length).toBeGreaterThan(1)
+  await ui.press({ key: lines[lines.length - 1]!.key! })
+  expect(copies).toEqual([cellNote])
+  expect(toasts).toEqual(['Copied'])
+  await ui.unmount()
+})
+
+type CellNode = { type?: string; props?: Record<string, unknown>; hover?: { scope?: string; inverse?: boolean }; children?: unknown[] }
+const cellNodes = (node: unknown, out: CellNode[] = []): CellNode[] => {
+  if (node === null || typeof node !== 'object') return out
+  out.push(node as CellNode)
+  for (const child of (node as CellNode).children ?? []) cellNodes(child, out)
+  return out
+}
+
+test('cellCopy lights every line of a wrapped cell together under the pointer, and no other cell', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  await startSession($, on)
+  const ui = await $.ui.mount(cellMount)
+  const nodes = cellNodes(await ui.drawn())
+  const hovers = (label: string) => nodes.filter(n => n.type === 'Button' && n.props?.label === label).map(n => n.hover ?? (n.props?.hover as CellNode['hover']))
+  const note = hovers(cellNote)
+  expect(note.length).toBeGreaterThan(1)
+  expect(note[0]?.scope).toBeTruthy()
+  expect(note.every(hover => hover?.inverse === true && hover.scope === note[0]!.scope)).toBe(true)
+  expect(hovers('cert').every(hover => hover?.scope !== note[0]!.scope)).toBe(true)
+  await ui.unmount()
+})
+
+test('cellCopy leaves header cells and cells with a link unpressable', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  await startSession($, on)
+  const ui = await $.ui.mount(cellMount)
+  for (const label of ['Item', 'Note', 'guide']) expect(await cellButtons(ui, label)).toEqual([])
+  expect((await cellButtons(ui, 'cert')).length).toBeGreaterThan(0)
+  await ui.unmount()
+})
+
+test('table cells are not buttons by default', async ($, on) => {
+  clipboardEnv(on, 'other')
+  await startSession($, on)
+  const ui = await $.ui.mount(cellMount)
+  expect(await cellButtons(ui, cellNote)).toEqual([])
+  expect(await cellButtons(ui, 'cert')).toEqual([])
+  await ui.unmount()
+})
+
+const cellRow = `| Host | Note | Port |\n|--|--|--:|\n| api | ${cellNote} | 443 |`
+const selectionMount = { ...mount, requestId: 'reply-1', props: { text: cellRow, isFirstOfReply: true }, viewport: { columns: 50, rows: 40 } }
+const selection = (on: Parameters<typeof clipboardEnv>[0]) => {
+  const now: { answer?: { text: string; requestId: string } } = {}
+  on('ui.selection', () => ({ value: now.answer }))
+  return now
+}
+
+test('cellCopy: a press right after selecting part of a wrapped cell copies only the selected part of that cell, once', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  const copies = recordCopies(on)
+  const toasts = recordToasts(on)
+  const now = selection(on)
+  await startSession($, on)
+  const ui = await $.ui.mount(selectionMount)
+  const lines = (await ui.findAll({ type: 'Button' })).filter(button => button.props.label === cellNote)
+  expect(lines.length).toBeGreaterThan(2)
+  now.answer = { text: 'balancer so the │ 443 │\n│     │ edge reaches the │     │', requestId: 'reply-1' }
+  await ui.press({ key: lines[1]!.key! })
+  await ui.press({ key: lines[1]!.key! })
+  expect(copies).toEqual(['balancer so the edge reaches the', cellNote])
+  expect(toasts).toEqual(['Copied selection', 'Copied'])
+  await ui.unmount()
+})
+
+test('cellCopy ignores a selection from another reply or outside the cell and copies the whole cell', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  const copies = recordCopies(on)
+  const now = selection(on)
+  await startSession($, on)
+  const ui = await $.ui.mount(selectionMount)
+  const line = (await ui.findAll({ type: 'Button' })).find(button => button.props.label === cellNote)!
+  now.answer = { text: 'balancer so the', requestId: 'reply-2' }
+  await ui.press({ key: line.key! })
+  now.answer = { text: 'Port\n443', requestId: 'reply-1' }
+  await ui.press({ key: line.key! })
+  expect(copies).toEqual([cellNote, cellNote])
+  await ui.unmount()
+})
+
+test('selectionInCell keeps the part of a selection that lies in the cell, across box rules, plain gaps and CJK wraps', () => {
+  expect(selectionInCell('load balancer so │ 443 │\n│     │ the edge │', cellNote)).toBe('load balancer so the edge')
+  expect(selectionInCell('load balancer so    443\n        the edge', cellNote)).toBe('load balancer so the edge')
+  expect(selectionInCell('很長的 │ x │\n│   │ 備註會 │', '中文內容很長的備註會折行')).toBe('很長的備註會')
+  expect(selectionInCell('Port\n443', cellNote)).toBeUndefined()
 })
