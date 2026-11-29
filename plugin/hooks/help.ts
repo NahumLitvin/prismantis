@@ -279,6 +279,10 @@ A line that holds only a tag draws dim, so wrapper tags show the reply's structu
 
 ---
 
+\`★ Insight ─────────────────────────────────────\`
+
+A code span that ends in eight or more \`─\` glyphs, like the line above, draws its run as a thin line in the desktop app, so it never wraps.
+
 ### Code
 
 Set \`codeStyle\` in \`/config\` for the look: \`plain\`, \`framed\`, \`filled\` or \`card\`.

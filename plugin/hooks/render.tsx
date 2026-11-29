@@ -1385,13 +1385,15 @@ const laidRule = ({ Box, Text }: ElementTable, style: Style, rule: RuleRun, key:
   )
 }
 
-const ruledParagraph = (el: ElementTable, style: Style, inline: Inline[], key: string): RenderElement | undefined => {
+const ruledParagraph = (el: ElementTable, style: Style, inline: Inline[], columns: number, key: string, tip?: Tip): RenderElement | undefined => {
   const rules = style.gridFace ? inline.map(ruleOf) : []
   if (!rules.some(Boolean)) return undefined
   const rows: RenderElement[] = []
+  const look = { ...(style.narration ? { bold: true } : {}), ...prose(style) }
   const prosed = (from: number, to: number) => {
     const line = trimLine(inline.slice(from, to))
-    if (line.length) rows.push(<el.Text key={`${key}.l${from}`} bold={style.narration} {...prose(style)}>{renderInline(el, style, line, `${key}.l${from}`)}</el.Text>)
+    const k = `${key}.l${from}`
+    if (line.length) rows.push(pressInline(el, style, line, columns, k, tip, look) ?? <el.Text key={k} {...look}>{renderInline(el, style, line, k)}</el.Text>)
   }
   let from = 0
   rules.forEach((rule, i) => {
@@ -1409,7 +1411,7 @@ const renderParagraph = (el: ElementTable, style: Style, block: Extract<Block, {
   const rtl = flowOf(style, block.inline, columns)
   if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style))}</Box>
   const inline = rtl ? rtl.lines[0]! : block.inline
-  return ruledParagraph(el, style, inline, key) ?? pressInline(el, style, inline, columns, key, tip, { ...(style.narration ? { bold: true } : {}), ...prose(style) }) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
+  return ruledParagraph(el, style, inline, columns, key, tip) ?? pressInline(el, style, inline, columns, key, tip, { ...(style.narration ? { bold: true } : {}), ...prose(style) }) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
 }
 
 const leadInline = (blocks: Block[]): Inline[] => {
