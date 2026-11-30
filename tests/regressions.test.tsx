@@ -8,7 +8,7 @@ import { tableHtml, tableText } from '../hooks/html'
 import { chartCells, diagramPalette, distinctHues, inlineMarks, mermaidText, shortenEdgeLabels } from '../hooks/mermaid'
 import type { TerminalEnv } from '../hooks/render'
 import { drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
-import { longestWord, width } from '../hooks/layout'
+import { longestWord, width, wrapRanges } from '../hooks/layout'
 import { PRESET_NAMES, PRESETS } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
 import { claudeAt, linksHttp } from './claude-version'
@@ -1861,6 +1861,40 @@ test('a line can break before and after every CJK character, so a CJK run is no 
   expect(longestWord('日本語のテキスト')).toBe(2)
   expect(longestWord('한국어 문장입니다')).toBe(2)
   expect(longestWord('plain ascii words only')).toBe('ascii'.length)
+})
+
+const wrapped = (text: string, w: number) => wrapRanges(text, w).map(([a, b]) => text.slice(a, b))
+
+test('a CJK run wraps between its characters instead of moving whole to the next line', () => {
+  expect(wrapped('一二三四五六七八九十', 8)).toEqual(['一二三四', '五六七八', '九十'])
+  expect(wrapped('用 npm 安裝新的套件', 12)).toEqual(['用 npm 安裝', '新的套件'])
+  expect(wrapped('這台 PC 裡已經裝好新的版本', 12)).toEqual(['這台 PC 裡已', '經裝好新的版', '本'])
+  expect(wrapped('plain ascii words only', 11)).toEqual(['plain ascii', 'words only'])
+})
+
+test('a CJK line never starts with closing punctuation or ends with an opening one', () => {
+  expect(wrapped('一二三。四五六', 6)).toEqual(['一二', '三。四', '五六'])
+  expect(wrapped('一二（三四）', 6)).toEqual(['一二', '（三', '四）'])
+  expect(wrapped('Linux）裝的是', 9)).toEqual(['Linux）裝', '的是'])
+  expect(wrapped('版本 2.1.0。差別', 11)).toEqual(['版本', '2.1.0。差別'])
+})
+
+const CJK_RUN = '一二三四五六七八九十'.repeat(3)
+
+type FindsTexts = { findAll: (query: { type: 'Text' }) => Promise<{ text?: string }[]> }
+
+const cjkLines = async (ui: FindsTexts) => [...new Set((await ui.findAll({ type: 'Text' })).map(t => t.text ?? '').filter(t => /^[一二三四五六七八九十]+$/.test(t)))]
+
+test('a long CJK paragraph fills each terminal line instead of leaving it to break at spaces', async $ => {
+  const ui = await $.ui.mount(mount(CJK_RUN, 40))
+  expect(await cjkLines(ui)).toEqual([CJK_RUN.slice(0, 17), CJK_RUN.slice(17)])
+  await ui.unmount()
+})
+
+test('a long CJK list item fills each line beside its bullet', async $ => {
+  const ui = await $.ui.mount(mount(`- ${CJK_RUN}`, 40))
+  expect(await cjkLines(ui)).toEqual([CJK_RUN.slice(0, 16), CJK_RUN.slice(16)])
+  await ui.unmount()
 })
 
 test('a desktop table of CJK cells keeps its column floors to the longest Latin word, so it fits the reply', async $ => {
