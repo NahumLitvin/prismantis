@@ -3727,6 +3727,17 @@ test('highlightOutput draws git diff output as diff cards with the changed words
   }
 })
 
+test('highlightOutput draws git diff output as diff cards in a verbose group too', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@\n keep\n-old line\n+new line\n'
+  const ui = await expandAnsi($, 'hl-group', stdout)
+  expect(await ui.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^-old line$/ })).toBeUndefined()
+  const lit = (await ui.findAll({ type: 'Text' })).filter(n => n.props.backgroundColor !== undefined && /^(old|new)$/.test(n.text)).map(n => n.text)
+  expect(lit).toEqual(['old', 'new'])
+  await ui.unmount()
+})
+
 test('highlightOutput keeps the commit header of git show above its diff cards', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
   engineStandIn(on)
   const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\n\n    Pin installs\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'

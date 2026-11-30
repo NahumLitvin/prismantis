@@ -938,6 +938,9 @@ const diffOf = (output: unknown) => {
   return text === undefined ? undefined : diffOutput(text)
 }
 
+const shellDiff = (style: Style, props: { tool: string; isErrored?: boolean; isRunning?: boolean; output?: unknown }) =>
+  style.highlightOutput && props.tool === 'Bash' && !props.isErrored && !props.isRunning ? diffOf(props.output) : undefined
+
 const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
 export const register: Register = (on, options) => {
@@ -1008,6 +1011,13 @@ export const register: Register = (on, options) => {
     const drawn = forSurface(style, e, await linkReach($, probes, style))
     const grouped = expandedCalls.has(e.props.tool_use_id)
     if (!grouped && !expandedRow(e.props)) return renderToolRow($.ui.resolve(e), { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, [e.props.input]))), dotDark }, e.props, e.viewport?.columns)
+    const diff = grouped ? shellDiff(style, e.props) : undefined
+    if (diff) {
+      const el = $.ui.resolve(e)
+      const reach = await linkReach($, probes, style)
+      const cards = forSurface({ ...style, pressPreview: e.surface === 'terminal' }, e, reach)
+      return <el.Box flexDirection="column">{renderExpandedCall(el, { ...style, dotDark }, e.props, false, e.viewport?.columns)}{renderDiffOutput(el, cards, diff, folder($, el, await read($, unfolded), reach.marks, style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns)}</el.Box>
+    }
     return renderExpandedCall($.ui.resolve(e), { ...style, dotDark }, e.props, grouped, e.viewport?.columns) ?? next(e)
   })
   if (toolRowsOn) {
@@ -1025,7 +1035,7 @@ export const register: Register = (on, options) => {
         const drawn = renderBashEdits(el, forSurface(cards(), e, await linkReach($, probes, style)), edits, folder($, el, await read($, unfolded), (await linkReach($, probes, style)).marks, style.folds === 'open'), e.props.tool_use_id, above !== null, notes, e.viewport?.columns)
         return above === null ? drawn : <el.Box flexDirection="column">{above}{drawn}</el.Box>
       }
-      const diff = style.highlightOutput && e.props.tool === 'Bash' && !e.props.isErrored && !(quietRow(expandedRow(e.props)) && rowOnly(e.props.tool_use_id)) ? diffOf(e.props.output) : undefined
+      const diff = quietRow(expandedRow(e.props)) && rowOnly(e.props.tool_use_id) ? undefined : shellDiff(style, e.props)
       if (diff) {
         await locate($, style)
         const el = $.ui.resolve(e)
