@@ -3002,6 +3002,18 @@ test('word marks work in files with no known language too', async ($, on) => {
   }
 })
 
+test('a long line marks only the words inserted into it, past the size the word table holds', async ($, on) => {
+  engine(on)
+  const words = Array.from({ length: 160 }, (_, i) => `word${i}`)
+  const before = words.join(' ')
+  const after = [...words.slice(0, 80), 'inserted', 'phrase', ...words.slice(80)].join(' ')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount(editResult(surface, 'Edit', { filePath: '/tmp/NOTES.md', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-${before}`, `+${after}`] }] }))
+    expect((await litOf(ui)).map(l => l.slice(0, 2))).toEqual([['inserted phrase', wordTint(t.codeText, t.number)]])
+    await ui.unmount()
+  }
+})
+
 test('added or removed lines with no partner, and rewritten lines, get no word marks', async ($, on) => {
   engine(on)
   const hunks = [

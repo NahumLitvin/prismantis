@@ -2407,7 +2407,24 @@ const solid = (unit: string): boolean => /\S/.test(unit)
 
 const unitsOf = (segs: Segment[]): string[] => segs.flatMap(s => s.text.match(WORD) ?? [])
 
-const keptUnits = (a: string[], b: string[]): [boolean[], boolean[]] => {
+const sharedEnds = (a: string[], b: string[]): [number, number] => {
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
+  return [head, tail]
+}
+
+const keptUnits = (a: string[], b: string[]): [boolean[], boolean[]] | null => {
+  const [head, tail] = sharedEnds(a, b)
+  const [midA, midB] = [a.slice(head, a.length - tail), b.slice(head, b.length - tail)]
+  if (midA.length * midB.length > WORD_CELLS) return null
+  const mid = keptMiddle(midA, midB)
+  const ends = (side: boolean[]): boolean[] => [...Array<boolean>(head).fill(true), ...side, ...Array<boolean>(tail).fill(true)]
+  return [ends(mid[0]), ends(mid[1])]
+}
+
+const keptMiddle = (a: string[], b: string[]): [boolean[], boolean[]] => {
   const width = b.length + 1
   const lcs = new Uint16Array((a.length + 1) * width)
   for (let i = a.length - 1; i >= 0; i--) {
@@ -2432,9 +2449,9 @@ const weight = (units: string[], flags?: boolean[]): number => units.reduce((n, 
 const wordDiffs = new Map<string, [boolean[], boolean[]] | null>()
 
 const wordDiff = (a: string[], b: string[]): [boolean[], boolean[]] | null => {
-  if (a.length * b.length > WORD_CELLS) return null
   return remember(wordDiffs, `${a.join('\u0001')}\n${b.join('\u0001')}`, () => {
     const kept = keptUnits(a, b)
+    if (!kept) return null
     const flags: [boolean[], boolean[]] = [changedUnits(a, kept[0]), changedUnits(b, kept[1])]
     const changed = weight(a, flags[0]) + weight(b, flags[1])
     return changed === 0 || changed > (weight(a) + weight(b)) * WORD_CHANGE ? null : flags
