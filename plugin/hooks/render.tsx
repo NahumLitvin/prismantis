@@ -2293,6 +2293,109 @@ export const renderToolText = (el: ElementTable, style: Style, tool: string, out
   )
 }
 
+type ParsedFile = { from?: string | null; to?: string | null; renamed?: [string, string]; hunks: { oldStart: number; newStart: number; lines: string[] }[] }
+
+export type DiffOutput = { head: string[]; edits: BashEdits }
+
+const HUNK_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
+const GIT_FILE = /^diff --git (?:a\/)?(\S+) (?:b\/)?(\S+)$/
+const FILE_META = /^(index |old mode|new mode|new file mode|deleted file mode|similarity index|dissimilarity index|copy from|copy to)/
+
+const sidePath = (line: string): string | null => {
+  const raw = line.slice(4).split('\t')[0]!.trim()
+  return raw === '/dev/null' ? null : raw.replace(/^[ab]\//, '')
+}
+
+const hunkLine = (hunk: ParsedFile['hunks'][number], line: string, left: number[]): boolean => {
+  const mark = line[0] ?? ' '
+  if (mark !== ' ' && mark !== '-' && mark !== '+' && mark !== '\\') return false
+  if (mark !== '+' && mark !== '\\') left[0]!--
+  if (mark !== '-' && mark !== '\\') left[1]!--
+  hunk.lines.push(line === '' ? ' ' : line)
+  return left[0]! >= 0 && left[1]! >= 0
+}
+
+const fileMeta = (file: ParsedFile, line: string): boolean => {
+  if (FILE_META.test(line)) return true
+  const rename = /^rename (from|to) (.+)$/.exec(line)
+  if (!rename) return false
+  const [from, to] = file.renamed ?? ['', '']
+  file.renamed = rename[1] === 'from' ? [rename[2]!, to] : [from, rename[2]!]
+  return true
+}
+
+const fileLine = (files: ParsedFile[], line: string, left: number[]): boolean => {
+  const file = files.at(-1)
+  const git = GIT_FILE.exec(line)
+  if (git) return files.push({ hunks: [] }) > 0
+  if (line.startsWith('--- ')) {
+    if (!file || file.hunks.length || file.from !== undefined) files.push({ hunks: [] })
+    files.at(-1)!.from = sidePath(line)
+    return true
+  }
+  if (!file) return false
+  if (line.startsWith('+++ ')) return (file.to = sidePath(line)) !== undefined
+  const hunk = HUNK_HEAD.exec(line)
+  if (hunk) {
+    file.hunks.push({ oldStart: Number(hunk[1]), newStart: Number(hunk[3]), lines: [] })
+    left[0] = hunk[2] === undefined ? 1 : Number(hunk[2])
+    left[1] = hunk[4] === undefined ? 1 : Number(hunk[4])
+    return true
+  }
+  if (line.startsWith('\\')) return (file.hunks.at(-1)?.lines.push(line) ?? 0) > 0
+  return line === '' || (file.hunks.length === 0 && fileMeta(file, line))
+}
+
+const parseDiff = (lines: string[]): { head: string[]; files: ParsedFile[] } | undefined => {
+  const head: string[] = []
+  const files: ParsedFile[] = []
+  const left = [0, 0]
+  for (const line of lines) {
+    if (left[0]! > 0 || left[1]! > 0) {
+      if (!hunkLine(files.at(-1)!.hunks.at(-1)!, line, left)) return undefined
+    } else if (!fileLine(files, line, left)) {
+      if (files.length) return undefined
+      head.push(line)
+    }
+  }
+  return left[0] || left[1] || files.length === 0 ? undefined : { head, files }
+}
+
+const parsedChange = (file: ParsedFile): FileChange | undefined => {
+  const path = file.to ?? file.from ?? file.renamed?.[1]
+  if (!path) return undefined
+  if (file.hunks.length === 0) return file.renamed?.[0] && file.renamed[1] ? { kind: 'renamed', path: file.renamed[0], to: file.renamed[1] } : undefined
+  const rows = diffLines({ structuredPatch: file.hunks })
+  if (!rows) return undefined
+  if (file.from === null) return { kind: 'created', path, lines: rows.filter(r => r.mark === '+').map(r => r.text) }
+  if (file.to === null) return { kind: 'deleted', path, lines: rows.filter(r => r.mark === '-').map(r => r.text) }
+  return { kind: 'modified', path, rows }
+}
+
+export const diffOutput = (text: string): DiffOutput | undefined => {
+  if (text.length > TINT_CHARS || hasAnsi(text)) return undefined
+  const parsed = parseDiff(text.replace(/^\n+|\s+$/g, '').split('\n'))
+  if (!parsed) return undefined
+  const files = parsed.files.map(parsedChange)
+  if (!files.every((f): f is FileChange => f !== undefined)) return undefined
+  return { head: parsed.head, edits: { files, more: 0, shared: false } }
+}
+
+const HEAD_LINES = 6
+
+export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutput, fold: Fold, id: string, columns?: number): RenderElement => {
+  const shown = diff.head.slice(0, HEAD_LINES)
+  const hidden = diff.head.length - shown.length
+  const label = (i: number) => (i ? '     ' : '  ⎿  ')
+  return (
+    <el.Box flexDirection="column">
+      {shown.map((text, i) => heldRow(el, style, `h${i}`, label(i), text, outputCell(el, { text, color: style.theme.codeText }, 'truncate-end')))}
+      {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{`… +${hidden} ${hidden === 1 ? 'line' : 'lines'}`}</el.Text>) : null}
+      {renderBashEdits(el, style, diff.edits, fold, id, shown.length > 0, [], columns)}
+    </el.Box>
+  )
+}
+
 const DIFF_LINES = 20
 const DIFF_MAX = 400
 const DIFF_EXTRA = 5000
