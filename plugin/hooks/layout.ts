@@ -28,6 +28,35 @@ export const width = (s: string): number =>
 
 export const widestLine = (text: string): number => Math.max(...text.split('\n').map(width))
 
+const CJK = /[ᄀ-ᅟ⺀-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠𠀀-𿿽]/u
+
+const NO_LINE_START = /^[、。，．：；？！）］｝〕〉》」』】〙〗〟’”｠»ーぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々〻・…‥〜～)\]},.:;!?%]$/u
+
+const NO_LINE_END = /^[（［｛〔〈《「『【〘〖〝‘“｟«([{]$/u
+
+export const hasCjk = (text: string): boolean => CJK.test(text)
+
+const breaksBefore = (prev: string, next: string): boolean =>
+  (CJK.test(prev) || CJK.test(next)) && !NO_LINE_START.test(next) && !NO_LINE_END.test(prev)
+
+const breakUnits = (word: string, at: number): { index: number; text: string }[] => {
+  if (!CJK.test(word)) return [{ index: at, text: word }]
+  const out: { index: number; text: string }[] = []
+  let start = 0
+  let pos = 0
+  let prev = ''
+  for (const g of graphemes(word)) {
+    if (prev && breaksBefore(prev, g)) {
+      out.push({ index: at + start, text: word.slice(start, pos) })
+      start = pos
+    }
+    pos += g.length
+    prev = g
+  }
+  out.push({ index: at + start, text: word.slice(start) })
+  return out
+}
+
 export const wrapRanges = (text: string, w: number): [number, number][] => {
   const br = text.indexOf('\n')
   if (br >= 0) return [...wrapRanges(text.slice(0, br), w), ...wrapRanges(text.slice(br + 1), w).map(([a, b]): [number, number] => [a + br + 1, b + br + 1])]
@@ -35,10 +64,10 @@ export const wrapRanges = (text: string, w: number): [number, number][] => {
   const out: [number, number][] = []
   let line: [number, number] | undefined
   let used = 0
-  for (const word of text.matchAll(/\S+/g)) {
+  for (const word of [...text.matchAll(/\S+/g)].flatMap(m => breakUnits(m[0], m.index))) {
     let start = word.index
-    const end = start + word[0].length
-    let size = width(word[0])
+    const end = start + word.text.length
+    let size = width(word.text)
     if (size > w) {
       if (line) out.push(line)
       line = undefined
@@ -77,7 +106,7 @@ export const mostLines = (text: string, w: number): number => (text.match(/\S+/g
 export const textRows = (text: string, w: number): number =>
   text.split('\n').reduce((sum, line) => sum + (width(line) <= w ? 1 : mostLines(line, w)), 0)
 
-const IDEOGRAPHIC = /([ᄀ-ᅟ⺀-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠\u{20000}-\u{3FFFD}])/u
+const IDEOGRAPHIC = new RegExp(`(${CJK.source})`, 'u')
 
 export const longestWord = (text: string): number => Math.max(0, ...text.split(/\s+/).flatMap(word => word.split(IDEOGRAPHIC)).map(width))
 

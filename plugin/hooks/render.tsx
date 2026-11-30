@@ -28,7 +28,7 @@ import { pivotOf } from './pivot-table'
 import { testReport } from './test-report'
 import type { PrismToken } from './vendor/prism.js'
 import { languages, tokenize } from './vendor/prism.js'
-import { DEFAULT_COLUMNS, DESKTOP_ROOM, cells, clusters, columnWidths, graphemes, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
+import { DEFAULT_COLUMNS, DESKTOP_ROOM, cells, clusters, columnWidths, graphemes, hasCjk, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
 
 const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
   const out: Inline[] = []
@@ -531,6 +531,12 @@ const tintLook = (tint: string | undefined): { italic?: true; color?: string; di
 const wrapInline = (nodes: Inline[], w: number): Inline[][] => {
   const text = inlineText(nodes)
   return width(text) <= w && !text.includes('\n') ? [nodes] : wrapRanges(text, w).map(([a, b]) => sliceInline(nodes, a, b))
+}
+
+const cjkFlow = (el: ElementTable, style: Style, nodes: Inline[], columns: number, key: string, look: TextLook): RenderElement | null => {
+  const text = inlineText(nodes)
+  if (style.gridFace || !hasCjk(text) || width(text) <= columns || containsRtl(nodes)) return null
+  return <el.Box key={key} flexDirection="column">{renderFlow(el, style, wrapInline(nodes, columns), key, look)}</el.Box>
 }
 
 export const mirrored = (style: Style) => style.shape === 'mirror'
@@ -1364,7 +1370,8 @@ const renderParagraph = (el: ElementTable, style: Style, block: Extract<Block, {
   const rtl = flowOf(style, block.inline, columns)
   if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style))}</Box>
   const inline = rtl ? rtl.lines[0]! : block.inline
-  return pressInline(el, style, inline, columns, key, tip, { ...(style.narration ? { bold: true } : {}), ...prose(style) }) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
+  const look = { ...(style.narration ? { bold: true } : {}), ...prose(style) }
+  return pressInline(el, style, inline, columns, key, tip, look) ?? cjkFlow(el, style, inline, columns, key, look) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
 }
 
 const leadInline = (blocks: Block[]): Inline[] => {
@@ -1449,7 +1456,7 @@ const leftItem = (el: ElementTable, style: Style, depth: number, lead: string, c
   return (
     <Box key={k} flexDirection="row" paddingLeft={depth * 2} {...laidRow(style)}>
       {laidMarker(el, style, <Text color={color}>{lead}</Text>)}
-      {pressInline(el, style, inline, room, `${k}.i`, tip, look) ?? <Text {...look}>{renderInline(el, style, inline, k)}</Text>}
+      {pressInline(el, style, inline, room, `${k}.i`, tip, look) ?? cjkFlow(el, style, inline, room, `${k}.i`, look) ?? <Text {...look}>{renderInline(el, style, inline, k)}</Text>}
     </Box>
   )
 }

@@ -1564,7 +1564,7 @@ test('a path or link longer than Claude Code draws stays text, and the reply sti
   const wide = `https://example.com/${'文'.repeat(700)}`
   const ui = await $.ui.mount(mount(`see ${long} here\n\n${web}\n\n[wide](${wide}) and ~/short.md`))
   expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///home/me/short.md'])
-  expect(await ui.find({ type: 'Text', text: /^wide \(https:\/\/example\.com\/文+\)$/ })).toBeDefined()
+  expect(drawn(await ui.find({ type: 'Box' }))).toContain(`wide (${wide})`)
   await ui.unmount()
 })
 
