@@ -2062,7 +2062,8 @@ const tintedLines = (style: Style, lines: string[], lang: string): OutputLine[] 
 const jsonShown = (value: unknown, body: string, expanded: boolean): string => {
   if (!expanded || body.includes('\n') || body.replace(/("(?:[^"\\]|\\.)*")|\s+/g, (_, s) => s ?? '') !== JSON.stringify(value)) return body
   const pretty = JSON.stringify(value, null, 2)
-  return pretty.split('\n', TINT_LINES + 1).length > TINT_LINES ? body : pretty
+  const room = Math.min(TINT_LINES, OUTPUT_LINES)
+  return pretty.split('\n', room + 1).length > room ? body : pretty
 }
 
 const OVERFLOW = /^(Error: result \()([\d,]+)( characters\) exceeds maximum allowed tokens\. Output has been saved to )(\S+?)(\.?)$/
