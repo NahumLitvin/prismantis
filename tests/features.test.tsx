@@ -3026,6 +3026,47 @@ test('a long line of code marks its changed word where the highlighting splits t
   }
 })
 
+test('with right-to-left reordering on, a changed word keeps its mark and a long line wraps between words', { options: { rtl: 'warp' } }, async ($, on) => {
+  engine(on)
+  const marked = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/a.json', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-a b', '+ا b'] }] }))
+  expect((await litOf(marked)).map(l => l[0])).toEqual(['a', 'ا'])
+  await marked.unmount()
+  const long = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'rtl-wrap', tool: 'Edit', output: { filePath: '/tmp/a.txt', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['+x ' + 'שלום '.repeat(40) + 'tail'] }] }, isErrored: false },
+    viewport: { columns: 60, rows: 40 },
+  })
+  const words = (await long.findAll({ type: 'Text' })).flatMap(n => (n.text ?? '').match(/[\p{Script=Hebrew}]+/gu) ?? [])
+  expect(words.length).toBe(40)
+  expect(words.every(w => w === 'םולש')).toBe(true)
+  await long.unmount()
+})
+
+test('a long line marks only its changed word when the change sits one 256-character block from either end', async ($, on) => {
+  engine(on)
+  const words = Array.from({ length: 200 }, () => 'aaa')
+  const head = `a ${words.join(' ')}`
+  const tail = `${words.join(' ')} a`
+  const cases = [
+    [head, `a ${words.map((w, i) => (i === 63 ? 'aab' : w)).join(' ')}`, 'aab'],
+    [tail, `${words.map((w, i) => (i === 136 ? 'baa' : w)).join(' ')} a`, 'baa'],
+  ] as const
+  for (const [before, after, word] of cases) {
+    const ui = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/words.txt', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-${before}`, `+${after}`] }] }))
+    expect((await litOf(ui)).map(l => l[0])).toEqual(['aaa', word])
+    await ui.unmount()
+  }
+})
+
+test('a patch line that holds a line break keeps the word marks it had', async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/a.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-let a = 1\nlet b = 2', '+let a = 9\nlet b = 2'] }] }))
+  expect((await litOf(ui)).map(l => l[0])).toEqual(['1\nlet b = 2', '9'])
+  await ui.unmount()
+})
+
 test('added or removed lines with no partner, and rewritten lines, get no word marks', async ($, on) => {
   engine(on)
   const hunks = [

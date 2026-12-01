@@ -2668,7 +2668,9 @@ const runOf = (rows: DiffLine[], from: number, mark: '+' | '-', hunk: number): [
   return [at, end]
 }
 
-const wordFlags = (rows: DiffLine[], segments: Segment[][]): (Span[] | null)[] => {
+const drawnAsWritten = (style: Style, rows: DiffLine[]): boolean => !style.reorder && rows.every(r => r.text.indexOf('\n') === -1)
+
+const wordFlags = (rows: DiffLine[], segments: Segment[][], exact: boolean): (Span[] | null)[] => {
   const flags: (Span[] | null)[] = rows.map(() => null)
   for (let i = 0; i < rows.length; ) {
     if (rows[i]!.mark !== '-') {
@@ -2680,7 +2682,7 @@ const wordFlags = (rows: DiffLine[], segments: Segment[][]): (Span[] | null)[] =
     for (let k = 0; k < Math.min(removed.length, added.length); k++) {
       const ra = removed[k]!
       const rb = added[k]!
-      const diff = wordDiff(segments[ra]!, segments[rb]!, rows[ra]!.text, rows[rb]!.text)
+      const diff = exact ? wordDiff(segments[ra]!, segments[rb]!, rows[ra]!.text, rows[rb]!.text) : wordDiff(segments[ra]!, segments[rb]!)
       if (diff) [flags[ra], flags[rb]] = diff
     }
     i = Math.max(end, i + 1)
@@ -2781,7 +2783,6 @@ const plainStarts = (text: string, room: number): number[] => {
 }
 
 const rowStarts = (text: string, room: number): number[] => {
-  if (/^[ -~]*$/.test(text)) return plainStarts(text, room)
   const starts = [0]
   let [used, at, space, seen] = [0, 0, -1, false]
   for (const g of graphemes(text)) {
@@ -2942,13 +2943,13 @@ const minLineCost = (segs: Segment[], bar: boolean, note: boolean, row: number):
   return (bar ? 8 : 6) + row + Math.max(1, cost) - (note ? 0 : bar ? 9 : 7)
 }
 
-const shapedLine = (style: Style, paint: DiffPaint, room: number | undefined, r: DiffLine, i: number, segs: Segment[], spans: Span[] | null, hasGap: boolean, budget: Budget, row: number): ShapedLine => {
+const shapedLine = (style: Style, paint: DiffPaint, room: number | undefined, r: DiffLine, i: number, segs: Segment[], spans: Span[] | null, hasGap: boolean, budget: Budget, row: number, exact: boolean): ShapedLine => {
   const gap = hasGap && spend(budget, 2)
   const bar = paint.look === 'bar'
   const note = r.mark === '\\'
   if (!style.reorder && minLineCost(segs, bar, note, row) > budget.left) return { r, i, gap, parts: note ? [] : plainParts(r.text) }
-  const pieces = tabbed(wordPieces(segs, spans, !style.reorder), r.text)
-  const known = r.text.indexOf('\t') === -1 ? r.text : undefined
+  const pieces = tabbed(wordPieces(segs, spans, !style.reorder), exact ? r.text : undefined)
+  const known = exact && r.text.indexOf('\t') === -1 ? r.text : undefined
   const parts = visualRows(pieces, room, known)
   if (spend(budget, lineCost(parts, bar, note, row))) return { r, i, gap, parts }
   return { r, i, gap, parts: note ? [] : plainParts(r.text) }
@@ -2957,12 +2958,13 @@ const shapedLine = (style: Style, paint: DiffPaint, room: number | undefined, r:
 const diffShape = (style: Style, shown: DiffLine[], path: string | undefined, columns: number | undefined, budget: Budget, row: number): DiffShape => {
   const paint = diffPaint(style, String(Math.max(0, ...shown.map(r => r.num))).length)
   const segments = diffSegments(style, shown, path)
-  const flags = wordFlags(shown, segments)
+  const exact = drawnAsWritten(style, shown)
+  const flags = wordFlags(shown, segments, exact)
   const room = codeRoom(paint, columns)
   return {
     paint,
     room,
-    lines: shown.map((r, i) => shapedLine(style, paint, room, r, i, segments[i]!, flags[i] ?? null, i > 0 && r.hunk !== shown[i - 1]!.hunk, budget, row)),
+    lines: shown.map((r, i) => shapedLine(style, paint, room, r, i, segments[i]!, flags[i] ?? null, i > 0 && r.hunk !== shown[i - 1]!.hunk, budget, row, exact)),
   }
 }
 
