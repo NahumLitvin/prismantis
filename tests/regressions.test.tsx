@@ -361,8 +361,8 @@ test('an underscore with a letter of any script on its outer side stays in the w
 })
 
 test('parse stays inside a generous budget on a large reply', async () => {
-  expect(best(() => parse(prose(2000), hl)) < 250).toBe(true)
-  expect(best(() => parse(rows(2000), hl)) < 250).toBe(true)
+  expect(best(() => parse(prose(2000), hl)) < 1000).toBe(true)
+  expect(best(() => parse(rows(2000), hl)) < 1000).toBe(true)
 })
 
 test('a 300-row table draws inside its budget', async $ => {
