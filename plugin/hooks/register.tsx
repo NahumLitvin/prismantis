@@ -943,6 +943,41 @@ const diffOf = (output: unknown) => {
 const shellDiff = (style: Style, props: { tool: string; isErrored?: boolean; isRunning?: boolean; output?: unknown }) =>
   style.highlightOutput && props.tool === 'Bash' && !props.isErrored && !props.isRunning ? diffOf(props.output) : undefined
 
+type CardCtx = { style: Style; probes: Probes; surfaced: (base: Style, e: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach) => Style }
+
+const drawShellDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'> | RenderInput<'ToolResult'>, diff: NonNullable<ReturnType<typeof shellDiff>>, ctx: CardCtx) => {
+  const el = $.ui.resolve(e)
+  const reach = await linkReach($, ctx.probes, ctx.style)
+  return renderDiffOutput(el, ctx.surfaced({ ...ctx.style, pressPreview: e.surface === 'terminal' }, e, reach), diff, folder($, el, await read($, unfolded), reach.marks, ctx.style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns)
+}
+
+const groupedDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'>, grouped: boolean, dotDark: boolean, ctx: CardCtx) => {
+  const diff = grouped ? shellDiff(ctx.style, e.props) : undefined
+  if (!diff) return undefined
+  const el = $.ui.resolve(e)
+  return <el.Box flexDirection="column">{renderExpandedCall(el, { ...ctx.style, dotDark }, e.props, false, e.viewport?.columns)}{await drawShellDiff($, e, diff, ctx)}</el.Box>
+}
+
+const resultDiff = async ($: EngineInterface, e: RenderInput<'ToolResult'>, skip: boolean, ctx: CardCtx) => {
+  const diff = skip ? undefined : shellDiff(ctx.style, e.props)
+  if (!diff) return undefined
+  await locate($, ctx.style)
+  return drawShellDiff($, e, diff, ctx)
+}
+
+type EditsCtx = CardCtx & { above: (output: unknown) => Promise<RenderElement | null>; notes: (edits: NonNullable<ReturnType<typeof bashEdits>>) => string[] }
+
+const shellEditsCard = async ($: EngineInterface, e: RenderInput<'ToolResult'>, ctx: EditsCtx) => {
+  const edits = e.props.tool === 'Bash' && !e.props.isErrored ? bashEdits(e.props.output) : undefined
+  if (!edits) return undefined
+  await locate($, ctx.style)
+  const el = $.ui.resolve(e)
+  const above = await ctx.above(withoutBashEdits(e.props.output))
+  const reach = await linkReach($, ctx.probes, ctx.style)
+  const drawn = renderBashEdits(el, ctx.surfaced({ ...ctx.style, pressPreview: e.surface === 'terminal' }, e, reach), edits, folder($, el, await read($, unfolded), reach.marks, ctx.style.folds === 'open'), e.props.tool_use_id, above !== null, ctx.notes(edits), e.viewport?.columns)
+  return above === null ? drawn : <el.Box flexDirection="column">{above}{drawn}</el.Box>
+}
+
 const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
 export const register: Register = (on, options) => {
@@ -1013,37 +1048,24 @@ export const register: Register = (on, options) => {
     const drawn = forSurface(style, e, await linkReach($, probes, style))
     const grouped = expandedCalls.has(e.props.tool_use_id)
     if (!grouped && !expandedRow(e.props)) return renderToolRow($.ui.resolve(e), { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, [e.props.input]))), dotDark }, e.props, e.viewport?.columns)
-    const diff = grouped ? shellDiff(style, e.props) : undefined
-    if (diff) {
-      const el = $.ui.resolve(e)
-      const reach = await linkReach($, probes, style)
-      const cards = forSurface({ ...style, pressPreview: e.surface === 'terminal' }, e, reach)
-      return <el.Box flexDirection="column">{renderExpandedCall(el, { ...style, dotDark }, e.props, false, e.viewport?.columns)}{renderDiffOutput(el, cards, diff, folder($, el, await read($, unfolded), reach.marks, style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns)}</el.Box>
-    }
-    return renderExpandedCall($.ui.resolve(e), { ...style, dotDark }, e.props, grouped, e.viewport?.columns) ?? next(e)
+    return (await groupedDiff($, e, grouped, dotDark, { style, probes, surfaced: forSurface })) ?? renderExpandedCall($.ui.resolve(e), { ...style, dotDark }, e.props, grouped, e.viewport?.columns) ?? next(e)
   })
   if (toolRowsOn) {
     on('ui.render', { component: 'ToolResult', ...here }, async ($, e, next) => {
       const cards = (): Style => ({ ...style, pressPreview: e.surface === 'terminal' })
       if ((e.props.tool === 'Edit' || e.props.tool === 'Write') && !e.props.isErrored) return (await fileCard($, $.ui.resolve(e), e.props.output, e.props.tool_use_id, style, probes, cards, e.viewport?.columns)) ?? next(e)
-      const edits = e.props.tool === 'Bash' && !e.props.isErrored ? bashEdits(e.props.output) : undefined
-      if (edits) {
-        await locate($, style)
-        const el = $.ui.resolve(e)
-        const output = withoutBashEdits(e.props.output)
-        const above = !showsAbove(e.props, output) ? null : quiet ? renderShellResult(el, style, output) : await next({ ...e, props: { ...e.props, output } })
-        firstEdit ??= e.props.tool_use_id
-        const notes = editNotes(edits, firstEdit === e.props.tool_use_id, shellCommands.get(e.props.tool_use_id))
-        const drawn = renderBashEdits(el, forSurface(cards(), e, await linkReach($, probes, style)), edits, folder($, el, await read($, unfolded), (await linkReach($, probes, style)).marks, style.folds === 'open'), e.props.tool_use_id, above !== null, notes, e.viewport?.columns)
-        return above === null ? drawn : <el.Box flexDirection="column">{above}{drawn}</el.Box>
+      const ctx: EditsCtx = {
+        style,
+        probes,
+        surfaced: forSurface,
+        above: async output => (!showsAbove(e.props, output) ? null : quiet ? renderShellResult($.ui.resolve(e), style, output) : await next({ ...e, props: { ...e.props, output } })),
+        notes: edits => {
+          firstEdit ??= e.props.tool_use_id
+          return editNotes(edits, firstEdit === e.props.tool_use_id, shellCommands.get(e.props.tool_use_id))
+        },
       }
-      const diff = quietRow(expandedRow(e.props)) && rowOnly(e.props.tool_use_id) ? undefined : shellDiff(style, e.props)
-      if (diff) {
-        await locate($, style)
-        const el = $.ui.resolve(e)
-        const reach = await linkReach($, probes, style)
-        return renderDiffOutput(el, forSurface(cards(), e, reach), diff, folder($, el, await read($, unfolded), reach.marks, style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns)
-      }
+      const card = (await shellEditsCard($, e, ctx)) ?? (await resultDiff($, e, quietRow(expandedRow(e.props)) && rowOnly(e.props.tool_use_id), ctx))
+      if (card) return card
       if (!quietRow(expandedRow(e.props))) return tintedResult($, e, style, () => next(e))
       await locate($, style)
       const el = $.ui.resolve(e)
