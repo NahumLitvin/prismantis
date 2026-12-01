@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.52.1] - 2026-12-01
+
+Two flowchart drawing fixes.
+
+### Fixed
+
+- A left-to-right flowchart edge back to an earlier node, like `D --> A`, draws whole with its arrow at small padding, instead of going missing and leaving a stray `┬` inside the box. Thanks @yenteddy for the report ([#655](https://github.com/NahumLitvin/prismantis/pull/655)).
+- A subgraph stacked under another one keeps its title on its own row instead of drawing it over its first node, and two labeled edges between the same two nodes join their labels into one, like `reads / writes back`, instead of drawing them over each other. Thanks @SeungyeopShin for the report ([#656](https://github.com/NahumLitvin/prismantis/pull/656)).
+
 ## [0.52.0] - 2026-12-01
 
 Tool results can draw in theme colors, shell edits draw one line per file, inline images can be taller, and the diagram hints can go once per session.
