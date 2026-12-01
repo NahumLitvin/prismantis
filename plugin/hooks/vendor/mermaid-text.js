@@ -1906,7 +1906,7 @@ function setColumnWidth(graph, node) {
 }
 function increaseGridSizeForPath(graph, path) {
   for (let c of path)
-    graph.columnWidth.has(c.x) || graph.columnWidth.set(c.x, Math.floor(graph.config.paddingX / 2)), graph.rowHeight.has(c.y) || graph.rowHeight.set(c.y, Math.floor(graph.config.paddingY / 2));
+    graph.columnWidth.has(c.x) || graph.columnWidth.set(c.x, Math.max(2, Math.floor(graph.config.paddingX / 2))), graph.rowHeight.has(c.y) || graph.rowHeight.set(c.y, Math.max(2, Math.floor(graph.config.paddingY / 2)));
 }
 function isNodeInAnySubgraph(graph, node) {
   return graph.subgraphs.some((sg) => sg.nodes.includes(node));
@@ -1934,10 +1934,12 @@ function subgraphDepth(sg) {
   for (let s = sg; s; s = s.parent) depth++;
   return depth;
 }
+var rootOf = /* @__PURE__ */ new WeakMap();
 function rootSubgraph(graph, node) {
+  if (rootOf.has(node)) return rootOf.get(node);
   let sg = getNodeSubgraph(graph, node);
   for (; sg?.parent; ) sg = sg.parent;
-  return sg;
+  return rootOf.set(node, sg), sg;
 }
 function stackedSubgraphGap(graph, node) {
   let root = rootSubgraph(graph, node), gc = node.gridCoord;

@@ -637,6 +637,14 @@ test('two labeled edges between the same two nodes keep both labels readable (#6
   expect(plain).toContain('second label')
 })
 
+test('a flowchart edge back to the first node draws its whole line', async () => {
+  for (const dir of ['LR', 'RL', 'TD', 'BT']) {
+    const art = mermaidText(`flowchart ${dir}\n  A[start] --> B[read]\n  B --> C[calc]\n  C --> D[check]\n  D --> A`, false, 100)!
+    expect(art.match(/[►◄▲▼]/g)?.length).toBe(4)
+    expect(art.split('\n').filter(l => /^\s*│.*[┬┴]/.test(l))).toEqual([])
+  }
+})
+
 test('every diagram on the help screen draws as art', async () => {
   const diagrams = parse(showcaseText(Object.keys(PRESETS)), hl).flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
   expect(diagrams.length).toBe(12)

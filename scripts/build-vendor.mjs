@@ -154,6 +154,8 @@ const PATH_LOOP = `  while (pq.length > 0) {
 `
 const GRID = /beautiful-mermaid\/src\/ascii\/grid\.ts$/
 const LEVELS = 'new Array(100).fill(0)'
+const PATH_ROW = 'Math.floor(graph.config.paddingY / 2)'
+const PATH_COLUMN = 'Math.floor(graph.config.paddingX / 2)'
 const ROOT_SCAN = `  for (const node of graph.nodes) {
     if (!nodesFound.has(node.name)) {`
 const ROOTS_FIRST = `  const targets = new Set(graph.edges.map(e => e.to))
@@ -374,9 +376,12 @@ track(await build({
         if (!src.includes(ROOT_SCAN)) throw new Error('grid.ts no longer finds root nodes in declaration order')
         if (!src.includes(SUBGRAPH_OVERHEAD) || !src.includes(OUTSIDE_EDGE)) throw new Error('grid.ts no longer pads rows for subgraph borders the same way')
         if (!src.includes(MAPPING)) throw new Error('grid.ts no longer declares createMapping the same way')
+        if (!src.includes(PATH_ROW) || !src.includes(PATH_COLUMN)) throw new Error('grid.ts no longer sizes edge path cells from half the padding')
         const patched = src
           .replace(LEVELS, 'new Array(10000).fill(0)')
           .replace(ROOT_SCAN, ROOTS_FIRST)
+          .replace(PATH_ROW, `Math.max(2, ${PATH_ROW})`)
+          .replace(PATH_COLUMN, `Math.max(2, ${PATH_COLUMN})`)
           .replace(SUBGRAPH_OVERHEAD, STACKED_GAP)
           .replace(OUTSIDE_EDGE, STACKED_GAP_FN + OUTSIDE_EDGE)
           .replace(MAPPING, SHARED_LABELS)
