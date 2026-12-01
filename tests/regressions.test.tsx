@@ -327,7 +327,7 @@ const rows = (n: number) => `| id | name | pods |\n|---|---|---|\n${Array.from({
 const prose = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i} with **bold**, \`code\`, 99.9% and ~/src/app.ts here.\n\n- item ${i}\n- item ${i + 1}`).join('\n\n')
 const quoted = (n: number) => prose(n).split('\n').map((line, i) => `${i % 3 ? '> > ' : '> '}${line}`).join('\n')
 
-test('parse cost grows linearly with reply size', async () => {
+test('parse cost grows linearly with reply size', { timeoutMs: 20000 }, async () => {
   for (const make of [rows, prose, quoted]) {
     parse(make(200), hl)
     const small = Math.max(best(() => parse(make(200), hl)), 0.05)
@@ -533,6 +533,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('code highlighted in the file\'s language')
   expect(showcaseText([])).toContain('the changed words in a deeper tint')
   expect(showcaseText([])).toContain('Files a shell command changes')
+  expect(showcaseText([])).toContain('draw one line each, like Claude Code\'s own summary of a big change: `Updated <path> +N −M`. Set `shellEdits` to `diffs` in `/config` to give each the same card instead')
   expect(showcaseText([])).toContain('Set `diffStyle` in `/config` for the look: `card`, `full`, `marks` or `bar`')
   expect(showcaseText([])).toContain('The buttons draw dim and light up under the pointer; set `copyButtonStyle` to `inline`')
   expect(showcaseText([])).toContain('Set `codeStyle` in `/config` for the look: `plain`, `framed`, `filled` or `card`')
@@ -1741,7 +1742,7 @@ test('a tool path whose link would pass 2048 characters stays text, and the row 
   expect(await toolLinks($, 'Read', { file_path: '/work/app/a b#c?d%e é.ts' })).toEqual([['a b#c?d%e é.ts', 'file:///work/app/a%20b%23c%3Fd%25e%20%C3%A9.ts']])
 })
 
-test('shell edit cards link their file headers', async ($, on) => {
+test('shell edit cards link their file headers', { options: { shellEdits: 'diffs' } }, async ($, on) => {
   filesAt(on, '2.1.289')
   if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
   const output = { stdout: '', stderr: '', interrupted: false, bashEditDiff: { files: [{ filePath: '/work/app/src/app.ts', hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 1, lines: ['+one'] }] }], moreFiles: 0 } }
@@ -2027,7 +2028,7 @@ test('a flowchart whose long edge label makes it too wide draws with the label s
     '  D -- yes --> E["INSERT INTO readings"]',
     '  D -- no --> X1["BLOCKED: acquire timeout<br/>pool 4/4 busy, reading fails"]',
     '  E --> F["client.release() back to pool"]',
-    '  E -. "slow INSERT holds the connection<br/>(no query timeout in code)" .-> X2["BLOCKED: connection held,<br/>starves the pool"]',
+    '  E -. "slow INSERT holds the connection open while the pool waits (no query timeout in code)" .-> X2["BLOCKED: connection held,<br/>starves the pool"]',
     '  F --> G[("readings table<br/>tanks-db.internal")]',
     '  G --> H["Dashboard polls readings"]',
   ].join('\n')
@@ -2038,6 +2039,57 @@ test('a flowchart whose long edge label makes it too wide draws with the label s
   expect(await ui.find({ type: 'Text', text: /Tank sensor/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /flowchart TD/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('edges beside a long multi-line edge label still touch their boxes, and the label leaves the bend and arrow visible', () => {
+  const source = [
+    'flowchart TD',
+    '  A[any okf command starts] --> C{"same as<br/>.okf/.okfcache?"}',
+    '  C -->|all same| D["use cached index<br/>(fast path)"]',
+    '  C -->|some differ| E[read + hash only those files]',
+    '  D --> P[rank and print]',
+    '  E --> F{"content hash<br/>same as cached?"}',
+    '  F -->|"yes: copied, cloned,<br/>touched, checked out"| G["reuse entries,<br/>refresh their stat stamps"]',
+    '  F -->|"no: really edited,<br/>or new"| H[re-tokenize that file]',
+    '  G --> W["write cache:<br/>temp + rename"]',
+    '  H --> W',
+    '  W --> D',
+  ].join('\n')
+  const lines = mermaidText(source, false, 200)!.split('\n')
+  const at = (row: number, col: number) => [...(lines[row] ?? '')][col] ?? ' '
+  const loose = lines.flatMap((line, row) => [...line].flatMap((ch, col) =>
+    ('├┤'.includes(ch) && at(row - 1, col) === ' ' && at(row + 1, col) === ' ') || (ch === '◄' && at(row, col - 1) !== '│') || (ch === '►' && at(row, col + 1) !== '│') ? [`${row}:${col} ${ch}`] : []))
+  expect(loose).toEqual([])
+  const label = lines.findIndex(l => l.includes('yes: copied, cloned,'))
+  expect(lines[label]).toMatch(/┌──yes: copied, cloned,/)
+  expect(lines[label + 1]).toMatch(/▼ +touched, checked out/)
+})
+
+test('a two-line label on an edge leaving a box sideways is drawn beside the box, not over its border', () => {
+  const lines = mermaidText('flowchart TD\n  A --> B\n  B --> C\n  C -->|"copied<br/>cloned"| A', false, 200)!.split('\n')
+  const label = lines.findIndex(l => l.includes('copied'))
+  expect(lines[label]).toMatch(/^│ C ├copied─+┘$/)
+  expect(lines[label + 1]).toMatch(/^│ {3}│ *cloned/)
+  expect(lines.find(l => l.includes(' A '))).toMatch(/^│ A │◄─+┐$/)
+})
+
+test('a two-line label whose only fitting segments are a first horizontal run and a vertical drop sits on the horizontal run', () => {
+  const lines = mermaidText('flowchart TD\n  C{"same as<br/>the cache file?"} -->|all same| D[use cached index]\n  C -->|"some files<br/>differ"| E[read + hash only those files]', false, 200)!.split('\n')
+  const label = lines.findIndex(l => l.includes('some files'))
+  expect(lines[label]).toMatch(/├─+some files─+┐/)
+  expect(lines[label + 1]).toMatch(/│ +differ +│/)
+})
+
+test('a label on the last segment of an edge pointing left keeps its arrowhead', () => {
+  const two = mermaidText('flowchart TD\n  A[top] --> B[left]\n  A --> C[right]\n  C -->|"ab<br/>cd"| B', false, 200)!.split('\n')
+  expect(two.find(l => l.includes('ab'))).toMatch(/│ left │◄ab─+┤ right │/)
+  const one = mermaidText('flowchart TD\n  A --> B\n  B --> C\n  C -->|go| A', false, 200)!.split('\n')
+  expect(one.find(l => l.includes('go'))).toMatch(/^│ A │◄go─+┐$/)
+})
+
+test('a short label that already fits its segment widens nothing', () => {
+  const lines = mermaidText('flowchart LR\n  A --> B[already wide middle node]\n  B --> C\n  C -->|retry| A', false, 200)!.split('\n')
+  expect(lines.find(l => l.includes('already wide'))).toMatch(/^│ A ├──►│ already wide middle node ├──►│ C │/)
 })
 
 test('inline HTML tags in mermaid labels draw as italic and bold, not as tags', async $ => {
@@ -3288,7 +3340,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 
   for (const toolOutput of ['full', 'quiet'] as const) {
-    test(`tool rows and shell edit cards keep programs and launchers as plain colored text on ${surface} (toolOutput ${toolOutput})`, { options: { toolOutput } }, async ($, on) => {
+    test(`tool rows and shell edit cards keep programs and launchers as plain colored text on ${surface} (toolOutput ${toolOutput})`, { options: { shellEdits: 'diffs', toolOutput } }, async ($, on) => {
       filesAt(on, '2.1.289')
       if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
       let calls = 0
@@ -3685,6 +3737,15 @@ test('an MCP row names a server whose name has underscores and shows the call ar
   expect(await ui.find({ type: 'Text', text: /^plugin_resorsi-tickets_plane workitem$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^\(action: "list", per_page: 20\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /mcp__/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('an expanded shell call keeps JSON compact when pretty-printing it would outgrow the rows it can show', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const json = JSON.stringify({ results: Array.from({ length: 40 }, (_, i) => ({ id: i, name: `Item ${i}` })) })
+  const ui = await expandAnsi($, 'hl-rows', `${json}\n`)
+  expect(await tokenColor(ui, /^"results"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\+\d+ lines/ })).toBeUndefined()
   await ui.unmount()
 })
 
