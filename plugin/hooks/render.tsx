@@ -2302,7 +2302,7 @@ export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutpu
     <el.Box flexDirection="column">
       {shown.map((text, i) => heldRow(el, style, `h${i}`, label(i), text, outputCell(el, { text, color: style.theme.codeText }, 'truncate-end')))}
       {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{`… +${hidden} ${hidden === 1 ? 'line' : 'lines'}`}</el.Text>) : null}
-      {renderBashEdits(el, style, diff.edits, fold, id, shown.length > 0, [], columns)}
+      {renderBashEdits(el, { ...style, shellEdits: 'diffs' }, diff.edits, fold, id, shown.length > 0, [], columns)}
     </el.Box>
   )
 }
