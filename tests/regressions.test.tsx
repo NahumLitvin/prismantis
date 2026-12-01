@@ -426,6 +426,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('A paste of 4 lines or more')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`clock`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`tableLayout`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`★ Insight ─────────────────────────────────────`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('scroll-07-training-notes.md')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`statusMatrix`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('### Test report')
@@ -1901,6 +1902,45 @@ for (const [name, source] of Object.entries(WIDTH_TABLES)) for (const columns of
   })
 }
 
+const laneOf = (boxes: Found[], key: string) => {
+  const lane = boxes.find(b => b.props.key === key)
+  return lane && { direction: lane.props.flexDirection, floor: lane.props.minWidth, self: lane.props.alignSelf, width: lane.props.width }
+}
+
+const LANE = { direction: 'row', floor: 0, self: undefined, width: undefined }
+
+for (const [name, options, lanes] of [['a dim copy button', {}, ['c0', 't0']], ['a hover copy marker', { copyButtonStyle: 'hover' }, ['c0']], ['no copy button', { copyButtons: false }, ['c0']]] as const) {
+  test(`a desktop table with ${name} can shrink to the reply: its planned width is only a preference, and no box around it is sized by its content`, { options }, async ($, on) => {
+    claudeAt(on, '2.1.325')
+    const ui = await $.ui.mount({ ...mount(WIDTH_TABLES['English sections (#512)'], 120), surface: 'desktop' })
+    const boxes = (await ui.findAll({ type: 'Box' })) as Found[]
+    const root = boxes.find(b => b.props.key === 'b0')
+    expect(typeof root?.props.width).toBe('number')
+    expect({ shrink: root?.props.flexShrink, floor: root?.props.minWidth, self: root?.props.alignSelf, sideways: root?.props.overflowX }).toEqual({ shrink: 1, floor: 0, self: undefined, sideways: undefined })
+    for (const key of lanes) expect(laneOf(boxes, key)).toEqual(LANE)
+    await ui.unmount()
+  })
+}
+
+const INSIGHT = `\`★ Insight ${'─'.repeat(37)}\`\nA note.\n\`${'─'.repeat(49)}\``
+
+test('on desktop a line that ends in a long run of rule glyphs draws the run as a line that shrinks, so it cannot wrap', async ($, on) => {
+  claudeAt(on, '2.1.325')
+  const ui = await $.ui.mount({ ...mount(INSIGHT), surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Text', text: /─{8}/ })).length).toBe(0)
+  expect(await ui.find({ type: 'Text', text: /^★ Insight$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^A note\.$/ })).toBeTruthy()
+  const rules = ((await ui.findAll({ type: 'Box' })) as Found[]).filter(b => b.props.height === 0.06 && b.props.flexShrink === 1 && b.props.minWidth === 0)
+  expect(rules.map(b => b.props.width)).toEqual([Math.ceil(37 / 0.84) + 1, Math.ceil(49 / 0.84) + 1])
+  await ui.unmount()
+})
+
+test('in the terminal a long run of rule glyphs stays text', async $ => {
+  const ui = await $.ui.mount(mount(INSIGHT))
+  expect((await ui.findAll({ type: 'Text', text: /─{8}/ })).length > 0).toBe(true)
+  await ui.unmount()
+})
+
 const WIDE_TABLE = `| ${Array.from({ length: 10 }, (_, c) => `Col ${c}`).join(' | ')} |\n|${'---|'.repeat(10)}\n| ${Array.from({ length: 10 }, () => 'one two six ten red sun day cat dog').join(' | ')} |`
 
 test('a wide desktop table of many columns is capped to the reply, and every word still fits its column', async ($, on) => {
@@ -2237,6 +2277,19 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('on desktop a footnote mark beside a rule line keeps its click', async ($, on) => {
+  claudeAt(on, CLICKABLE)
+  const toasts = recordToasts(on)
+  if (!(await linksHttp($.ui.mount({ ...mount(NOTED), surface: 'desktop' })))) return
+  const ui = await $.ui.mount({ ...mount(`\`★ Insight ${'─'.repeat(37)}\`\nFast[^a] and steady.\n\n[^a]: Measured twice.`), surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Text', text: /─{37}/ })).length).toBe(0)
+  const marks = await ui.findAll({ type: 'Button', text: /^¹$/ })
+  expect(marks.length).toBe(1)
+  await ui.press({ key: marks[0]!.key! })
+  expect(toasts).toEqual(['¹ Measured twice.'])
+  await ui.unmount()
+})
 
 test('footnote clicks need Claude Code 2.1.295 or later', () => {
   const versions = ['2.1.287', '2.1.294', '2.1.295', '2.1.296-dev.20261013.t101500.sha1a2b3c4', '2.2.0', '3.0.0', '1.9.999', 'dev']
