@@ -289,6 +289,12 @@
       "description": "Color file paths like ~/src/app.ts or /var/log.",
       "default": true
     },
+    "highlightOutput": {
+      "type": "boolean",
+      "title": "Highlight tool output",
+      "description": "Color tool results that are JSON, JSON lines or a diff, like MCP replies and jq or git diff output, pretty-print minified JSON when expanded with ctrl+o, and mark the size and saved file of a result too large to show. Needs toolRows on.",
+      "default": false
+    },
     "fullPaths": {
       "type": "boolean",
       "title": "Full paths",
@@ -448,13 +454,13 @@
     "diffAddedColor": {
       "type": "string",
       "title": "Diff added",
-      "description": "Color for added diff lines: their + marks and count, and in hex the tint behind them, mixed into black or white so code text stays at 4.5:1. Hex, rgb(), ansi256() or a name. Empty uses the theme's green.",
+      "description": "Color for added diff lines: their + marks and count, and in hex the tint behind them, the same hue and chroma made darker or lighter so code text stays at 4.5:1. Hex, rgb(), ansi256() or a name. Empty uses the theme's green.",
       "default": ""
     },
     "diffRemovedColor": {
       "type": "string",
       "title": "Diff removed",
-      "description": "Color for removed diff lines: their - marks and count, and in hex the tint behind them, mixed into black or white so code text stays at 4.5:1. Hex, rgb(), ansi256() or a name. Empty uses the theme's red.",
+      "description": "Color for removed diff lines: their - marks and count, and in hex the tint behind them, the same hue and chroma made darker or lighter so code text stays at 4.5:1. Hex, rgb(), ansi256() or a name. Empty uses the theme's red.",
       "default": ""
     },
     "promptFillColor": {
@@ -558,6 +564,13 @@
       "default": "round",
       "options": ["round", "bars"]
     },
+    "imageSize": {
+      "type": "string",
+      "title": "Image size",
+      "description": "The tallest a Markdown image on a line of its own draws in kitty and Ghostty, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
+      "default": "small",
+      "options": ["small", "medium", "large"]
+    },
     "mermaid": {
       "type": "boolean",
       "title": "Mermaid diagrams",
@@ -619,6 +632,13 @@
       "title": "Diagram hints",
       "description": "Attach a short note, read by the model and never shown, to each prompt you type or another plugin sends, saying tables, code, mermaid diagrams, charts and figures render here, and LaTeX formulas when the renderer runs. About 630 tokens per prompt (about 275 for the main part, about 360 for figures), about 80 more with LaTeX. Off when mermaid is off.",
       "default": true
+    },
+    "diagramHintsWhen": {
+      "type": "string",
+      "title": "Diagram hints: when",
+      "description": "When the diagram hints note goes with a prompt. every: each prompt you type or another plugin sends (about 630 tokens each). once: static hints on the first prompt and after compaction or /clear. Later prompts report changes to narrow pane width and LaTeX availability.",
+      "default": "every",
+      "options": ["every", "once"]
     },
     "latex": {
       "type": "boolean",

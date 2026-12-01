@@ -9,7 +9,7 @@ import { PRESET_BACKGROUNDS, PRESET_NAMES, PRESETS } from '../hooks/presets'
 import { RANDOM_THEMES, pickTheme, resolveStyle } from '../hooks/theme'
 import { ISSUE_HINT, KEY_POINT_HINT, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, setupParts, setupSteps, setupText } from '../hooks/help'
 import type { Theme } from '../hooks/theme'
-import { BAND_STEP, BUBBLE_STEP, EDIT_NOTES, PRISM_COLORS, bashEdits, bubbleFill, replyFill, contrast, describeShell, diffLines, diffTint, fullHue, movesTree, onTint, pathLanguage, previewBand, renderDiffCard, tint, wordTint, errorReason, formatDuration, groupSummary, isReadOnlyCall, programsOf, refusalReason, rememberCall, shortTarget, shortenPaths, withoutBashEdits } from '../hooks/render'
+import { BAND_STEP, BUBBLE_STEP, EDIT_NOTES, PRISM_COLORS, bashEdits, bubbleFill, replyFill, contrast, describeShell, diffLines, diffTint, fullHue, movesTree, onTint, pathLanguage, previewBand, renderDiffCard, tint, wordTint, errorReason, formatDuration, groupSummary, oklch, isReadOnlyCall, programsOf, refusalReason, rememberCall, shortTarget, shortenPaths, withoutBashEdits } from '../hooks/render'
 import { columnWidths } from '../hooks/layout'
 import { startSession } from './clipboard-env'
 import { claudeAt } from './claude-version'
@@ -685,6 +685,39 @@ test('no render hint when diagramHints is off', { options: { diagramHints: false
   expect(seen).toHaveLength(1)
   expect((seen[0] ?? []).filter(c => c !== ISSUE_HINT).some(c => c.includes('prismantis'))).toBe(false)
   expect(seen[0] ?? []).not.toContain(FIGURE_HINT)
+})
+
+test('diagramHintsWhen once: the note rides the first prompt and the first after a compaction', { options: { diagramHintsWhen: 'once' } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return e.text === 'dropped' ? { drop: 'dropped by another plugin' } : { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'dropped', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'one', toolUses: [] }] })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(FIGURE_HINT))).toEqual([true, true, false, true, false])
+})
+
+test('diagramHintsWhen once: the note rides the first prompt after a /clear', { options: { diagramHintsWhen: 'once' } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.end({ reason: 'clear', sessionId: 'old', resume: { id: 'old' } })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(FIGURE_HINT))).toEqual([true, false, true, false])
 })
 
 test('no figure hint when mermaid is off', { options: { mermaid: false } }, async ($, on) => {
@@ -2581,11 +2614,36 @@ test('a diff card draws its counts, marks and tints in the theme\'s diff colors'
   }
 })
 
+test('a diff color set in diffAddedColor or diffRemovedColor tints in its own saturation, not the full hue', { options: { diffAddedColor: '#9bd1b6', diffRemovedColor: '#e5a8bd' } }, async ($, on) => {
+  engine(on)
+  for (const color of ['#000000', '#ffffff']) expect(contrast(color, diffTint(color, color, false)!) >= 4.5).toBe(true)
+  expect(diffTint(t.codeText, '#9bd1b6', false)).not.toBe(diffTint(t.codeText, '#9bd1b6'))
+  for (const [text, row] of [['#ffffff', '#000000'], ['#000000', '#ffffff']] as const) {
+    const word = wordTint(text, row, false)!
+    expect(word).not.toBe(row)
+    expect(contrast(text, word) >= 4.5).toBe(true)
+  }
+  for (const color of ['#9bd1b6', '#e5a8bd']) {
+    const [, chroma, hue] = oklch(color)
+    const [, rowChroma, rowHue] = oklch(diffTint(t.codeText, color, false)!)
+    expect([Math.abs(rowChroma - chroma) < 0.01, Math.abs(rowHue - hue) < 0.05]).toEqual([true, true])
+    expect(contrast(t.codeText!, wordTint(t.codeText, color, false)!) >= 4.5).toBe(true)
+  }
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount(editResult(surface, 'Edit', patch))
+    const added = (await ui.find({ type: 'Box', text: /^6 \+ const c = 4$/ }))?.props.backgroundColor
+    const removed = (await ui.find({ type: 'Box', text: /^5 - const b = 2$/ }))?.props.backgroundColor
+    expect([added, removed]).toEqual([diffTint(t.codeText, '#9bd1b6', false), diffTint(t.codeText, '#e5a8bd', false)])
+    expect([contrast(t.codeText!, String(added)) >= 4.5, contrast(t.codeText!, String(removed)) >= 4.5]).toEqual([true, true])
+    await ui.unmount()
+  }
+})
+
 test('diffAddedColor and diffRemovedColor set the diff colors like any other token', { options: { diffAddedColor: '#22c55e', diffRemovedColor: 'red' } }, async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(editResult('terminal', 'Edit', patch))
   expect((await ui.find({ type: 'Text', text: /^\+ $/ }))?.props.color).toBe('#22c55e')
-  expect((await ui.find({ type: 'Box', text: /^6 \+ const c = 4$/ }))?.props.backgroundColor).toBe(diffTint(t.codeText, '#22c55e'))
+  expect((await ui.find({ type: 'Box', text: /^6 \+ const c = 4$/ }))?.props.backgroundColor).toBe(diffTint(t.codeText, '#22c55e', false))
   expect((await ui.find({ type: 'Text', text: /^- $/ }))?.props.color).toBe('red')
   expect((await ui.find({ type: 'Box', text: /^5 - const b = 2$/ }))?.props.backgroundColor).toBeUndefined()
   await ui.unmount()
@@ -3769,6 +3827,28 @@ test('a narrow pane adds its width to the render hint, a wide one does not', asy
   }
   expect(seen[0]?.some(c => c.includes('70 columns'))).toBe(true)
   expect(seen[1]?.some(c => c.includes('columns wide'))).toBe(false)
+})
+
+test('once sends only the changed pane hint and clears it when the pane widens', { options: { diagramHintsWhen: 'once', issueHint: false } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  for (const columns of [120, 70, 70, 80, 120, 120]) {
+    const reply = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'AssistantMessage', props: { text: 'hi', isFirstOfReply: true }, viewport: { columns, rows: 40 } })
+    await reply.unmount()
+    await $.prompt.submit({ text: 'draw it', wait: false, origin: { kind: 'composer' } })
+  }
+  expect(seen.map(notes => notes?.length ?? 0)).toEqual([2, 1, 0, 1, 1, 0])
+  expect(seen[1]?.[0]).toContain('70 columns')
+  expect(seen[3]?.[0]).toContain('80 columns')
+  expect(seen[4]?.[0]).toContain('wide again')
 })
 
 test('in the ctrl+o transcript a shell row keeps its colored command and leaves the output to the engine, so it draws once', async ($, on) => {
