@@ -624,7 +624,9 @@ test('a subgraph stacked under another keeps its title on its own row above its 
   const title = lines.findIndex(l => /^│\s+③ 쓰는 쪽\s+│/.test(l))
   expect(title).toBeGreaterThan(0)
   expect(lines[title - 1]).toMatch(/^┌─+┐/)
-  expect(lines.some(l => l.includes('데이터카탈로그'))).toBe(true)
+  const node = lines.findIndex(l => l.includes('데이터카탈로그'))
+  expect(node).toBeGreaterThan(title)
+  expect(lines[title]).not.toMatch(/데이터|도구|설명/)
   expect(lines.some(l => /^└─[┬┼]/.test(l) || /^┌─[┬┼]/.test(l))).toBe(false)
 })
 
