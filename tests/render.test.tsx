@@ -415,7 +415,8 @@ for (const surface of SURFACES) test(`copyButtonStyle hover gives every block wi
   const tree = (await ui.drawn()) as DrawnNode
   const marks = withParents(tree).filter(({ node }) => node.type === 'Text' && shownText(node) === '⧉')
   expect(marks).toHaveLength(7)
-  for (const { node } of marks) expect(node.props?.dimColor).toBe(true)
+  const inked = (parent?: DrawnNode) => surface === 'desktop' && !parent?.hover?.scope?.endsWith(':reply')
+  for (const { node, parent } of marks) expect(inked(parent) ? typeof node.props?.color : node.props?.dimColor).toBe(inked(parent) ? 'string' : true)
   const blocks = marks.map(({ parent }) => parent!).filter(box => !box.hover?.scope?.endsWith(':reply'))
   expect(blocks).toHaveLength(6)
   for (const box of blocks) expect({ scoped: box.hover?.scope !== undefined, flows: inFlow(box) }).toEqual({ scoped: true, flows: true })
@@ -1180,11 +1181,21 @@ test('a tinted translation is drawn in its color', async $ => {
 
 const CODE = '```ts\nconst a = 1\n```'
 
-for (const surface of SURFACES) test(`copyButtonStyle dim, the default, draws a copy button dim on ${surface}`, async $ => {
+for (const [surface, replyStyle] of [['terminal', 'auto'], ['terminal', 'off'], ['desktop', 'off']] as const) test(`copyButtonStyle dim, the default, draws a copy button dim on ${surface} with replyStyle ${replyStyle}`, { options: { replyStyle } }, async $ => {
   const ui = await $.ui.mount({ ...draw(CODE), surface })
   const button = await ui.find({ key: 'copy0' })
   expect(button?.props.plain).toBe(true)
   expect(button?.props.dimColor).toBe(true)
+  expect(button?.props.label).toBe('⧉ copy')
+  await ui.unmount()
+})
+
+test('copyButtonStyle dim on a desktop reply with its own fill draws a primary button, the one style the app keeps readable on a mod-drawn card', async $ => {
+  const ui = await $.ui.mount({ ...draw(CODE), surface: 'desktop' })
+  const button = await ui.find({ key: 'copy0' })
+  expect(button?.props.variant).toBe('primary')
+  expect(button?.props.plain).toBe(undefined)
+  expect(button?.props.dimColor).toBe(undefined)
   expect(button?.props.label).toBe('⧉ copy')
   await ui.unmount()
 })

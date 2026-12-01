@@ -1126,10 +1126,10 @@ const tableRuleRun = ({ Box, Text }: ElementTable, style: Style, w: number, shar
   return <Box key={key} {...tableColumn(style, w, share, word)} height={char === '━' ? 2 * HAIRLINE : HAIRLINE} backgroundColor={ruleInk(style)} />
 }
 
-const tableRoot = (style: Style, flip: boolean, laid: number) => ({
-  ...(flip ? { alignSelf: 'flex-end' as const } : style.gridFace ? { alignSelf: 'flex-start' as const } : {}),
-  ...(style.monoFace ? { width: laid } : {}),
-})
+const tableRoot = (style: Style, flip: boolean, laid: number) =>
+  style.monoFace ? { width: laid, flexShrink: 1, minWidth: 0 }
+  : flip ? { alignSelf: 'flex-end' as const }
+  : style.gridFace ? { alignSelf: 'flex-start' as const } : {}
 
 const laidWidth = (style: Style, widths: number[], columns: number, box: boolean, gap: number): number =>
   Math.min(Math.floor(columns / DESKTOP_ROOM), widths.reduce((sum, w) => sum + drawnCells(style, w), 0) + (box ? 3 : gap) * Math.max(0, widths.length - 1) + (box ? 3 : 0))
@@ -1359,12 +1359,59 @@ const bulletOf = (style: Style, item: { marker: string; depth: number }): string
   return item.depth ? '◦' : '•'
 }
 
+const RULE_RUN = /^([^─━═\n]*)([─━═]{8,})$/u
+
+type RuleRun = { label: string; run: string; isCode: boolean }
+
+const ruleOf = (node: Inline): RuleRun | undefined => {
+  if ((node.kind !== 'code' && node.kind !== 'text') || ('href' in node && node.href !== undefined)) return undefined
+  const m = RULE_RUN.exec(node.text)
+  return m && (node.kind === 'code' || !m[1]) ? { label: m[1]!, run: m[2]!, isCode: node.kind === 'code' } : undefined
+}
+
+const trimLine = (nodes: Inline[]): Inline[] => {
+  const text = inlineText(nodes)
+  return sliceInline(nodes, text.length - text.trimStart().length, text.trimEnd().length)
+}
+
+const laidRule = ({ Box, Text }: ElementTable, style: Style, rule: RuleRun, key: string) => {
+  const color = rule.isCode ? style.theme.inlineCode : prose(style).color ?? style.theme.rule
+  const label = rule.label.trimEnd()
+  return (
+    <Box key={key} flexDirection="row" height={1} alignItems="center" columnGap={label === rule.label ? 0 : 1}>
+      {label ? <Box flexShrink={0}><Text color={color}>{label}</Text></Box> : null}
+      <Box width={drawnCells(style, width(rule.run))} flexShrink={1} minWidth={0} height={rule.run[0] === '─' ? HAIRLINE : 2 * HAIRLINE} backgroundColor={color ?? 'gray'} />
+    </Box>
+  )
+}
+
+const ruledParagraph = (el: ElementTable, style: Style, inline: Inline[], columns: number, key: string, tip?: Tip): RenderElement | undefined => {
+  const rules = style.gridFace ? inline.map(ruleOf) : []
+  if (!rules.some(Boolean)) return undefined
+  const rows: RenderElement[] = []
+  const look = { ...(style.narration ? { bold: true } : {}), ...prose(style) }
+  const prosed = (from: number, to: number) => {
+    const line = trimLine(inline.slice(from, to))
+    const k = `${key}.l${from}`
+    if (line.length) rows.push(pressInline(el, style, line, columns, k, tip, look) ?? <el.Text key={k} {...look}>{renderInline(el, style, line, k)}</el.Text>)
+  }
+  let from = 0
+  rules.forEach((rule, i) => {
+    if (!rule) return
+    prosed(from, i)
+    rows.push(laidRule(el, style, rule, `${key}.r${i}`))
+    from = i + 1
+  })
+  prosed(from, inline.length)
+  return <el.Box key={key} flexDirection="column">{rows}</el.Box>
+}
+
 const renderParagraph = (el: ElementTable, style: Style, block: Extract<Block, { kind: 'paragraph' }>, columns: number, key: string, tip?: Tip) => {
   const { Box, Text } = el
   const rtl = flowOf(style, block.inline, columns)
   if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style))}</Box>
   const inline = rtl ? rtl.lines[0]! : block.inline
-  return pressInline(el, style, inline, columns, key, tip, { ...(style.narration ? { bold: true } : {}), ...prose(style) }) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
+  return ruledParagraph(el, style, inline, columns, key, tip) ?? pressInline(el, style, inline, columns, key, tip, { ...(style.narration ? { bold: true } : {}), ...prose(style) }) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
 }
 
 const leadInline = (blocks: Block[]): Inline[] => {
@@ -1629,15 +1676,47 @@ const buttonText = (button: RenderElement | null | undefined): string | undefine
 
 const keyOf = (button: RenderElement): string => String(('props' in button ? (button.props as { key?: unknown } | undefined)?.key : undefined) ?? '')
 
-const markedRow = ({ Box }: ElementTable, key: string, element: RenderElement, float: Float, start: boolean) => (
-  <Box key={key} flexDirection="column" {...(start ? { alignItems: 'flex-end' as const } : { alignSelf: 'flex-start' as const })}>
-    <Box flexDirection="row" columnGap={1} minWidth={float.needs} justifyContent="space-between">
+const shrinksToFit = (element: RenderElement): boolean =>
+  element.type === 'Box' && typeof element.props?.width === 'number' && element.props.flexShrink === 1 && element.props.minWidth === 0
+
+const lane = ({ Box }: ElementTable, key: string, held: RenderElement, end: boolean) => (
+  <Box key={key} flexDirection="row" flexShrink={1} minWidth={0} {...(end ? { justifyContent: 'flex-end' as const } : {})}>{held}</Box>
+)
+
+const bareFigure = (el: ElementTable, style: Style, key: string, element: RenderElement, rtlTable: boolean): RenderElement =>
+  shrinksToFit(element) ? lane(el, key, element, rtlTable && !mirrored(style)) : element
+
+const copyAbove = (el: ElementTable, style: Style, b: number, element: RenderElement, button: RenderElement, side: { mirror: boolean; wide: boolean; rtlTable: boolean }): RenderElement => {
+  const { Box } = el
+  if (shrinksToFit(element)) {
+    return lane(el, `c${b}`, (
+      <Box flexDirection="column" flexShrink={1} minWidth={0}>
+        <Box flexDirection="row" justifyContent="flex-end">{button}</Box>
+        {lane(el, `t${b}`, element, false)}
+      </Box>
+    ), side.rtlTable && !mirrored(style))
+  }
+  return (
+    <Box key={`c${b}`} flexDirection="column" {...(side.mirror ? { width: '100%' } : side.wide ? {} : { alignSelf: 'flex-start' as const })}>
+      <Box justifyContent="flex-end">{button}</Box>
+      {element}
+    </Box>
+  )
+}
+
+const markedRow = (el: ElementTable, key: string, element: RenderElement, float: Float, start: boolean) => {
+  const { Box } = el
+  const fits = shrinksToFit(element)
+  const row = (
+    <Box flexDirection="row" columnGap={1} minWidth={float.needs} justifyContent="space-between" {...(fits ? { flexShrink: 1 } : {})}>
       {start ? float.marker : null}
       {element}
       {start ? null : float.marker}
     </Box>
-  </Box>
-)
+  )
+  if (fits) return lane(el, key, row, start)
+  return <Box key={key} flexDirection="column" {...(start ? { alignItems: 'flex-end' as const } : { alignSelf: 'flex-start' as const })}>{row}</Box>
+}
 
 type CodeBlock = Extract<Block, { kind: 'code' }>
 
@@ -1685,7 +1764,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
       needs: reserved(kept),
       marker: (
         <Box flexShrink={0} alignSelf={low ? 'flex-end' : 'flex-start'} hover={{ scope }}>
-          <Text dimColor>⧉</Text>
+          <Text {...quiet(style)}>⧉</Text>
           <Box position="absolute" {...(low ? { bottom: 0 } : { top: 0 })} {...(start ? { left: 0 } : { right: 0 })} display="none" hover={{ scope, display: 'flex' }}>{kept.flatMap((button, i) => (i ? [<Text key={`gap${i}`}> </Text>, button] : [button]))}</Box>
         </Box>
       ),
@@ -1765,7 +1844,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
   const copied = rendered.map((element, b) => {
     const block = blocks[b]!
     const { first, second, html, png } = buttons[b]!
-    if (!first) return element
+    if (!first) return bareFigure(el, style, `c${b}`, element, rtlTables[b]!)
     const { Box } = el
     const hebrew = style.reorder && hasRtl(block.raw)
     const rtl = hebrew && !mirrored(style)
@@ -1788,12 +1867,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         {element}
         {opensWithCopy(block) ? <Box alignSelf="flex-end">{button}</Box> : button}
       </Box>
-    ) : (
-      <Box key={`c${b}`} flexDirection="column" {...(mirror ? { width: '100%' } : rtl && (block.kind === 'list' || rtlTables[b]) ? {} : { alignSelf: 'flex-start' as const })}>
-        <Box justifyContent="flex-end">{button}</Box>
-        {element}
-      </Box>
-    )
+    ) : copyAbove(el, style, b, element, button, { mirror, wide: rtl && (block.kind === 'list' || rtlTables[b]!), rtlTable: rtlTables[b]! })
   })
   const cut = budgetCut(copied)
   const isFigure = (b: number) => b < cut && (blocks[b]?.kind === 'table' || drawn.get(b)?.art !== undefined)
@@ -1807,7 +1881,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     while (isFigure(b + 1)) b++
     out.push(
       <Box key={`row${start}`} flexDirection="row" flexWrap="wrap" columnGap={4} rowGap={1}>
-        {copied.slice(start, b + 1).map((figure, i) => <Box key={`f${start + i}`} flexShrink={style.gridFace && (blocks[start + i]?.kind === 'table' || drawn.get(start + i)?.scales) ? 1 : 0}>{figure}</Box>)}
+        {copied.slice(start, b + 1).map((figure, i) => <Box key={`f${start + i}`} flexShrink={style.gridFace && (blocks[start + i]?.kind === 'table' || drawn.get(start + i)?.scales) ? 1 : 0} {...(shrinksToFit(rendered[start + i]!) ? { minWidth: 0 } : {})}>{figure}</Box>)}
       </Box>,
     )
   }
@@ -3762,6 +3836,21 @@ const inked = (style: Style): Style => {
 }
 
 export const replyStyleFor = (style: Style, text: string): Style => inked(mirrored(style) && hasRtl(text) ? { ...style, replyStyle: 'off' } : style)
+
+const QUIET_SHARE = 0.35
+
+export const drawsOwnFill = (style: Style): boolean => style.gridFace === true && fillOf(style) !== undefined
+
+const quietInk = (style: Style): string | undefined => {
+  const fill = style.gridFace && style.ink ? fillOf(style) : undefined
+  const muted = tint(style.ink, fill, QUIET_SHARE)
+  return muted === undefined || fill === undefined ? undefined : contrast(muted, fill) < TEXT_CONTRAST ? style.ink : muted
+}
+
+const quiet = (style: Style): { dimColor: true } | { color: string } => {
+  const color = quietInk(style)
+  return color === undefined ? { dimColor: true } : { color }
+}
 
 export const replyRoom = (style: Style): number => ({ off: 0, solid: 0, bubble: 2, framed: 2 })[replyLook(style)]
 

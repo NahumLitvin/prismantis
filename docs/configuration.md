@@ -79,6 +79,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `codeStyle` | `plain` (no frame), `framed` (a rounded box), `filled` (a background, or the box in a theme with no colors), `card` (a rounded box on a background) | `plain` |
 | `planStyle` | `off` (Claude Code's own plain plan), `bare` (an approved plan drawn like a reply, with a `copy plan` button), `card` (the same in a rounded frame); see [Plans](tool-output.md#plans) | `off` |
 | `pieStyle` | `round` (a circle with a legend), `bars` (one bar per slice) | `round` |
+| `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty and Ghostty, never wider than the terminal | `small` |
 | `latex` | `true`, `false` | `false` |
 | `<token>Color` | any color, see below | theme |
 | `diffStyle` | `card` (rounded box, tinted lines), `full` (no box, lines tinted across the width), `marks` (no tint, colored `+` and `−` marks), `bar` (no tint, a colored `▌` before each changed line) | `card` |
