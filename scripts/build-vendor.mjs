@@ -159,6 +159,48 @@ const ROOT_SCAN = `  for (const node of graph.nodes) {
 const ROOTS_FIRST = `  const targets = new Set(graph.edges.map(e => e.to))
   for (const node of [...graph.nodes].sort((a, b) => Number(targets.has(a)) - Number(targets.has(b)))) {
     if (!nodesFound.has(node.name)) {`
+const SUBGRAPH_OVERHEAD = `      basePadding += subgraphOverhead
+    }
+`
+const STACKED_GAP = `${SUBGRAPH_OVERHEAD}    basePadding = Math.max(basePadding, stackedSubgraphGap(graph, node))
+`
+const OUTSIDE_EDGE = 'function hasIncomingEdgeFromOutsideSubgraph('
+const STACKED_GAP_FN = `function subgraphDepth(sg: AsciiSubgraph | null): number {
+  let depth = 0
+  for (let s = sg; s; s = s.parent) depth++
+  return depth
+}
+
+function rootSubgraph(graph: AsciiGraph, node: AsciiNode): AsciiSubgraph | null {
+  let sg = getNodeSubgraph(graph, node)
+  while (sg?.parent) sg = sg.parent
+  return sg
+}
+
+function stackedSubgraphGap(graph: AsciiGraph, node: AsciiNode): number {
+  const root = rootSubgraph(graph, node)
+  const gc = node.gridCoord!
+  if (!root) return 0
+  const mine = graph.nodes.filter(n => n.gridCoord && rootSubgraph(graph, n) === root)
+  if (mine.some(n => n.gridCoord!.y < gc.y)) return 0
+  const left = Math.min(...mine.map(n => n.gridCoord!.x))
+  const right = Math.max(...mine.map(n => n.gridCoord!.x)) + 2
+  const above = graph.nodes.filter(n => n.gridCoord && n.gridCoord.y + 4 === gc.y && n.gridCoord.x <= right && n.gridCoord.x + 2 >= left && rootSubgraph(graph, n) !== root)
+  if (above.length === 0) return 0
+  const below = Math.max(...above.map(n => subgraphDepth(getNodeSubgraph(graph, n))))
+  return 4 * subgraphDepth(getNodeSubgraph(graph, node)) + (below > 0 ? 2 * below + 1 : 0)
+}
+
+`
+const MAPPING = 'export function createMapping(graph: AsciiGraph): void {\n'
+const SHARED_LABELS = `${MAPPING}  const firstEdge = new Map<string, AsciiGraph['edges'][number]>()
+  for (const edge of graph.edges) {
+    const key = \`\${edge.from.name} \${edge.to.name}\`
+    const first = firstEdge.get(key)
+    if (!first) firstEdge.set(key, edge)
+    else if (edge.text) [first.text, edge.text] = [first.text ? \`\${first.text} / \${edge.text}\` : edge.text, '']
+  }
+`
 const PARSER = /beautiful-mermaid\/src\/parser\.ts$/
 const NODE_ID_START = 'const NODE_PATTERNS'
 const NODE_ID_END = 'const CLASS_SHORTHAND_REGEX'
@@ -284,7 +326,15 @@ track(await build({
         const src = readFileSync(args.path, 'utf8')
         if (!src.includes(LEVELS)) throw new Error(`grid.ts no longer sizes its level table with ${LEVELS}`)
         if (!src.includes(ROOT_SCAN)) throw new Error('grid.ts no longer finds root nodes in declaration order')
-        return { contents: src.replace(LEVELS, 'new Array(10000).fill(0)').replace(ROOT_SCAN, ROOTS_FIRST), loader: 'ts' }
+        if (!src.includes(SUBGRAPH_OVERHEAD) || !src.includes(OUTSIDE_EDGE)) throw new Error('grid.ts no longer pads rows for subgraph borders the same way')
+        if (!src.includes(MAPPING)) throw new Error('grid.ts no longer declares createMapping the same way')
+        const patched = src
+          .replace(LEVELS, 'new Array(10000).fill(0)')
+          .replace(ROOT_SCAN, ROOTS_FIRST)
+          .replace(SUBGRAPH_OVERHEAD, STACKED_GAP)
+          .replace(OUTSIDE_EDGE, STACKED_GAP_FN + OUTSIDE_EDGE)
+          .replace(MAPPING, SHARED_LABELS)
+        return { contents: patched, loader: 'ts' }
       })
       api.onLoad({ filter: PARSER }, args => {
         const src = readFileSync(args.path, 'utf8')

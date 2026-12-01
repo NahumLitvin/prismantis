@@ -594,6 +594,48 @@ test('a flowchart draws the same whatever order its edges are declared in', asyn
   }
 })
 
+const ISSUE_647 = [
+  'flowchart LR',
+  '    subgraph P["① 넣는 쪽 (입수 작업)"]',
+  '        A1["첫째 입수<br/>소스 가 · 소스 나"]',
+  '        A2["둘째 입수<br/>소스 다 · 소스 라"]',
+  '        A3["셋째 입수<br/>소스 마 · 소스 바"]',
+  '    end',
+  '    subgraph D["② 저장소"]',
+  '        G["API"]',
+  '        M[("DB<br/>main_db<br/>aspect_table")]',
+  '        E[("검색 색인")]',
+  '    end',
+  '    subgraph C["③ 쓰는 쪽"]',
+  '        U1["데이터카탈로그<br/>생성로직 · 예시쿼리 탭"]',
+  '        U2["도구 · text-to-SQL"]',
+  '        B["설명 배치<br/>매일 04:27"]',
+  '    end',
+  '    A1 & A2 & A3 -->|엔터티 저장| G',
+  '    G --> M & E',
+  '    U1 & U2 -->|읽기| G',
+  '    B -->|"전체 읽기 39만 건"| G',
+  '    B -->|AI 설명 되쓰기| G',
+].join('\n')
+
+test('a subgraph stacked under another keeps its title on its own row above its first node (#647)', () => {
+  const lines = mermaidText(ISSUE_647, false, 200)!.split('\n')
+  const title = lines.findIndex(l => /^│\s+③ 쓰는 쪽\s+│/.test(l))
+  expect(title).toBeGreaterThan(0)
+  expect(lines[title - 1]).toMatch(/^┌─+┐/)
+  expect(lines.some(l => l.includes('데이터카탈로그'))).toBe(true)
+  expect(lines.some(l => /^└─[┬┼]/.test(l) || /^┌─[┬┼]/.test(l))).toBe(false)
+})
+
+test('two labeled edges between the same two nodes keep both labels readable (#647)', () => {
+  const art = mermaidText(ISSUE_647, false, 200)!
+  expect(art).toContain('전체 읽기 39만 건')
+  expect(art).toContain('AI 설명 되쓰기')
+  const plain = mermaidText('flowchart LR\n  A -->|first label| B\n  A -->|second label| B', false, 200)!
+  expect(plain).toContain('first label')
+  expect(plain).toContain('second label')
+})
+
 test('every diagram on the help screen draws as art', async () => {
   const diagrams = parse(showcaseText(Object.keys(PRESETS)), hl).flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
   expect(diagrams.length).toBe(12)
