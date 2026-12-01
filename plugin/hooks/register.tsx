@@ -919,7 +919,7 @@ const tintedResult = async <T,>($: EngineInterface, e: RenderInput<'ToolResult'>
   return renderToolText($.ui.resolve(e), style, e.props.tool, e.props.output, expandedRow(e.props), e.viewport?.columns) ?? engine()
 }
 
-const localeOf = async($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
+const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
 export const register: Register = (on, options) => {
   on('engine.create', async (_$, e, next) => ({ ...(await next(e)), prismantis: { markdown: async () => undefined } }))

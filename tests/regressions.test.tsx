@@ -3642,7 +3642,30 @@ test('a quiet shell result colors JSON output under highlightOutput', { options:
   await ui.unmount()
 })
 
-test('a quiet shell result keeps the colors the command printed',{ options: { toolOutput: 'quiet' } }, async ($, on) => {
+test('highlightOutput pretty-prints only JSON it can redraw without changing a value', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-exact', 'mcp__x__y', '{"id":9007199254740993,"n":1.0}', true))
+  expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}\{"id":9007199254740993,"n":1\.0\}$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('highlightOutput drops terminal control sequences from the lines it tints', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-osc', 'Bash', { stdout: '{"a":1}\n\x1b]52;c;aGk=\x07plain\n', stderr: '' }, true))
+  expect(await tokenColor(ui, /^"a"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\x1b|\x07/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a quiet MCP row with no target shows its simple arguments', { options: { toolOutput: 'quiet' } }, async ($, on) => {
+  engineStandIn(on)
+  const props = { tool_use_id: 'mcp-quiet', tool: 'mcp__plane__workitem', input: { action: 'list' }, isRunning: false, isErrored: false, isInterrupted: false }
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: props as never })
+  expect(await ui.find({ type: 'Text', text: /plane workitem \(action: "list"\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a quiet shell result keeps the colors the command printed', { options: { toolOutput: 'quiet' } }, async ($, on) => {
   engineStandIn(on)
   const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolResult', props: { tool_use_id: 'ansi-q', tool: 'Bash', output: { stdout: '\x1b[32mok\x1b[0m done\n', stderr: '' }, isErrored: false } })
   expect((await ui.find({ type: 'Text', text: /^ok$/ }))?.props.color).toBe('green')

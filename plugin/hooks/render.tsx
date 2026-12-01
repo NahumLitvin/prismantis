@@ -1986,7 +1986,7 @@ const tintedLines = (style: Style, lines: string[], lang: string): OutputLine[] 
 }
 
 const jsonShown = (value: unknown, body: string, expanded: boolean): string => {
-  if (!expanded || body.includes('\n')) return body
+  if (!expanded || body.includes('\n') || body.replace(/("(?:[^"\\]|\\.)*")|\s+/g, (_, s) => s ?? '') !== JSON.stringify(value)) return body
   const pretty = JSON.stringify(value, null, 2)
   return pretty.split('\n', TINT_LINES + 1).length > TINT_LINES ? body : pretty
 }
@@ -2025,9 +2025,9 @@ const diffOutputLines = (theme: Theme, lines: string[]): OutputLine[] => {
 
 const runCount = (lines: OutputLine[]): number => lines.reduce((n, l) => n + (l.runs?.length ?? 1), 0)
 
-export const outputTint =(style: Style, text: string, expanded: boolean): OutputLine[] | undefined => {
+export const outputTint = (style: Style, text: string, expanded: boolean): OutputLine[] | undefined => {
   if (text.length > TINT_CHARS || hasAnsi(text)) return undefined
-  const body = text.replace(/^\n+|\s+$/g, '')
+  const body = text.replace(CONTROL, '').replace(/^\n+|\s+$/g, '')
   const whole = jsonValue(body)
   if (whole !== NOT_JSON) return tintedLines(style, jsonShown(whole, body, expanded).split('\n'), 'json')
   const lines = body.split('\n')
@@ -2042,7 +2042,8 @@ export const outputTint =(style: Style, text: string, expanded: boolean): Output
 const shellLines = (style: Style, out: Record<string, unknown>, expanded: boolean, errorColor?: string): OutputLine[] => {
   const stderr = outputLines(out.stderr, errorColor)
   const tinted = style.highlightOutput && stderr.length === 0 && typeof out.stdout === 'string' ? outputTint(style, out.stdout, expanded) : undefined
-  return [...(tinted ?? outputLines(out.stdout)), ...stderr]
+  const fits = tinted !== undefined && tinted.length <= TINT_LINES && runCount(tinted) <= TINT_RUNS
+  return [...(fits ? tinted : outputLines(out.stdout)), ...stderr]
 }
 
 const textBlocks = (blocks: unknown[]): string | undefined =>
@@ -3118,7 +3119,7 @@ const callPieces = (call: ToolRow, style: Style): LinkPiece[] => {
   const verb = call.tool === 'Skill' ? 'Loaded skill' : VERBS[call.tool] ?? call.tool.replace(MCP_PREFIX, '$1 ')
   const target = field(call.input, ...TARGET_FIELDS)
   const args = call.tool === 'Skill' ? field(call.input, 'args') : undefined
-  if (target === undefined) return [{ text: verb }]
+  if (target === undefined) return [{ text: [verb, mcpArgs(call.tool, call.input)].filter(Boolean).join(' ') }]
   const path = toolPath(call.tool, PATH_FIELDS.some(k => field(call.input, k) === target) ? target : undefined)
   return [{ text: `${verb} ` }, { text: shortTarget(style, target), path }, ...(args ? [{ text: ` ${args}` }] : [])]
 }
