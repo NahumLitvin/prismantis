@@ -3740,6 +3740,15 @@ test('an MCP row names a server whose name has underscores and shows the call ar
   await ui.unmount()
 })
 
+test('an expanded shell call keeps JSON compact when pretty-printing it would outgrow the rows it can show', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const json = JSON.stringify({ results: Array.from({ length: 40 }, (_, i) => ({ id: i, name: `Item ${i}` })) })
+  const ui = await expandAnsi($, 'hl-rows', `${json}\n`)
+  expect(await tokenColor(ui, /^"results"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\+\d+ lines/ })).toBeUndefined()
+  await ui.unmount()
+})
+
 test('a quiet shell result colors JSON output under highlightOutput', { options: { toolOutput: 'quiet', highlightOutput: true } }, async ($, on) => {
   engineStandIn(on)
   const ui = await $.ui.mount(toolText('hl-quiet', 'Bash', { stdout: '{"first":"2026-11-25"}\n', stderr: '' }))
