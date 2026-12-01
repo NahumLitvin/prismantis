@@ -138,6 +138,18 @@ test('image sources resolve to local files or inline bytes only', async () => {
   expect(fitImage({ width: 400, height: 4000 }, 80).rows).toBe(20)
 })
 
+const PNG_400x4000 = 'iVBORw0KGgoAAAANSUhEUgAAAZAAAA+gAQAAAAD8gXeRAAAADklEQVR4nGNgGAUjFwAAAf4AAQxe9ssAAAAASUVORK5CYII='
+
+for (const [imageSize, rows] of [[undefined, 20], ['small', 20], ['medium', 40], ['large', 60], ['huge', 20]] as const) test(`imageSize ${imageSize} draws a tall image at most ${rows} rows`, { options: imageSize ? { imageSize } : {} }, async ($, on) => {
+  mock.env(on, KITTY)
+  files(on, { '/home/me/tall.png': PNG_400x4000 })
+
+  const ui = await $.ui.mount({ ...reply('![tall](~/tall.png)'), viewport: { columns: 120, rows: 80 } })
+
+  expect((await ui.find({ type: 'Image' }))?.props.rows).toBe(rows)
+  await ui.unmount()
+})
+
 test('the demo carries an image sample', async () => {
   const blocks = parse(showcaseText([]), { numbers: false, paths: false })
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.length === 1 && b.inline[0]!.kind === 'image')).toBe(true)

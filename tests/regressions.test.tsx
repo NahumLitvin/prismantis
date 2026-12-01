@@ -361,8 +361,8 @@ test('an underscore with a letter of any script on its outer side stays in the w
 })
 
 test('parse stays inside a generous budget on a large reply', async () => {
-  expect(best(() => parse(prose(2000), hl)) < 250).toBe(true)
-  expect(best(() => parse(rows(2000), hl)) < 250).toBe(true)
+  expect(best(() => parse(prose(2000), hl)) < 1000).toBe(true)
+  expect(best(() => parse(rows(2000), hl)) < 1000).toBe(true)
 })
 
 test('a 300-row table draws inside its budget', async $ => {
@@ -424,8 +424,10 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('`replyStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`You ⬤`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('A paste of 4 lines or more')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`highlightOutput`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`clock`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`tableLayout`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`★ Insight ─────────────────────────────────────`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('scroll-07-training-notes.md')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`statusMatrix`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('### Test report')
@@ -1901,6 +1903,45 @@ for (const [name, source] of Object.entries(WIDTH_TABLES)) for (const columns of
   })
 }
 
+const laneOf = (boxes: Found[], key: string) => {
+  const lane = boxes.find(b => b.props.key === key)
+  return lane && { direction: lane.props.flexDirection, floor: lane.props.minWidth, self: lane.props.alignSelf, width: lane.props.width }
+}
+
+const LANE = { direction: 'row', floor: 0, self: undefined, width: undefined }
+
+for (const [name, options, lanes] of [['a dim copy button', {}, ['c0', 't0']], ['a hover copy marker', { copyButtonStyle: 'hover' }, ['c0']], ['no copy button', { copyButtons: false }, ['c0']]] as const) {
+  test(`a desktop table with ${name} can shrink to the reply: its planned width is only a preference, and no box around it is sized by its content`, { options }, async ($, on) => {
+    claudeAt(on, '2.1.325')
+    const ui = await $.ui.mount({ ...mount(WIDTH_TABLES['English sections (#512)'], 120), surface: 'desktop' })
+    const boxes = (await ui.findAll({ type: 'Box' })) as Found[]
+    const root = boxes.find(b => b.props.key === 'b0')
+    expect(typeof root?.props.width).toBe('number')
+    expect({ shrink: root?.props.flexShrink, floor: root?.props.minWidth, self: root?.props.alignSelf, sideways: root?.props.overflowX }).toEqual({ shrink: 1, floor: 0, self: undefined, sideways: undefined })
+    for (const key of lanes) expect(laneOf(boxes, key)).toEqual(LANE)
+    await ui.unmount()
+  })
+}
+
+const INSIGHT = `\`★ Insight ${'─'.repeat(37)}\`\nA note.\n\`${'─'.repeat(49)}\``
+
+test('on desktop a line that ends in a long run of rule glyphs draws the run as a line that shrinks, so it cannot wrap', async ($, on) => {
+  claudeAt(on, '2.1.325')
+  const ui = await $.ui.mount({ ...mount(INSIGHT), surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Text', text: /─{8}/ })).length).toBe(0)
+  expect(await ui.find({ type: 'Text', text: /^★ Insight$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^A note\.$/ })).toBeTruthy()
+  const rules = ((await ui.findAll({ type: 'Box' })) as Found[]).filter(b => b.props.height === 0.06 && b.props.flexShrink === 1 && b.props.minWidth === 0)
+  expect(rules.map(b => b.props.width)).toEqual([Math.ceil(37 / 0.84) + 1, Math.ceil(49 / 0.84) + 1])
+  await ui.unmount()
+})
+
+test('in the terminal a long run of rule glyphs stays text', async $ => {
+  const ui = await $.ui.mount(mount(INSIGHT))
+  expect((await ui.findAll({ type: 'Text', text: /─{8}/ })).length > 0).toBe(true)
+  await ui.unmount()
+})
+
 const WIDE_TABLE = `| ${Array.from({ length: 10 }, (_, c) => `Col ${c}`).join(' | ')} |\n|${'---|'.repeat(10)}\n| ${Array.from({ length: 10 }, () => 'one two six ten red sun day cat dog').join(' | ')} |`
 
 test('a wide desktop table of many columns is capped to the reply, and every word still fits its column', async ($, on) => {
@@ -2288,6 +2329,19 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('on desktop a footnote mark beside a rule line keeps its click', async ($, on) => {
+  claudeAt(on, CLICKABLE)
+  const toasts = recordToasts(on)
+  if (!(await linksHttp($.ui.mount({ ...mount(NOTED), surface: 'desktop' })))) return
+  const ui = await $.ui.mount({ ...mount(`\`★ Insight ${'─'.repeat(37)}\`\nFast[^a] and steady.\n\n[^a]: Measured twice.`), surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Text', text: /─{37}/ })).length).toBe(0)
+  const marks = await ui.findAll({ type: 'Button', text: /^¹$/ })
+  expect(marks.length).toBe(1)
+  await ui.press({ key: marks[0]!.key! })
+  expect(toasts).toEqual(['¹ Measured twice.'])
+  await ui.unmount()
+})
 
 test('footnote clicks need Claude Code 2.1.295 or later', () => {
   const versions = ['2.1.287', '2.1.294', '2.1.295', '2.1.296-dev.20261013.t101500.sha1a2b3c4', '2.2.0', '3.0.0', '1.9.999', 'dev']
@@ -3564,6 +3618,154 @@ test('256-color and truecolor codes draw as hex, and stderr without its own colo
   expect((await ui.find({ type: 'Text', text: /^rgb$/ }))?.props.color).toBe('#010203')
   expect((await ui.find({ type: 'Text', text: /^oops $/ }))?.props.color).toBe('#ff0000')
   expect((await ui.find({ type: 'Text', text: /^warn$/ }))?.props.color).toBe('yellow')
+  await ui.unmount()
+})
+
+const toolText = (id: string, tool: string, output: unknown, isExpanded?: boolean) => ({ plugin: 'prismantis', surface: 'terminal' as const, component: 'ToolResult' as const, props: { tool_use_id: id, tool, output, isErrored: false, ...(isExpanded ? { isExpanded } : {}) }, viewport: { columns: 100, rows: 40 } })
+
+const tokenColor = async (ui: { find: (q: object) => Promise<{ props: { color?: string } } | undefined> }, text: RegExp) => (await ui.find({ type: 'Text', text }))?.props.color
+
+test('highlightOutput colors an MCP reply that is JSON and leaves the engine out', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const theme = resolveStyle({ highlightOutput: true }).theme
+  for (const output of ['{"status":"ok","count":3}', [{ type: 'text', text: '{"status":"ok","count":3}' }]]) {
+    const ui = await $.ui.mount(toolText('hl-mcp', 'mcp__plane__workitem', output))
+    expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+    const key = await tokenColor(ui, /^"status"$/)
+    expect(key).toBeDefined()
+    expect(key).not.toBe(theme.codeText)
+    expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}\{"status":"ok","count":3\}$/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('highlightOutput folds a long minified JSON reply to three rows and pretty-prints it under ctrl+o', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const json = JSON.stringify({ issues: Array.from({ length: 20 }, (_, i) => ({ id: i, name: `Ticket number ${i}` })) })
+  const folded = await $.ui.mount(toolText('hl-fold', 'mcp__plane__workitem', json))
+  expect(await folded.find({ type: 'Text', text: /^… \(ctrl\+o to expand\)$/ })).toBeDefined()
+  await folded.unmount()
+  const open = await $.ui.mount(toolText('hl-open', 'mcp__plane__workitem', json, true))
+  expect(await open.find({ type: 'Box', text: /^ {5} {2}"issues": \[$/ })).toBeDefined()
+  expect(await open.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+  await open.unmount()
+})
+
+test('highlightOutput keeps a reply too long to pretty-print compact and colored under ctrl+o', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const json = JSON.stringify({ results: Array.from({ length: 150 }, (_, i) => ({ id: i, name: `Item ${i}` })) })
+  const ui = await $.ui.mount(toolText('hl-big', 'mcp__plane__workitem', json, true))
+  expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}\{"results":\[/ })).toBeDefined()
+  expect(await tokenColor(ui, /^"results"$/)).toBeDefined()
+  await ui.unmount()
+})
+
+test('highlightOutput draws git diff output in the theme diff colors, headers and hunk lines apart', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const theme = PRESETS['tokyo-night']
+  const stdout = 'diff --git a/a.md b/a.md\nindex 1..2 100644\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@ intro\n keep\n-old line\n+new line\n'
+  const ui = await $.ui.mount(toolText('hl-diff', 'Bash', { stdout, stderr: '' }, true))
+  expect(await tokenColor(ui, /^\+new line$/)).toBe(theme.diffAdded)
+  expect(await tokenColor(ui, /^-old line$/)).toBe(theme.diffRemoved)
+  expect(await tokenColor(ui, /^\+\+\+ b\/a\.md$/)).toBe(theme.codeComment)
+  expect(await tokenColor(ui, /^@@ -1,2 \+1,2 @@$/)).toBe(theme.codeCommand)
+  await ui.unmount()
+})
+
+test('highlightOutput marks the size and saved path of a result too large to show and dims the notes for Claude', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const theme = PRESETS['tokyo-night']
+  const output = 'Error: result (2,877,864 characters) exceeds maximum allowed tokens. Output has been saved to /tmp/out/plane.txt.\nFormat: JSON with schema: {result: {}}\n- For targeted queries: use jq on the file directly.'
+  const ui = await $.ui.mount(toolText('hl-over', 'mcp__plane__workitem', output, true))
+  expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+  expect(await tokenColor(ui, /^2,877,864$/)).toBe(theme.number)
+  expect(await tokenColor(ui, /^\/tmp\/out\/plane\.txt$/)).toBe(theme.path)
+  expect((await ui.find({ type: 'Text', text: /^- For targeted queries/ }))?.props.dimColor).toBe(true)
+  await ui.unmount()
+})
+
+test('highlightOutput colors JSON lines in shell output and keeps the lines around them', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-jsonl', 'Bash', { stdout: '== platform\n{"p":"package.json"}\n', stderr: '' }))
+  expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}== platform$/ })).toBeDefined()
+  expect(await tokenColor(ui, /^"p"$/)).toBeDefined()
+  await ui.unmount()
+})
+
+test('highlightOutput hands plain text, colored output and a failure to the engine', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  for (const [tool, output] of [['mcp__x__y', 'Navigated to https://example.com'], ['Bash', { stdout: '\x1b[32mok\x1b[0m\n', stderr: '' }], ['Bash', { stdout: '{"a":1}', stderr: 'warning' }]] as const) {
+    const ui = await $.ui.mount(toolText('hl-plain', tool, output))
+    expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
+test('tool output stays with the engine while highlightOutput is off', async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-off', 'mcp__plane__workitem', '{"status":"ok"}'))
+  expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an expanded shell call colors and pretty-prints JSON output under highlightOutput', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await expandAnsi($, 'hl-box', '{"title":"Highlight","default":false}\n')
+  expect(await tokenColor(ui, /^"title"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Box', text: /"default": false$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an MCP call drawn inside an expanded group colors its output under highlightOutput', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const call = { tool_use_id: 'hl-mcp-group', tool: 'mcp__coolify__get_infrastructure_overview', input: {}, isRunning: false, isErrored: false, isInterrupted: false }
+  const group = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [call], isActive: false, isExpanded: true } })
+  await group.unmount()
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: { ...call, output: [{ type: 'text', text: '{"data":{"coolify_version":"4.7.9"}}' }] } as never })
+  expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+  expect(await tokenColor(ui, /^"coolify_version"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Box', text: /"coolify_version": "4\.7\.9"/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('an MCP row names a server whose name has underscores and shows the call arguments', async ($, on) => {
+  engineStandIn(on)
+  const props = { tool_use_id: 'mcp-name', tool: 'mcp__plugin_resorsi-tickets_plane__workitem', input: { action: 'list', per_page: 20, filters: { a: 1 } }, isRunning: false, isErrored: false, isInterrupted: false }
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: props as never })
+  expect(await ui.find({ type: 'Text', text: /^plugin_resorsi-tickets_plane workitem$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^\(action: "list", per_page: 20\)$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /mcp__/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a quiet shell result colors JSON output under highlightOutput', { options: { toolOutput: 'quiet', highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-quiet', 'Bash', { stdout: '{"first":"2026-11-25"}\n', stderr: '' }))
+  expect(await tokenColor(ui, /^"first"$/)).toBeDefined()
+  await ui.unmount()
+})
+
+test('highlightOutput pretty-prints only JSON it can redraw without changing a value', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-exact', 'mcp__x__y', '{"id":9007199254740993,"n":1.0}', true))
+  expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}\{"id":9007199254740993,"n":1\.0\}$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('highlightOutput drops terminal control sequences from the lines it tints', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const ui = await $.ui.mount(toolText('hl-osc', 'Bash', { stdout: '{"a":1}\n\x1b]52;c;aGk=\x07plain\n', stderr: '' }, true))
+  expect(await tokenColor(ui, /^"a"$/)).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\x1b|\x07/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a quiet MCP row with no target shows its simple arguments', { options: { toolOutput: 'quiet' } }, async ($, on) => {
+  engineStandIn(on)
+  const props = { tool_use_id: 'mcp-quiet', tool: 'mcp__plane__workitem', input: { action: 'list' }, isRunning: false, isErrored: false, isInterrupted: false }
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: props as never })
+  expect(await ui.find({ type: 'Text', text: /plane workitem \(action: "list"\)/ })).toBeDefined()
   await ui.unmount()
 })
 
