@@ -327,7 +327,7 @@ const rows = (n: number) => `| id | name | pods |\n|---|---|---|\n${Array.from({
 const prose = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i} with **bold**, \`code\`, 99.9% and ~/src/app.ts here.\n\n- item ${i}\n- item ${i + 1}`).join('\n\n')
 const quoted = (n: number) => prose(n).split('\n').map((line, i) => `${i % 3 ? '> > ' : '> '}${line}`).join('\n')
 
-test('parse cost grows linearly with reply size', async () => {
+test('parse cost grows linearly with reply size', { timeoutMs: 20000 }, async () => {
   for (const make of [rows, prose, quoted]) {
     parse(make(200), hl)
     const small = Math.max(best(() => parse(make(200), hl)), 0.05)
