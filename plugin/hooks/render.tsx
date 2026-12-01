@@ -2213,7 +2213,8 @@ const GIT_FILE = /^diff --git (?:a\/)?(\S+) (?:b\/)?(\S+)$/
 const FILE_META = /^(index |old mode|new mode|new file mode|deleted file mode|similarity index|dissimilarity index|copy from|copy to)/
 
 const sidePath = (line: string): string | null => {
-  const raw = line.slice(4).split('\t')[0]!.trim()
+  const tab = line.indexOf('\t', 4)
+  const raw = (tab < 0 ? line.slice(4) : line.slice(4, tab)).trim()
   return raw === '/dev/null' ? null : raw.replace(/^[ab]\//, '')
 }
 
@@ -2237,8 +2238,7 @@ const fileMeta = (file: ParsedFile, line: string): boolean => {
 
 const fileLine = (files: ParsedFile[], line: string, left: number[]): boolean => {
   const file = files.at(-1)
-  const git = GIT_FILE.exec(line)
-  if (git) return files.push({ hunks: [] }) > 0
+  if (GIT_FILE.test(line)) return files.push({ hunks: [] }) > 0
   if (line.startsWith('--- ')) {
     if (!file || file.hunks.length || file.from !== undefined) files.push({ hunks: [] })
     files.at(-1)!.from = sidePath(line)
@@ -2285,7 +2285,7 @@ const parsedChange = (file: ParsedFile): FileChange | undefined => {
 
 export const diffOutput = (text: string): DiffOutput | undefined => {
   if (text.length > TINT_CHARS || hasAnsi(text)) return undefined
-  const parsed = parseDiff(text.replace(/^\n+|\s+$/g, '').split('\n'))
+  const parsed = parseDiff(text.trimEnd().replace(/^\n+/, '').split('\n'))
   if (!parsed) return undefined
   const files = parsed.files.map(parsedChange)
   if (!files.every((f): f is FileChange => f !== undefined)) return undefined
@@ -2293,6 +2293,20 @@ export const diffOutput = (text: string): DiffOutput | undefined => {
 }
 
 const HEAD_LINES = 6
+
+const DIFF_OUTPUT_NODES = 12000
+
+const fittedCards = (el: ElementTable, style: Style, files: FileChange[], fold: Fold, id: string, columns?: number): RenderElement[] => {
+  const budget = { left: DIFF_EXTRA }
+  const cards: RenderElement[] = []
+  let left = DIFF_OUTPUT_NODES
+  files.every((file, i) => {
+    const card = editCard(el, style, file, fold, id, i, budget, columns)
+    left -= nodesIn(card)
+    return (left >= 0 || cards.length === 0) && cards.push(card) > 0
+  })
+  return [...cards, ...moreFiles(el, files.length - cards.length)]
+}
 
 export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutput, fold: Fold, id: string, columns?: number): RenderElement => {
   const shown = diff.head.slice(0, HEAD_LINES)
@@ -2302,7 +2316,7 @@ export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutpu
     <el.Box flexDirection="column">
       {shown.map((text, i) => heldRow(el, style, `h${i}`, label(i), text, outputCell(el, { text, color: style.theme.codeText }, 'truncate-end')))}
       {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{`… +${hidden} ${hidden === 1 ? 'line' : 'lines'}`}</el.Text>) : null}
-      {renderBashEdits(el, { ...style, shellEdits: 'diffs' }, diff.edits, fold, id, shown.length > 0, [], columns)}
+      {diffRow(el, style, fittedCards(el, style, diff.edits.files, fold, id, columns), shown.length > 0)}
     </el.Box>
   )
 }
@@ -2323,7 +2337,18 @@ export const tint = (base: string | undefined, color: string | undefined, share:
   return `#${b.map((v, i) => Math.round(v * (1 - share) + c[i]! * share).toString(16).padStart(2, '0')).join('')}`
 }
 
+const luminances = new Map<string, number>()
+
 const luminance = (hex: string): number => {
+  const known = luminances.get(hex)
+  if (known !== undefined) return known
+  if (luminances.size > 4096) luminances.clear()
+  const value = freshLuminance(hex)
+  luminances.set(hex, value)
+  return value
+}
+
+const freshLuminance = (hex: string): number => {
   const [r, g, b] = channels(hex).map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 }
@@ -2389,7 +2414,12 @@ const ownTint = (text: string, color: string, dark: boolean): string => {
   return fromOklch(Math.min(1, Math.max(0, lightness)), chroma, hue)
 }
 
-export const diffTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined => {
+const diffTints = new Map<string, string | undefined>()
+
+export const diffTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined =>
+  remember(diffTints, `${text}|${color}|${hued}`, () => freshDiffTint(text, color, hued))
+
+const freshDiffTint = (text: string | undefined, color: string | undefined, hued: boolean): string | undefined => {
   if (!text || !color || !HEX.test(text) || !HEX.test(color)) return undefined
   const dark = contrast(text, '#000000') >= contrast(text, '#ffffff')
   if (!hued) return ownTint(text, color, dark)
@@ -2492,7 +2522,12 @@ const WORD_SHARE = 0.3
 
 const WORD_STEP = 0.06
 
-export const wordTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined => {
+const wordTints = new Map<string, string | undefined>()
+
+export const wordTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined =>
+  remember(wordTints, `${text}|${color}|${hued}`, () => freshWordTint(text, color, hued))
+
+const freshWordTint = (text: string | undefined, color: string | undefined, hued: boolean): string | undefined => {
   const row = diffTint(text, color, hued)
   if (!row || hued || !text || !color) return row && tint(row, color, WORD_SHARE)
   const [, chroma, hue] = oklch(color)
@@ -3067,15 +3102,18 @@ const otherFiles = (el: ElementTable, style: Style, edits: BashEdits): RenderEle
   ]
 }
 
+const editCard = (el: ElementTable, style: Style, file: FileChange, fold: Fold, id: string, i: number, budget: Budget, columns: number | undefined): RenderElement =>
+  file.kind === 'modified' ? diffBox(el, style, file.rows, fold, `${id}:${i}`, String(i), file.path, budget, columns, shortPath(style, file.path))
+  : file.kind === 'renamed' ? renamedLine(el, style, file.path, file.to, String(i))
+  : wholeFileCard(el, style, file, fold, `${id}:${i}`, String(i), budget, columns)
+
+const moreFiles = (el: ElementTable, more: number): RenderElement[] => (more ? [<el.Text key="more" dimColor>{`… +${more} more ${more === 1 ? 'file' : 'files'}`}</el.Text>] : [])
+
 export const renderBashEdits = (el: ElementTable, style: Style, edits: BashEdits, fold: Fold, id: string, below = false, notes: readonly string[] = [], columns?: number): RenderElement => {
   if (style.shellEdits === 'list') return diffRow(el, style, [...edits.files.map((file, i) => listedFile(el, style, file, String(i))), ...otherFiles(el, style, edits), ...editNoteLines(el, notes)], below)
   const budget = { left: DIFF_EXTRA }
-  const cards = edits.files.map((file, i) =>
-    file.kind === 'modified' ? diffBox(el, style, file.rows, fold, `${id}:${i}`, String(i), file.path, budget, columns, shortPath(style, file.path))
-    : file.kind === 'renamed' ? renamedLine(el, style, file.path, file.to, String(i))
-    : wholeFileCard(el, style, file, fold, `${id}:${i}`, String(i), budget, columns))
-  const more = edits.more ? [<el.Text key="more" dimColor>{`… +${edits.more} more ${edits.more === 1 ? 'file' : 'files'}`}</el.Text>] : []
-  return diffRow(el, style, [...cards, ...more, ...editNoteLines(el, notes)], below)
+  const cards = edits.files.map((file, i) => editCard(el, style, file, fold, id, i, budget, columns))
+  return diffRow(el, style, [...cards, ...moreFiles(el, edits.more), ...editNoteLines(el, notes)], below)
 }
 
 const editNoteLines = (el: ElementTable, notes: readonly string[]): RenderElement[] => notes.map((note, i) => <el.Text key={`note${i}`} dimColor>{`(${note})`}</el.Text>)

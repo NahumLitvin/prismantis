@@ -3738,6 +3738,21 @@ test('highlightOutput draws git diff output as diff cards in a verbose group too
   await ui.unmount()
 })
 
+const treeNodes = (n: unknown): number =>
+  n == null || n === false ? 0 : Array.isArray(n) ? n.reduce((a: number, c) => a + treeNodes(c), 0) : typeof n !== 'object' ? 1 : 1 + treeNodes((n as { children?: unknown }).children)
+
+test('git diff output of 1500 files draws its first cards under the node limit and counts the rest', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = `${Array.from({ length: 1500 }, (_, i) => `diff --git a/p${i}.ts b/p${i}.ts\n--- a/p${i}.ts\n+++ b/p${i}.ts\n@@ -1 +1 @@\n-const a = 1\n+const a = 2`).join('\n')}\n`
+  const ui = await $.ui.mount(toolText('hl-many', 'Bash', { stdout, stderr: '' }, true))
+  expect(treeNodes(await ui.drawn())).toBeLessThan(13000)
+  const more = await ui.find({ type: 'Text', text: /^… \+\d+ more files$/ })
+  expect(more).toBeDefined()
+  const shown = (await ui.findAll({ type: 'Text', text: /^p\d+\.ts \+1 −1$/ })).length
+  expect(shown + Number(/\d+/.exec(more!.text)![0])).toBe(1500)
+  await ui.unmount()
+})
+
 test('highlightOutput keeps the commit header of git show above its diff cards', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
   engineStandIn(on)
   const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\n\n    Pin installs\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
