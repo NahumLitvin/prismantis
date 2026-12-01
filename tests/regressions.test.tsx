@@ -3762,6 +3762,21 @@ test('highlightOutput keeps the commit header of git show above its diff cards',
   await ui.unmount()
 })
 
+test('a long commit header of git show folds to six lines and opens in full with ctrl+o', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\nDate:   Mon Jan 5\n\n    Pin installs\n\n    First reason\n    Second reason\n    Third reason\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
+  const folded = await $.ui.mount(toolText('hl-show-fold', 'Bash', { stdout, stderr: '' }))
+  expect(await folded.find({ type: 'Text', text: /^… \+4 lines \(ctrl\+o to expand\)$/ })).toBeDefined()
+  expect(await folded.find({ type: 'Text', text: /Third reason/ })).toBeUndefined()
+  expect(await folded.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await folded.unmount()
+  const open = await $.ui.mount(toolText('hl-show-open', 'Bash', { stdout, stderr: '' }, true))
+  expect(await open.find({ type: 'Text', text: /Third reason/ })).toBeDefined()
+  expect(await open.find({ type: 'Text', text: /^… \+\d+ lines/ })).toBeUndefined()
+  expect(await open.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await open.unmount()
+})
+
 test('a diff the cards cannot read keeps the line colors of highlightOutput', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
   engineStandIn(on)
   const theme = PRESETS['tokyo-night']
@@ -3784,6 +3799,15 @@ test('diffOutput reads new, removed, renamed and plain unified diff files, and r
   expect(diffOutput('just some text\nno diff here')).toBeUndefined()
   expect(diffOutput('diff --git a/a b/a\nBinary files a/a and b/a differ\n')).toBeUndefined()
   expect(diffOutput('--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n-cut short\n')).toBeUndefined()
+})
+
+test('diffOutput keeps the last blank row and end spaces of a hunk, and refuses a mode change or a rename with edits', () => {
+  const blank = diffOutput('--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-was  \n+is  \n \n')
+  expect(blank?.edits.files).toEqual([{ kind: 'modified', path: 'x', rows: [{ mark: '-', num: 1, text: 'was  ', hunk: 0 }, { mark: '+', num: 1, text: 'is  ', hunk: 0 }, { mark: ' ', num: 2, text: '', hunk: 0 }] }])
+  const ends = diffOutput('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-was\n+is  \n')
+  expect(ends?.edits.files[0]).toMatchObject({ rows: [{ text: 'was' }, { text: 'is  ' }] })
+  expect(diffOutput('diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\nindex 1..2\n--- a/run.sh\n+++ b/run.sh\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/p.ts b/q.ts\nsimilarity index 90%\nrename from p.ts\nrename to q.ts\nindex 1..2\n--- a/p.ts\n+++ b/q.ts\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
 })
 
 test('highlightOutput marks the size and saved path of a result too large to show and dims the notes for Claude', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
