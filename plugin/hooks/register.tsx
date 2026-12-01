@@ -945,24 +945,24 @@ const shellDiff = (style: Style, props: { tool: string; isErrored?: boolean; isR
 
 type CardCtx = { style: Style; probes: Probes; surfaced: (base: Style, e: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach) => Style }
 
-const drawShellDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'> | RenderInput<'ToolResult'>, diff: NonNullable<ReturnType<typeof shellDiff>>, ctx: CardCtx) => {
+const drawShellDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'> | RenderInput<'ToolResult'>, diff: NonNullable<ReturnType<typeof shellDiff>>, open: boolean, ctx: CardCtx) => {
   const el = $.ui.resolve(e)
   const reach = await linkReach($, ctx.probes, ctx.style)
-  return renderDiffOutput(el, ctx.surfaced({ ...ctx.style, pressPreview: e.surface === 'terminal' }, e, reach), diff, folder($, el, await read($, unfolded), reach.marks, ctx.style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns)
+  return renderDiffOutput(el, ctx.surfaced({ ...ctx.style, pressPreview: e.surface === 'terminal' }, e, reach), diff, folder($, el, await read($, unfolded), reach.marks, ctx.style.folds === 'open'), e.props.tool_use_id, e.viewport?.columns, open)
 }
 
 const groupedDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'>, grouped: boolean, dotDark: boolean, ctx: CardCtx) => {
   const diff = grouped ? shellDiff(ctx.style, e.props) : undefined
   if (!diff) return undefined
   const el = $.ui.resolve(e)
-  return <el.Box flexDirection="column">{renderExpandedCall(el, { ...ctx.style, dotDark }, e.props, false, e.viewport?.columns)}{await drawShellDiff($, e, diff, ctx)}</el.Box>
+  return <el.Box flexDirection="column">{renderExpandedCall(el, { ...ctx.style, dotDark }, e.props, false, e.viewport?.columns)}{await drawShellDiff($, e, diff, true, ctx)}</el.Box>
 }
 
 const resultDiff = async ($: EngineInterface, e: RenderInput<'ToolResult'>, skip: boolean, ctx: CardCtx) => {
   const diff = skip ? undefined : shellDiff(ctx.style, e.props)
   if (!diff) return undefined
   await locate($, ctx.style)
-  return drawShellDiff($, e, diff, ctx)
+  return drawShellDiff($, e, diff, expandedRow(e.props), ctx)
 }
 
 type EditsCtx = CardCtx & { above: (output: unknown) => Promise<RenderElement | null>; notes: (edits: NonNullable<ReturnType<typeof bashEdits>>) => string[] }

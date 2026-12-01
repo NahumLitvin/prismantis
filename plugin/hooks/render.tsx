@@ -2299,7 +2299,7 @@ export type DiffOutput = { head: string[]; edits: BashEdits }
 
 const HUNK_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
 const GIT_FILE = /^diff --git (?:a\/)?(\S+) (?:b\/)?(\S+)$/
-const FILE_META = /^(index |old mode|new mode|new file mode|deleted file mode|similarity index|dissimilarity index|copy from|copy to)/
+const FILE_META = /^(index |new file mode|deleted file mode|similarity index|dissimilarity index|copy from|copy to)/
 
 const sidePath = (line: string): string | null => {
   const tab = line.indexOf('\t', 4)
@@ -2363,7 +2363,7 @@ const parseDiff = (lines: string[]): { head: string[]; files: ParsedFile[] } | u
 
 const parsedChange = (file: ParsedFile): FileChange | undefined => {
   const path = file.to ?? file.from ?? file.renamed?.[1]
-  if (!path) return undefined
+  if (!path || (file.renamed && file.hunks.length > 0)) return undefined
   if (file.hunks.length === 0) return file.renamed?.[0] && file.renamed[1] ? { kind: 'renamed', path: file.renamed[0], to: file.renamed[1] } : undefined
   const rows = diffLines({ structuredPatch: file.hunks })
   if (!rows) return undefined
@@ -2372,9 +2372,15 @@ const parsedChange = (file: ParsedFile): FileChange | undefined => {
   return { kind: 'modified', path, rows }
 }
 
+const withoutEndBreaks = (text: string): string => {
+  let end = text.length
+  while (end > 0 && text[end - 1] === '\n') end--
+  return text.slice(0, end)
+}
+
 export const diffOutput = (text: string): DiffOutput | undefined => {
   if (text.length > TINT_CHARS || hasAnsi(text)) return undefined
-  const parsed = parseDiff(text.trimEnd().replace(/^\n+/, '').split('\n'))
+  const parsed = parseDiff(withoutEndBreaks(text).replace(/^\n+/, '').split('\n'))
   if (!parsed) return undefined
   const files = parsed.files.map(parsedChange)
   if (!files.every((f): f is FileChange => f !== undefined)) return undefined
@@ -2382,6 +2388,7 @@ export const diffOutput = (text: string): DiffOutput | undefined => {
 }
 
 const HEAD_LINES = 6
+const HEAD_OPEN = 200
 
 const DIFF_OUTPUT_NODES = 12000
 
@@ -2397,14 +2404,15 @@ const fittedCards = (el: ElementTable, style: Style, files: FileChange[], fold: 
   return [...cards, ...moreFiles(el, files.length - cards.length)]
 }
 
-export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutput, fold: Fold, id: string, columns?: number): RenderElement => {
-  const shown = diff.head.slice(0, HEAD_LINES)
+export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutput, fold: Fold, id: string, columns?: number, open = false): RenderElement => {
+  const shown = diff.head.slice(0, open ? HEAD_OPEN : HEAD_LINES)
   const hidden = diff.head.length - shown.length
+  const more = `… +${hidden} ${hidden === 1 ? 'line' : 'lines'}${open ? '' : ' (ctrl+o to expand)'}`
   const label = (i: number) => (i ? '     ' : '  ⎿  ')
   return (
     <el.Box flexDirection="column">
       {shown.map((text, i) => heldRow(el, style, `h${i}`, label(i), text, outputCell(el, { text, color: style.theme.codeText }, 'truncate-end')))}
-      {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{`… +${hidden} ${hidden === 1 ? 'line' : 'lines'}`}</el.Text>) : null}
+      {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{more}</el.Text>) : null}
       {diffRow(el, style, fittedCards(el, style, diff.edits.files, fold, id, columns), shown.length > 0)}
     </el.Box>
   )
