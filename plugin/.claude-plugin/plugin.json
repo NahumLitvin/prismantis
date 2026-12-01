@@ -551,6 +551,13 @@
       "default": "round",
       "options": ["round", "bars"]
     },
+    "imageSize": {
+      "type": "string",
+      "title": "Image size",
+      "description": "The tallest a Markdown image on a line of its own draws in kitty and Ghostty, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
+      "default": "small",
+      "options": ["small", "medium", "large"]
+    },
     "mermaid": {
       "type": "boolean",
       "title": "Mermaid diagrams",
