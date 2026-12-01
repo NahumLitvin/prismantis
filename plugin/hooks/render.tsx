@@ -680,14 +680,26 @@ type Segment = { text: string; color?: string; italic: boolean }
 
 const shownCode = (text: string, style: Style, room?: number, command = false): string => (style.reorder ? codeVisual(text, style.shape, room, width, command) : text)
 
-const flatten = (tokens: PrismToken[], style: Style, color?: string, italic = false): Segment[] =>
-  tokens.flatMap(token => {
-    if (typeof token === 'string') return [{ text: token, color, italic }]
-    const names = [token.type, ...(Array.isArray(token.alias) ? token.alias : token.alias ? [token.alias] : [])]
-    const slot = names.map(n => PRISM_COLORS[n]).find(Boolean)
+const slotOf = (token: Exclude<PrismToken, string>): keyof Theme | undefined => {
+  const own = PRISM_COLORS[token.type]
+  if (own || !token.alias) return own
+  return Array.isArray(token.alias) ? token.alias.map(n => PRISM_COLORS[n]).find(Boolean) : PRISM_COLORS[token.alias]
+}
+
+const flattenInto = (out: Segment[], tokens: PrismToken[], style: Style, color: string | undefined, italic: boolean): Segment[] => {
+  for (const token of tokens) {
+    if (typeof token === 'string') {
+      out.push({ text: token, color, italic })
+      continue
+    }
+    const slot = slotOf(token)
     const inner = Array.isArray(token.content) ? token.content : [token.type === 'comment' && typeof token.content === 'string' && style.reorder ? commentVisual(token.content, style.shape) : token.content]
-    return flatten(inner, style, slot ? style.theme[slot] : color, italic || token.type === 'comment')
-  })
+    flattenInto(out, inner, style, slot ? style.theme[slot] : color, italic || token.type === 'comment')
+  }
+  return out
+}
+
+const flatten = (tokens: PrismToken[], style: Style): Segment[] => flattenInto([], tokens, style, undefined, false)
 
 const KEPT_CHARS = 1000000
 const keptTotals = new WeakMap<Map<string, unknown>, { size: number; chars: number }>()
@@ -731,7 +743,16 @@ const shownSegment = (seg: Segment, piece: string, style: Style, room?: number):
 
 const LONG_WORD = 1000
 
-const hasLongWord = (code: string): boolean => code.split(/[^$\w\xA0-\uFFFF]/).some(word => word.length > LONG_WORD)
+const inWord = (code: number): boolean => code >= 0xa0 || code === 36 || code === 95 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+
+const hasLongWord = (code: string): boolean => {
+  let run = 0
+  for (let at = 0; at < code.length; at++) {
+    run = inWord(code.charCodeAt(at)) ? run + 1 : 0
+    if (run > LONG_WORD) return true
+  }
+  return false
+}
 
 const segmentRows = (style: Style, lines: string[], lang: string, room?: number, shown = lines.length, isOpen = false): Segment[][] | null => {
   const grammar = grammarFor(lang)
@@ -745,6 +766,10 @@ const segmentRows = (style: Style, lines: string[], lang: string, room?: number,
 const tokenRows = (style: Style, code: string, grammar: object, shown: number, room?: number): Segment[][] => {
   const out: Segment[][] = [[]]
   for (const seg of flatten(tokenize(code, grammar), style)) {
+    if (!style.reorder && !seg.text.includes('\n')) {
+      if (seg.text) out[out.length - 1]!.push(seg)
+      continue
+    }
     for (const [i, piece] of seg.text.split('\n').entries()) {
       if (i > 0 && out.push([]) > shown) return keptRows(style, out.slice(0, shown))
       if (piece) out[out.length - 1]!.push(shownSegment(seg, piece, style, room))
@@ -758,7 +783,7 @@ const keptRows = (style: Style, rows: Segment[][]): Segment[][] => (style.reorde
 const mergeRuns = (row: Segment[]): Segment[] =>
   row.reduce<Segment[]>((runs, seg) => {
     const last = runs[runs.length - 1]
-    if (last && last.color === seg.color && last.italic === seg.italic) runs[runs.length - 1] = { ...last, text: last.text + seg.text }
+    if (last && last.color === seg.color && last.italic === seg.italic) last.text += seg.text
     else runs.push(seg)
     return runs
   }, [])
