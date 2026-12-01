@@ -1,6 +1,6 @@
 {
   "name": "prismantis",
-  "version": "0.51.0",
+  "version": "0.52.0",
   "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
   "author": {
     "name": "Nahum Litvin",
@@ -535,6 +535,13 @@
       "description": "How edit and shell edit diffs draw. card: a rounded box with tinted lines. full: no box, each changed line tinted across the width. marks: no box and no tint, only the +/- marks in the theme's diff colors. bar: no box and no tint, a colored ▌ before each changed line. Every style highlights the code and marks the changed words.",
       "default": "card",
       "options": ["card", "full", "marks", "bar"]
+    },
+    "shellEdits": {
+      "type": "string",
+      "title": "Shell command edits",
+      "description": "How the files a shell command changed (sed -i, a script, git merge) show under it. list: one line per file, like Claude Code's own summary of a big change: Updated <path> +N −M, Created, Deleted or Renamed, then up to 3 more changed paths. diffs: one diff card per file, as an edit draws.",
+      "default": "list",
+      "options": ["list", "diffs"]
     },
     "codeStyle": {
       "type": "string",
