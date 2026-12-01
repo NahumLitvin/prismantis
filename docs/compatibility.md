@@ -5,7 +5,7 @@ prismantis is one Claude Code plugin and three ports generated from the same ses
 | | Claude Code | Codex | OpenCode | Antigravity |
 |---|---|---|---|---|
 | Who draws the reply | prismantis | Codex | OpenCode | Antigravity |
-| Tables, headings, lists, links and fenced code | prismantis, in the theme colors | Codex, in the theme colors from 0.169.0 | OpenCode, in the theme colors | Antigravity, in its own colors |
+| Tables, headings, lists, links and fenced code | prismantis, in the theme colors | Codex, in the theme colors from 0.164.0 | OpenCode, in the theme colors | Antigravity, in its own colors |
 | Mermaid | every kind prismantis draws | flowchart, sequenceDiagram, stateDiagram-v2, classDiagram and erDiagram, and any other kind as a figure | flowchart, sequenceDiagram, stateDiagram-v2, gantt, gitGraph and timeline, and prismantis draws xychart-beta, pie, quadrantChart, mindmap, journey, kanban, classDiagram and erDiagram from a ```chart block | flowchart and sequenceDiagram, and any other kind as a figure |
 | Figures | drawn with their role colors | as the text picture they are | drawn with their role colors | as the text picture they are |
 | Themes | every theme in `/prismantis setup` | one `.tmTheme` per theme | one theme per theme that has a code color | none, Antigravity keeps its own colors |
