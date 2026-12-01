@@ -1932,6 +1932,7 @@ test('a CJK line never starts with closing punctuation or ends with an opening o
   expect(wrapped('一二（三四）', 6)).toEqual(['一二', '（三', '四）'])
   expect(wrapped('Linux）裝的是', 9)).toEqual(['Linux）裝', '的是'])
   expect(wrapped('版本 2.1.0。差別', 11)).toEqual(['版本', '2.1.0。差別'])
+  expect(wrapped('一abcdefgh）中文', 8)).toEqual(['一', 'abcdefg', 'h）中文'])
 })
 
 const CJK_RUN = '一二三四五六七八九十'.repeat(3)
@@ -1949,6 +1950,17 @@ test('a long CJK paragraph fills each terminal line instead of leaving it to bre
 test('a long CJK list item fills each line beside its bullet', async $ => {
   const ui = await $.ui.mount(mount(`- ${CJK_RUN}`, 40))
   expect(await cjkLines(ui)).toEqual([CJK_RUN.slice(0, 16), CJK_RUN.slice(16)])
+  await ui.unmount()
+})
+
+const KOREAN = '오늘은 날씨가 맑고 바람이 시원해서 산책하기에 아주 좋은 날입니다'
+
+test('spaced Korean wraps only at its spaces, like word-break: keep-all', async $ => {
+  expect(wrapped('짧은 한국어 문장입니다', 10)).toEqual(['짧은', '한국어', '문장입니다'])
+  expect(wrapped('韓國語는 어렵습니다', 10)).toEqual(['韓國語는', '어렵습니다'])
+  const ui = await $.ui.mount(mount(KOREAN, 40))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+  expect(KOREAN.split(' ').filter(word => !texts.some(t => t.includes(word)))).toEqual([])
   await ui.unmount()
 })
 
