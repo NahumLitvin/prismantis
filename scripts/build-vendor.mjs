@@ -171,9 +171,13 @@ const STACKED_GAP_FN = `function subgraphDepth(sg: AsciiSubgraph | null): number
   return depth
 }
 
+const rootOf = new WeakMap<AsciiNode, AsciiSubgraph | null>()
+
 function rootSubgraph(graph: AsciiGraph, node: AsciiNode): AsciiSubgraph | null {
+  if (rootOf.has(node)) return rootOf.get(node)!
   let sg = getNodeSubgraph(graph, node)
   while (sg?.parent) sg = sg.parent
+  rootOf.set(node, sg)
   return sg
 }
 
