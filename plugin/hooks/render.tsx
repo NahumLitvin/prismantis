@@ -2647,6 +2647,7 @@ const freshWordDiff = (a: WordLine, b: WordLine): [Span[], Span[]] | null => {
 
 const wordDiffs = new Map<string, [Span[], Span[]] | null>()
 const segWordDiffs = new WeakMap<Segment[], Map<string, [Span[], Span[]] | null>>()
+const ROW_PAIRS = 4
 
 const wordDiff = (a: Segment[], b: Segment[], textA?: string, textB?: string): [Span[], Span[]] | null => {
   if (a.length <= 1) {
@@ -2656,7 +2657,7 @@ const wordDiff = (a: Segment[], b: Segment[], textA?: string, textB?: string): [
       byA = new Map()
       segWordDiffs.set(b, byA)
     }
-    return remember(byA, keyA, () => freshWordDiff(wordLine(a, keyA), wordLine(b, textB)))
+    return remember(byA, keyA, () => freshWordDiff(wordLine(a, keyA), wordLine(b, textB)), ROW_PAIRS)
   }
   return remember(wordDiffs, `${a.map(s => s.text).join('\u0001')}\n${b.map(s => s.text).join('\u0001')}`, () => freshWordDiff(wordLine(a, textA), wordLine(b, textB)))
 }
