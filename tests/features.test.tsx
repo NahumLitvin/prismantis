@@ -3014,6 +3014,18 @@ test('a long line marks only the words inserted into it, past the size the word 
   }
 })
 
+test('a long line of code marks its changed word where the highlighting splits the two lines differently', async ($, on) => {
+  engine(on)
+  const entries = Array.from({ length: 300 }, (_, i) => `key${i}: ${i}`)
+  const before = `const table = { ${entries.join(', ')} }`
+  const after = before.replace('key150: 150', 'key150: 9150')
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount(editResult(surface, 'Edit', { filePath: '/tmp/table.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-${before}`, `+${after}`] }] }))
+    expect((await litOf(ui)).map(l => l.slice(0, 2))).toEqual([['150', wordTint(t.codeText, t.codeFlag)], ['9150', wordTint(t.codeText, t.number)]])
+    await ui.unmount()
+  }
+})
+
 test('added or removed lines with no partner, and rewritten lines, get no word marks', async ($, on) => {
   engine(on)
   const hunks = [

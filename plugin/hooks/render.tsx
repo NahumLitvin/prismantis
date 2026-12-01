@@ -2399,29 +2399,86 @@ export const wordTint = (text: string | undefined, color: string | undefined, hu
   return deeper === row ? ownTint(text, tint(row, text, WORD_SHARE)!, dark) : deeper
 }
 
-const WORD = /\w+|\s+|[^\w\s]/g
 const WORD_CELLS = 40000
 const WORD_CHANGE = 0.5
 
-const solid = (unit: string): boolean => /\S/.test(unit)
+const SPACE = 2
 
-const unitsOf = (segs: Segment[]): string[] => segs.flatMap(s => s.text.match(WORD) ?? [])
+const KIND = Uint8Array.from({ length: 128 }, (_, code) => (/\w/.test(String.fromCharCode(code)) ? 1 : /\s/.test(String.fromCharCode(code)) ? SPACE : 0))
 
-const sharedEnds = (a: string[], b: string[]): [number, number] => {
-  let head = 0
-  while (head < a.length && head < b.length && a[head] === b[head]) head++
-  let tail = 0
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
-  return [head, tail]
+const kindAt = (text: string, at: number): number => {
+  const code = text.charCodeAt(at)
+  return code < 128 ? KIND[code]! : /\s/.test(text[at]!) ? SPACE : 0
 }
 
-const keptUnits = (a: string[], b: string[]): [boolean[], boolean[]] | null => {
-  const [head, tail] = sharedEnds(a, b)
-  const [midA, midB] = [a.slice(head, a.length - tail), b.slice(head, b.length - tail)]
-  if (midA.length * midB.length > WORD_CELLS) return null
-  const mid = keptMiddle(midA, midB)
-  const ends = (side: boolean[]): boolean[] => [...Array<boolean>(head).fill(true), ...side, ...Array<boolean>(tail).fill(true)]
-  return [ends(mid[0]), ends(mid[1])]
+const solid = (unit: string): boolean => kindAt(unit, 0) !== SPACE
+
+type Span = [number, number]
+
+type WordLine = { text: string; cut: Uint8Array }
+
+const wordLine = (segs: Segment[]): WordLine => {
+  const text = segs.map(s => s.text).join('')
+  const cut = new Uint8Array(text.length + 1)
+  let at = 0
+  for (const s of segs) {
+    cut[at] = 1
+    at += s.text.length
+  }
+  return { text, cut }
+}
+
+const unitEnd = ({ text, cut }: WordLine, at: number, limit: number): number => {
+  const kind = kindAt(text, at)
+  let end = at + 1
+  if (kind) while (end < limit && !cut[end] && kindAt(text, end) === kind) end++
+  return end
+}
+
+const unitStart = ({ text, cut }: WordLine, end: number): number => {
+  const kind = kindAt(text, end - 1)
+  let at = end - 1
+  if (kind) while (at > 0 && !cut[at] && kindAt(text, at - 1) === kind) at--
+  return at
+}
+
+const splits = (text: string, at: number): boolean => at > 0 && kindAt(text, at) !== 0 && kindAt(text, at) === kindAt(text, at - 1)
+
+const sameCut = (a: WordLine, b: WordLine, at: number, to: number): boolean => a.cut[at] === b.cut[to] || !splits(a.text, at)
+
+const sharedHead = (a: WordLine, b: WordLine): number => {
+  const limit = Math.min(a.text.length, b.text.length)
+  let same = 0
+  while (same < limit && a.text.charCodeAt(same) === b.text.charCodeAt(same) && sameCut(a, b, same, same)) same++
+  if (same === 0) return 0
+  const start = unitStart(a, same)
+  return unitEnd(a, start, a.text.length) === same && unitEnd(b, start, b.text.length) === same ? same : start
+}
+
+const sharedTail = (a: WordLine, b: WordLine, head: number): number => {
+  const [sizeA, sizeB] = [a.text.length, b.text.length]
+  const limit = Math.min(sizeA, sizeB) - head
+  let same = 0
+  while (same < limit && a.text.charCodeAt(sizeA - same - 1) === b.text.charCodeAt(sizeB - same - 1) && (same === 0 || sameCut(a, b, sizeA - same, sizeB - same))) same++
+  if (same === 0) return 0
+  const end = unitEnd(a, sizeA - same, sizeA)
+  return unitStart(a, end) === sizeA - same && unitStart(b, end - sizeA + sizeB) === sizeB - same ? same : sizeA - end
+}
+
+const unitsIn = (line: WordLine, from: number, to: number): string[] => {
+  const units: string[] = []
+  for (let at = from; at < to; ) {
+    const end = unitEnd(line, at, to)
+    units.push(line.text.slice(at, end))
+    at = end
+  }
+  return units
+}
+
+const hasInk = (text: string, need: number): number => {
+  let left = need
+  for (let at = 0; at < text.length && left > 0; at++) if (kindAt(text, at) !== SPACE) left--
+  return left
 }
 
 const keptMiddle = (a: string[], b: string[]): [boolean[], boolean[]] => {
@@ -2444,19 +2501,35 @@ const changedUnits = (units: string[], kept: boolean[]): boolean[] => {
   return units.map((_, i) => changed[i]! || (!kept[i] && changed[i - 1] === true && changed[i + 1] === true))
 }
 
-const weight = (units: string[], flags?: boolean[]): number => units.reduce((n, u, i) => (solid(u) && (!flags || flags[i]) ? n + u.length : n), 0)
+const weight = (units: string[], flags: boolean[]): number => units.reduce((n, u, i) => (flags[i] && solid(u) ? n + u.length : n), 0)
 
-const wordDiffs = new Map<string, [boolean[], boolean[]] | null>()
-
-const wordDiff = (a: string[], b: string[]): [boolean[], boolean[]] | null => {
-  return remember(wordDiffs, `${a.join('\u0001')}\n${b.join('\u0001')}`, () => {
-    const kept = keptUnits(a, b)
-    if (!kept) return null
-    const flags: [boolean[], boolean[]] = [changedUnits(a, kept[0]), changedUnits(b, kept[1])]
-    const changed = weight(a, flags[0]) + weight(b, flags[1])
-    return changed === 0 || changed > (weight(a) + weight(b)) * WORD_CHANGE ? null : flags
+const spansOf = (units: string[], flags: boolean[], from: number): Span[] => {
+  const spans: Span[] = []
+  let at = from
+  units.forEach((unit, i) => {
+    const last = spans[spans.length - 1]
+    if (flags[i] && last?.[1] === at) last[1] = at + unit.length
+    else if (flags[i]) spans.push([at, at + unit.length])
+    at += unit.length
   })
+  return spans
 }
+
+const freshWordDiff = (a: WordLine, b: WordLine): [Span[], Span[]] | null => {
+  const head = sharedHead(a, b)
+  const tail = sharedTail(a, b, head)
+  const [midA, midB] = [unitsIn(a, head, a.text.length - tail), unitsIn(b, head, b.text.length - tail)]
+  if (midA.length * midB.length > WORD_CELLS) return null
+  const kept = keptMiddle(midA, midB)
+  const flags = [changedUnits(midA, kept[0]), changedUnits(midB, kept[1])] as const
+  const changed = weight(midA, flags[0]) + weight(midB, flags[1])
+  return changed === 0 || hasInk(b.text, hasInk(a.text, changed / WORD_CHANGE)) > 0 ? null : [spansOf(midA, flags[0], head), spansOf(midB, flags[1], head)]
+}
+
+const wordDiffs = new Map<string, [Span[], Span[]] | null>()
+
+const wordDiff = (a: Segment[], b: Segment[]): [Span[], Span[]] | null =>
+  remember(wordDiffs, `${a.map(s => s.text).join('\u0001')}\n${b.map(s => s.text).join('\u0001')}`, () => freshWordDiff(wordLine(a), wordLine(b)))
 
 const runOf = (rows: DiffLine[], from: number, mark: '+' | '-', hunk: number): [number[], number] => {
   const at: number[] = []
@@ -2465,8 +2538,8 @@ const runOf = (rows: DiffLine[], from: number, mark: '+' | '-', hunk: number): [
   return [at, end]
 }
 
-const wordFlags = (rows: DiffLine[], segments: Segment[][]): (boolean[] | null)[] => {
-  const flags: (boolean[] | null)[] = rows.map(() => null)
+const wordFlags = (rows: DiffLine[], segments: Segment[][]): (Span[] | null)[] => {
+  const flags: (Span[] | null)[] = rows.map(() => null)
   for (let i = 0; i < rows.length; ) {
     if (rows[i]!.mark !== '-') {
       i++
@@ -2475,7 +2548,7 @@ const wordFlags = (rows: DiffLine[], segments: Segment[][]): (boolean[] | null)[
     const [removed, mid] = runOf(rows, i, '-', rows[i]!.hunk)
     const [added, end] = runOf(rows, mid, '+', rows[i]!.hunk)
     for (let k = 0; k < Math.min(removed.length, added.length); k++) {
-      const diff = wordDiff(unitsOf(segments[removed[k]!]!), unitsOf(segments[added[k]!]!))
+      const diff = wordDiff(segments[removed[k]!]!, segments[added[k]!]!)
       if (diff) [flags[removed[k]!], flags[added[k]!]] = diff
     }
     i = Math.max(end, i + 1)
@@ -2493,9 +2566,27 @@ const merged = (pieces: Piece[]): Piece[] =>
     return acc
   }, [])
 
-const wordPieces = (segs: Segment[], flags: boolean[] | null): Piece[] => {
-  let u = 0
-  return merged(segs.flatMap(s => (flags ? (s.text.match(WORD) ?? []).map(text => ({ ...s, text, word: flags[u++]! })) : [{ ...s, word: false }])))
+const addPiece = (out: Piece[], seg: Segment, text: string, word: boolean): void => {
+  const last = out[out.length - 1]
+  if (last && last.color === seg.color && last.italic === seg.italic && last.word === word) last.text += text
+  else out.push({ ...seg, text, word })
+}
+
+const wordPieces = (segs: Segment[], spans: Span[] | null): Piece[] => {
+  if (!spans) return merged(segs.map(s => ({ ...s, word: false })))
+  const edges = spans.flat()
+  const out: Piece[] = []
+  let [base, k] = [0, 0]
+  for (const s of segs) {
+    for (let at = 0; at < s.text.length; ) {
+      while (edges[k]! <= base + at) k++
+      const to = Math.min(s.text.length, (edges[k] ?? Infinity) - base)
+      addPiece(out, s, s.text.slice(at, to), k % 2 === 1)
+      at = to
+    }
+    base += s.text.length
+  }
+  return out
 }
 
 const TAB = 8
@@ -2516,10 +2607,30 @@ const tabbed = (pieces: Piece[]): Piece[] => {
 
 const cutAt = (blank: boolean, space: number, from: number, at: number): number => (blank || space <= from ? at : space)
 
+const plainStarts = (text: string, room: number): number[] => {
+  const starts = [0]
+  let [used, from, space, seen] = [0, 0, -1, false]
+  for (let at = 0; at < text.length; at++) {
+    const blank = text.charCodeAt(at) === 32
+    if (used >= room && at > from) {
+      from = cutAt(blank, space, from, at)
+      starts.push(from)
+      used = at - from
+      seen = /\S/.test(text.slice(from, at))
+      space = -1
+    }
+    used++
+    if (!blank) seen = true
+    else if (seen) space = at + 1
+  }
+  return starts
+}
+
 const rowStarts = (text: string, room: number): number[] => {
+  if (/^[ -~]*$/.test(text)) return plainStarts(text, room)
   const starts = [0]
   let [used, at, space, seen] = [0, 0, -1, false]
-  for (const g of /^[ -~]*$/.test(text) ? text : graphemes(text)) {
+  for (const g of graphemes(text)) {
     const step = width(g)
     const from = starts[starts.length - 1]!
     const blank = /\s/.test(g)
