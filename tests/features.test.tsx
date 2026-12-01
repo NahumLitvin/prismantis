@@ -4026,3 +4026,36 @@ test('planStyle card draws a plan block in a reply as a framed plan with its tab
   expect((await ui.findAll({ type: 'Box' })).some(b => b.props.borderStyle === 'round' && b.props.rowGap === 1)).toBe(true)
   expect((await ui.findAll({ type: 'Button' })).some(b => b.props.label === '⧉ copy plan')).toBe(true)
 })
+
+test('long diff lines keep exact word-boundary wrapping, 1000-char highlight boundary, and over-budget fallback', async $ => {
+  const w1000 = `const ${'a'.repeat(1000)} = 1`
+  const w1001 = `const ${'a'.repeat(1001)} = 1`
+  const ok = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'hl-1000', tool: 'Edit', output: { filePath: '/r/a.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['+' + w1000] }] }, isErrored: false },
+    viewport: { columns: 100, rows: 40 },
+  })
+  expect(await ok.find({ type: 'Text', text: /^const$/ })).toBeDefined()
+  await ok.unmount()
+  const skip = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'hl-1001', tool: 'Edit', output: { filePath: '/r/a.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['+' + w1001] }] }, isErrored: false },
+    viewport: { columns: 100, rows: 40 },
+  })
+  expect(await skip.find({ type: 'Text', text: /^const$/ })).toBeUndefined()
+  await skip.unmount()
+  const json = '{' + Array.from({ length: 300 }, (_, i) => `"k${i}":{"id":${i},"on":true}`).join(',') + '}'
+  const over = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolResult',
+    props: { tool_use_id: 'hl-over', tool: 'Edit', output: { filePath: '/r/d.json', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-' + json, '+' + json.replace('"id":150', '"id":151')] }] }, isErrored: false },
+    viewport: { columns: 120, rows: 40 },
+  })
+  expect(await over.find({ type: 'Text', text: /^150$/ })).toBeDefined()
+  await over.unmount()
+})

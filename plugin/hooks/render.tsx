@@ -683,23 +683,60 @@ const shownCode = (text: string, style: Style, room?: number, command = false): 
 const slotOf = (token: Exclude<PrismToken, string>): keyof Theme | undefined => {
   const own = PRISM_COLORS[token.type]
   if (own || !token.alias) return own
-  return Array.isArray(token.alias) ? token.alias.map(n => PRISM_COLORS[n]).find(Boolean) : PRISM_COLORS[token.alias]
-}
-
-const flattenInto = (out: Segment[], tokens: PrismToken[], style: Style, color: string | undefined, italic: boolean): Segment[] => {
-  for (const token of tokens) {
-    if (typeof token === 'string') {
-      out.push({ text: token, color, italic })
-      continue
-    }
-    const slot = slotOf(token)
-    const inner = Array.isArray(token.content) ? token.content : [token.type === 'comment' && typeof token.content === 'string' && style.reorder ? commentVisual(token.content, style.shape) : token.content]
-    flattenInto(out, inner, style, slot ? style.theme[slot] : color, italic || token.type === 'comment')
+  if (typeof token.alias === 'string') return PRISM_COLORS[token.alias]
+  for (const name of token.alias) {
+    const found = PRISM_COLORS[name]
+    if (found) return found
   }
-  return out
+  return undefined
 }
 
-const flatten = (tokens: PrismToken[], style: Style): Segment[] => flattenInto([], tokens, style, undefined, false)
+const pushPiece = (row: Segment[], text: string, color: string | undefined, italic: boolean, style: Style, room?: number): void => {
+  const shown = !style.reorder || italic ? text : shownCode(text, style, room)
+  const last = style.reorder ? undefined : row[row.length - 1]
+  if (last && last.color === color && last.italic === italic) last.text += shown
+  else row.push({ text: shown, color, italic })
+}
+
+const pushLines = (out: Segment[][], text: string, firstBr: number, color: string | undefined, italic: boolean, style: Style, shown: number, room?: number): boolean => {
+  let from = 0
+  let at = firstBr
+  for (;;) {
+    const piece = at === -1 ? text.slice(from) : text.slice(from, at)
+    if (piece) pushPiece(out[out.length - 1]!, piece, color, italic, style, room)
+    if (at === -1) return false
+    if (out.length === shown) return true
+    out.push([])
+    from = at + 1
+    at = text.indexOf('\n', from)
+  }
+}
+
+const pushText = (out: Segment[][], text: string, color: string | undefined, italic: boolean, style: Style, shown: number, room?: number): boolean => {
+  if (!text) return false
+  const br = text.indexOf('\n')
+  if (br !== -1) return pushLines(out, text, br, color, italic, style, shown, room)
+  pushPiece(out[out.length - 1]!, text, color, italic, style, room)
+  return false
+}
+
+const walkToken = (out: Segment[][], token: PrismToken, style: Style, color: string | undefined, italic: boolean, shown: number, room?: number): boolean => {
+  if (typeof token === 'string') return pushText(out, token, color, italic, style, shown, room)
+  const slot = slotOf(token)
+  const nextColor = slot ? style.theme[slot] : color
+  const nextItalic = italic || token.type === 'comment'
+  const content = token.content
+  if (typeof content === 'string') {
+    const text = token.type === 'comment' && style.reorder ? commentVisual(content, style.shape) : content
+    return pushText(out, text, nextColor, nextItalic, style, shown, room)
+  }
+  return Array.isArray(content) ? walkTokens(out, content, style, nextColor, nextItalic, shown, room) : walkToken(out, content, style, nextColor, nextItalic, shown, room)
+}
+
+const walkTokens = (out: Segment[][], tokens: PrismToken[], style: Style, color: string | undefined, italic: boolean, shown: number, room?: number): boolean => {
+  for (const token of tokens) if (walkToken(out, token, style, color, italic, shown, room)) return true
+  return false
+}
 
 const KEPT_CHARS = 1000000
 const keptTotals = new WeakMap<Map<string, unknown>, { size: number; chars: number }>()
@@ -739,17 +776,26 @@ const grammarFor = (lang: string) => {
   return grammar !== null && typeof grammar === 'object' ? grammar : undefined
 }
 
-const shownSegment = (seg: Segment, piece: string, style: Style, room?: number): Segment => ({ ...seg, text: seg.italic ? piece : shownCode(piece, style, room) })
-
 const LONG_WORD = 1000
 
-const inWord = (code: number): boolean => code >= 0xa0 || code === 36 || code === 95 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+const IN_WORD = Uint8Array.from({ length: 128 }, (_, code) => (code === 36 || code === 95 || (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) ? 1 : 0))
+
+const isWordCode = (ch: number): boolean => ch >= 0xa0 || IN_WORD[ch] === 1
 
 const hasLongWord = (code: string): boolean => {
-  let run = 0
-  for (let at = 0; at < code.length; at++) {
-    run = inWord(code.charCodeAt(at)) ? run + 1 : 0
-    if (run > LONG_WORD) return true
+  const len = code.length
+  if (len <= LONG_WORD) return false
+  for (let pos = LONG_WORD; pos < len; ) {
+    if (!isWordCode(code.charCodeAt(pos))) {
+      pos += LONG_WORD + 1
+      continue
+    }
+    let left = pos - 1
+    while (left >= 0 && isWordCode(code.charCodeAt(left))) left--
+    let right = pos + 1
+    while (right < len && isWordCode(code.charCodeAt(right))) right++
+    if (right - left - 1 > LONG_WORD) return true
+    pos = right + LONG_WORD + 1
   }
   return false
 }
@@ -757,36 +803,47 @@ const hasLongWord = (code: string): boolean => {
 const segmentRows = (style: Style, lines: string[], lang: string, room?: number, shown = lines.length, isOpen = false): Segment[][] | null => {
   const grammar = grammarFor(lang)
   if (!grammar) return null
-  const code = (isOpen ? lines.slice(0, shown) : lines).join('\n')
+  const code = !isOpen && lines.length === 1 ? lines[0]! : (isOpen ? lines.slice(0, shown) : lines).join('\n')
   const cache = highlighted.get(style.theme) ?? new Map<string, Segment[][] | null>()
   highlighted.set(style.theme, cache)
   return remember(cache, `${style.reorder ? style.shape : ''}\0${room ?? ''}\0${lang}\0${shown}\0${code}`, () => (hasLongWord(code) ? null : tokenRows(style, code, grammar, shown, room)))
 }
 
-const tokenRows = (style: Style, code: string, grammar: object, shown: number, room?: number): Segment[][] => {
-  const out: Segment[][] = [[]]
-  for (const seg of flatten(tokenize(code, grammar), style)) {
-    if (!style.reorder && !seg.text.includes('\n')) {
-      if (seg.text) out[out.length - 1]!.push(seg)
-      continue
-    }
-    for (const [i, piece] of seg.text.split('\n').entries()) {
-      if (i > 0 && out.push([]) > shown) return keptRows(style, out.slice(0, shown))
-      if (piece) out[out.length - 1]!.push(shownSegment(seg, piece, style, room))
-    }
-  }
-  return keptRows(style, out)
+const appendSeg = (row: Segment[], text: string, color: string | undefined, italic: boolean): void => {
+  if (!text) return
+  const last = row[row.length - 1]
+  if (last && last.color === color && last.italic === italic) last.text += text
+  else row.push({ text, color, italic })
 }
 
-const keptRows = (style: Style, rows: Segment[][]): Segment[][] => (style.reorder ? rows : rows.map(mergeRuns))
+const walkFlat = (row: Segment[], tokens: PrismToken[], theme: Theme, color: string | undefined, italic: boolean): void => {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    if (typeof token === 'string') {
+      appendSeg(row, token, color, italic)
+      continue
+    }
+    const slot = PRISM_COLORS[token.type] ?? (token.alias ? slotOf(token) : undefined)
+    const nextColor = slot ? theme[slot] : color
+    const nextItalic = italic || token.type === 'comment'
+    const content = token.content
+    if (typeof content === 'string') appendSeg(row, content, nextColor, nextItalic)
+    else if (Array.isArray(content)) walkFlat(row, content, theme, nextColor, nextItalic)
+    else walkFlat(row, [content], theme, nextColor, nextItalic)
+  }
+}
 
-const mergeRuns = (row: Segment[]): Segment[] =>
-  row.reduce<Segment[]>((runs, seg) => {
-    const last = runs[runs.length - 1]
-    if (last && last.color === seg.color && last.italic === seg.italic) last.text += seg.text
-    else runs.push(seg)
-    return runs
-  }, [])
+const tokenRows = (style: Style, code: string, grammar: object, shown: number, room?: number): Segment[][] => {
+  const tokens = tokenize(code, grammar)
+  if (!style.reorder && code.indexOf('\n') === -1) {
+    const row: Segment[] = []
+    walkFlat(row, tokens, style.theme, undefined, false)
+    return [row]
+  }
+  const out: Segment[][] = [[]]
+  walkTokens(out, tokens, style, undefined, false, shown, room)
+  return out
+}
 
 const highlightBlock = ({ Text }: ElementTable, style: Style, lines: string[], lang: string, key: string, room?: number, shown?: number, isOpen?: boolean): RenderElement[] | null => {
   const rows = segmentRows(style, lines, lang, room, shown, isOpen)
@@ -2340,6 +2397,8 @@ export const diffLines = (output: unknown): DiffLine[] | undefined => {
   return rows
 }
 
+const SAFE_DIFF = /^[ -~\t\n]*$/
+
 const hunkRows = (lines: unknown[], oldStart: number, newStart: number, hunk: number): DiffLine[] => {
   const rows: DiffLine[] = []
   let [o, n] = [oldStart, newStart]
@@ -2352,7 +2411,8 @@ const hunkRows = (lines: unknown[], oldStart: number, newStart: number, hunk: nu
       if (mark === ' ') o++
       num = n++
     }
-    rows.push({ mark, num, text: l.slice(1).replace(CONTROL, ''), hunk })
+    const raw = l.slice(1)
+    rows.push({ mark, num, text: SAFE_DIFF.test(raw) ? raw : raw.replace(CONTROL, ''), hunk })
   }
   return rows
 }
@@ -2440,14 +2500,20 @@ const solid = (unit: string): boolean => kindAt(unit, 0) !== SPACE
 
 type Span = [number, number]
 
-type WordLine = { text: string; cut: Uint8Array }
+type WordLine = { text: string; cut: Uint8Array | null }
 
-const wordLine = (segs: Segment[]): WordLine => {
-  const text = segs.map(s => s.text).join('')
-  const cut = new Uint8Array(text.length + 1)
+const cutAtPos = (cut: Uint8Array | null, at: number): number => (cut ? cut[at]! : at === 0 ? 1 : 0)
+
+const wordLine = (segs: Segment[], knownText?: string): WordLine => {
+  const text = knownText ?? segs.map(s => s.text).join('')
+  if (segs.length <= 1) return { text, cut: null }
+  let cut: Uint8Array | null = null
   let at = 0
   for (const s of segs) {
-    cut[at] = 1
+    if (at > 0 && splits(text, at)) {
+      if (!cut) cut = new Uint8Array(text.length + 1)
+      cut[at] = 1
+    }
     at += s.text.length
   }
   return { text, cut }
@@ -2456,25 +2522,54 @@ const wordLine = (segs: Segment[]): WordLine => {
 const unitEnd = ({ text, cut }: WordLine, at: number, limit: number): number => {
   const kind = kindAt(text, at)
   let end = at + 1
-  if (kind) while (end < limit && !cut[end] && kindAt(text, end) === kind) end++
+  if (kind) while (end < limit && !(cut && cut[end]) && kindAt(text, end) === kind) end++
   return end
 }
 
 const unitStart = ({ text, cut }: WordLine, end: number): number => {
   const kind = kindAt(text, end - 1)
   let at = end - 1
-  if (kind) while (at > 0 && !cut[at] && kindAt(text, at - 1) === kind) at--
+  if (kind) while (at > 0 && !(cut && cut[at]) && kindAt(text, at - 1) === kind) at--
   return at
 }
 
 const splits = (text: string, at: number): boolean => at > 0 && kindAt(text, at) !== 0 && kindAt(text, at) === kindAt(text, at - 1)
 
-const sameCut = (a: WordLine, b: WordLine, at: number, to: number): boolean => a.cut[at] === b.cut[to] || !splits(a.text, at)
+const sameCut = (a: WordLine, b: WordLine, at: number, to: number): boolean => cutAtPos(a.cut, at) === cutAtPos(b.cut, to) || !splits(a.text, at)
+
+const CHUNK = 256
+
+const fastHead = (a: string, b: string, limit: number): number => {
+  let same = 0
+  while (same + CHUNK <= limit && a.slice(same, same + CHUNK) === b.slice(same, same + CHUNK)) same += CHUNK
+  while (same < limit && a.charCodeAt(same) === b.charCodeAt(same)) same++
+  return same
+}
+
+const fastTail = (a: string, b: string, limit: number): number => {
+  const [sizeA, sizeB] = [a.length, b.length]
+  let same = 0
+  while (same + CHUNK <= limit && a.slice(sizeA - same - CHUNK, sizeA - same) === b.slice(sizeB - same - CHUNK, sizeB - same)) same += CHUNK
+  while (same < limit && a.charCodeAt(sizeA - same - 1) === b.charCodeAt(sizeB - same - 1)) same++
+  return same
+}
+
+const cutHead = (a: WordLine, b: WordLine, limit: number): number => {
+  let same = 0
+  while (same < limit && a.text.charCodeAt(same) === b.text.charCodeAt(same) && sameCut(a, b, same, same)) same++
+  return same
+}
+
+const cutTail = (a: WordLine, b: WordLine, limit: number): number => {
+  const [sizeA, sizeB] = [a.text.length, b.text.length]
+  let same = 0
+  while (same < limit && a.text.charCodeAt(sizeA - same - 1) === b.text.charCodeAt(sizeB - same - 1) && (same === 0 || sameCut(a, b, sizeA - same, sizeB - same))) same++
+  return same
+}
 
 const sharedHead = (a: WordLine, b: WordLine): number => {
   const limit = Math.min(a.text.length, b.text.length)
-  let same = 0
-  while (same < limit && a.text.charCodeAt(same) === b.text.charCodeAt(same) && sameCut(a, b, same, same)) same++
+  const same = !a.cut && !b.cut ? fastHead(a.text, b.text, limit) : cutHead(a, b, limit)
   if (same === 0) return 0
   const start = unitStart(a, same)
   return unitEnd(a, start, a.text.length) === same && unitEnd(b, start, b.text.length) === same ? same : start
@@ -2483,8 +2578,7 @@ const sharedHead = (a: WordLine, b: WordLine): number => {
 const sharedTail = (a: WordLine, b: WordLine, head: number): number => {
   const [sizeA, sizeB] = [a.text.length, b.text.length]
   const limit = Math.min(sizeA, sizeB) - head
-  let same = 0
-  while (same < limit && a.text.charCodeAt(sizeA - same - 1) === b.text.charCodeAt(sizeB - same - 1) && (same === 0 || sameCut(a, b, sizeA - same, sizeB - same))) same++
+  const same = !a.cut && !b.cut ? fastTail(a.text, b.text, limit) : cutTail(a, b, limit)
   if (same === 0) return 0
   const end = unitEnd(a, sizeA - same, sizeA)
   return unitStart(a, end) === sizeA - same && unitStart(b, end - sizeA + sizeB) === sizeB - same ? same : sizeA - end
@@ -2552,9 +2646,20 @@ const freshWordDiff = (a: WordLine, b: WordLine): [Span[], Span[]] | null => {
 }
 
 const wordDiffs = new Map<string, [Span[], Span[]] | null>()
+const segWordDiffs = new WeakMap<Segment[], Map<string, [Span[], Span[]] | null>>()
 
-const wordDiff = (a: Segment[], b: Segment[]): [Span[], Span[]] | null =>
-  remember(wordDiffs, `${a.map(s => s.text).join('\u0001')}\n${b.map(s => s.text).join('\u0001')}`, () => freshWordDiff(wordLine(a), wordLine(b)))
+const wordDiff = (a: Segment[], b: Segment[], textA?: string, textB?: string): [Span[], Span[]] | null => {
+  if (a.length <= 1) {
+    const keyA = textA ?? (a[0]?.text ?? '')
+    let byA = segWordDiffs.get(b)
+    if (!byA) {
+      byA = new Map()
+      segWordDiffs.set(b, byA)
+    }
+    return remember(byA, keyA, () => freshWordDiff(wordLine(a, keyA), wordLine(b, textB)))
+  }
+  return remember(wordDiffs, `${a.map(s => s.text).join('\u0001')}\n${b.map(s => s.text).join('\u0001')}`, () => freshWordDiff(wordLine(a, textA), wordLine(b, textB)))
+}
 
 const runOf = (rows: DiffLine[], from: number, mark: '+' | '-', hunk: number): [number[], number] => {
   const at: number[] = []
@@ -2573,51 +2678,61 @@ const wordFlags = (rows: DiffLine[], segments: Segment[][]): (Span[] | null)[] =
     const [removed, mid] = runOf(rows, i, '-', rows[i]!.hunk)
     const [added, end] = runOf(rows, mid, '+', rows[i]!.hunk)
     for (let k = 0; k < Math.min(removed.length, added.length); k++) {
-      const diff = wordDiff(segments[removed[k]!]!, segments[added[k]!]!)
-      if (diff) [flags[removed[k]!], flags[added[k]!]] = diff
+      const ra = removed[k]!
+      const rb = added[k]!
+      const diff = wordDiff(segments[ra]!, segments[rb]!, rows[ra]!.text, rows[rb]!.text)
+      if (diff) [flags[ra], flags[rb]] = diff
     }
     i = Math.max(end, i + 1)
   }
   return flags
 }
 
-type Piece = Segment & { word: boolean }
+type Piece = Segment & { word?: boolean }
 
 const merged = (pieces: Piece[]): Piece[] =>
   pieces.reduce<Piece[]>((acc, p) => {
     const last = acc[acc.length - 1]
-    if (last && last.color === p.color && last.italic === p.italic && last.word === p.word) acc[acc.length - 1] = { ...last, text: last.text + p.text }
+    if (last && last.color === p.color && last.italic === p.italic && Boolean(last.word) === Boolean(p.word)) acc[acc.length - 1] = { ...last, text: last.text + p.text }
     else acc.push(p)
     return acc
   }, [])
 
 const addPiece = (out: Piece[], seg: Segment, text: string, word: boolean): void => {
   const last = out[out.length - 1]
-  if (last && last.color === seg.color && last.italic === seg.italic && last.word === word) last.text += text
-  else out.push({ ...seg, text, word })
+  if (last && last.color === seg.color && last.italic === seg.italic && Boolean(last.word) === word) out[out.length - 1] = { ...last, text: last.text + text }
+  else out.push(word ? { ...seg, text, word } : text === seg.text ? seg : { ...seg, text, word })
 }
 
-const wordPieces = (segs: Segment[], spans: Span[] | null): Piece[] => {
-  if (!spans) return merged(segs.map(s => ({ ...s, word: false })))
+const wordPieces = (segs: Segment[], spans: Span[] | null, alreadyMerged = false): Piece[] => {
+  if (!spans) return alreadyMerged ? segs : merged(segs.map(s => ({ ...s, word: false })))
   const edges = spans.flat()
   const out: Piece[] = []
   let [base, k] = [0, 0]
   for (const s of segs) {
-    for (let at = 0; at < s.text.length; ) {
+    const len = s.text.length
+    while (edges[k]! <= base) k++
+    const edge = edges[k] ?? Infinity
+    if (base + len <= edge) {
+      addPiece(out, s, s.text, k % 2 === 1)
+      base += len
+      continue
+    }
+    for (let at = 0; at < len; ) {
       while (edges[k]! <= base + at) k++
-      const to = Math.min(s.text.length, (edges[k] ?? Infinity) - base)
+      const to = Math.min(len, (edges[k] ?? Infinity) - base)
       addPiece(out, s, s.text.slice(at, to), k % 2 === 1)
       at = to
     }
-    base += s.text.length
+    base += len
   }
   return out
 }
 
 const TAB = 8
 
-const tabbed = (pieces: Piece[]): Piece[] => {
-  if (!pieces.some(p => p.text.includes('\t'))) return pieces
+const tabbed = (pieces: Piece[], knownText?: string): Piece[] => {
+  if (knownText !== undefined ? knownText.indexOf('\t') === -1 : !pieces.some(p => p.text.includes('\t'))) return pieces
   let col = 0
   return pieces.map(p => {
     let text = ''
@@ -2632,21 +2747,35 @@ const tabbed = (pieces: Piece[]): Piece[] => {
 
 const cutAt = (blank: boolean, space: number, from: number, at: number): number => (blank || space <= from ? at : space)
 
+const firstInk = (text: string, from: number, to: number): number => {
+  let i = from
+  while (i < to && text.charCodeAt(i) === 32) i++
+  return i
+}
+
+const lastSpaceAfter = (text: string, after: number, before: number): number => {
+  for (let i = before - 1; i > after; i--) if (text.charCodeAt(i) === 32) return i
+  return -1
+}
+
 const plainStarts = (text: string, room: number): number[] => {
   const starts = [0]
-  let [used, from, space, seen] = [0, 0, -1, false]
-  for (let at = 0; at < text.length; at++) {
-    const blank = text.charCodeAt(at) === 32
-    if (used >= room && at > from) {
-      from = cutAt(blank, space, from, at)
-      starts.push(from)
-      used = at - from
-      seen = /\S/.test(text.slice(from, at))
-      space = -1
+  const len = text.length
+  if (text.indexOf(' ') === -1) {
+    for (let from = room; from < len; from += room) starts.push(from)
+    return starts
+  }
+  let from = 0
+  while (from + room < len) {
+    const at = from + room
+    if (text.charCodeAt(at) === 32) {
+      from = at
+    } else {
+      const ink = firstInk(text, from, at)
+      const sp = ink < at ? lastSpaceAfter(text, ink, at) : -1
+      from = sp > ink ? sp + 1 : at
     }
-    used++
-    if (!blank) seen = true
-    else if (seen) space = at + 1
+    starts.push(from)
   }
   return starts
 }
@@ -2678,22 +2807,34 @@ const splitRows = <P extends Piece>(pieces: P[], starts: number[]): P[][] => {
   const rows: P[][] = starts.map(() => [])
   let [at, r] = [0, 0]
   for (const p of pieces) {
-    for (let from = 0; from < p.text.length; ) {
+    const len = p.text.length
+    while (r + 1 < starts.length && starts[r + 1]! <= at) r++
+    const next = starts[r + 1] ?? Infinity
+    if (at + len <= next) {
+      rows[r]!.push(p)
+      at += len
+      continue
+    }
+    for (let from = 0; from < len; ) {
       while (r + 1 < starts.length && starts[r + 1]! <= at + from) r++
-      const end = Math.min(p.text.length, (starts[r + 1] ?? Infinity) - at)
+      const end = Math.min(len, (starts[r + 1] ?? Infinity) - at)
       rows[r]!.push({ ...p, text: p.text.slice(from, end) })
       from = end
     }
-    at += p.text.length
+    at += len
   }
   return rows
 }
 
 const DIFF_ROOM = 8
 
-const visualRows = <P extends Piece>(pieces: P[], room: number | undefined): P[][] => {
-  const text = pieces.map(p => p.text).join('')
-  return room === undefined || room < DIFF_ROOM || width(text) <= room ? [pieces] : splitRows(pieces, rowStarts(text, room))
+const ASCII_PRINT = /^[ -~]*$/
+
+const visualRows = <P extends Piece>(pieces: P[], room: number | undefined, knownText?: string): P[][] => {
+  if (room === undefined || room < DIFF_ROOM) return [pieces]
+  const text = knownText ?? pieces.map(p => p.text).join('')
+  if (ASCII_PRINT.test(text)) return text.length <= room ? [pieces] : splitRows(pieces, plainStarts(text, room))
+  return width(text) <= room ? [pieces] : splitRows(pieces, rowStarts(text, room))
 }
 
 const lift = (color: string | undefined, band: string | undefined) => {
@@ -2701,14 +2842,21 @@ const lift = (color: string | undefined, band: string | undefined) => {
   return lifted && lifted !== color ? { hover: { color: lifted } } : {}
 }
 
+const drawPiece = (Text: ElementTable['Text'], p: Piece, fallback: string | undefined, bg: string | undefined, word: string | undefined, key: string, band: string | undefined): RenderNode => {
+  const lit = p.word && word !== undefined
+  if (!lit && !p.color && !p.italic) return p.text
+  const on = lit ? word : bg
+  const color = on ? onTint(p.color ?? fallback, on) : p.color
+  if (lit) return <Text key={key} color={color} italic={p.italic} backgroundColor={word}>{p.text}</Text>
+  return band ? <Text key={key} color={color} italic={p.italic} {...lift(p.color, band)}>{p.text}</Text> : <Text key={key} color={color} italic={p.italic}>{p.text}</Text>
+}
+
 const drawCode = ({ Text }: ElementTable, style: Style, pieces: Piece[], bg: string | undefined, word: string | undefined, key: string, band?: string): RenderNode[] | string => {
   if (!pieces.length) return ' '
-  return pieces.map((p, j) => {
-    const lit = p.word && word !== undefined
-    if (!lit && !p.color && !p.italic) return p.text
-    const on = lit ? word : bg
-    return <Text key={`${key}.${j}`} color={on ? onTint(p.color ?? style.theme.codeText, on) : p.color} italic={p.italic} {...(lit ? { backgroundColor: word } : lift(p.color, band))}>{p.text}</Text>
-  })
+  const out: RenderNode[] = new Array(pieces.length)
+  const fallback = style.theme.codeText
+  for (let j = 0; j < pieces.length; j++) out[j] = drawPiece(Text, pieces[j]!, fallback, bg, word, `${key}.${j}`, band)
+  return out
 }
 
 type Budget = { left: number }
@@ -2775,9 +2923,11 @@ const numberOf = (paint: DiffPaint, r: DiffLine, k: number): string => `${k || r
 
 const lineRows = (el: ElementTable, style: Style, paint: DiffPaint, r: DiffLine, i: number, parts: Piece[][]): RenderElement[] => {
   const bg = paint.tints[r.mark]
+  const code = style.theme.codeText
+  const codeColor = bg ? onTint(code, bg) : code
   return parts.map((part, k) => (
-    <el.Box key={k ? `d${i}.${k}` : `d${i}`} flexDirection="row" {...(bg ? { backgroundColor: bg } : {})}>
-      {lineText(el, style, paint, r, `d${i}.${k}`, k, part, 0, false)}
+    <el.Box key={k ? `d${i}.${k}` : `d${i}`} flexDirection="row" {...(bg ? { backgroundColor: bg } : NO_BG)}>
+      {lineText(el, style, paint, r, `d${i}.${k}`, k, part, 0, false, codeColor)}
     </el.Box>
   ))
 }
@@ -2786,7 +2936,25 @@ type ShapedLine = { r: DiffLine; i: number; parts: Piece[][]; gap: boolean }
 
 type DiffShape = { paint: DiffPaint; room: number | undefined; lines: ShapedLine[] }
 
-const diffShape = (style: Style, shown: DiffLine[], path: string | undefined, columns: number | undefined): DiffShape => {
+const minLineCost = (segs: Segment[], bar: boolean, note: boolean, row: number): number => {
+  let cost = 0
+  for (const s of segs) cost += s.color || s.italic ? 2 : 1
+  return (bar ? 8 : 6) + row + Math.max(1, cost) - (note ? 0 : bar ? 9 : 7)
+}
+
+const shapedLine = (style: Style, paint: DiffPaint, room: number | undefined, r: DiffLine, i: number, segs: Segment[], spans: Span[] | null, hasGap: boolean, budget: Budget, row: number): ShapedLine => {
+  const gap = hasGap && spend(budget, 2)
+  const bar = paint.look === 'bar'
+  const note = r.mark === '\\'
+  if (!style.reorder && minLineCost(segs, bar, note, row) > budget.left) return { r, i, gap, parts: note ? [] : plainParts(r.text) }
+  const pieces = tabbed(wordPieces(segs, spans, !style.reorder), r.text)
+  const known = r.text.indexOf('\t') === -1 ? r.text : undefined
+  const parts = visualRows(pieces, room, known)
+  if (spend(budget, lineCost(parts, bar, note, row))) return { r, i, gap, parts }
+  return { r, i, gap, parts: note ? [] : plainParts(r.text) }
+}
+
+const diffShape = (style: Style, shown: DiffLine[], path: string | undefined, columns: number | undefined, budget: Budget, row: number): DiffShape => {
   const paint = diffPaint(style, String(Math.max(0, ...shown.map(r => r.num))).length)
   const segments = diffSegments(style, shown, path)
   const flags = wordFlags(shown, segments)
@@ -2794,7 +2962,7 @@ const diffShape = (style: Style, shown: DiffLine[], path: string | undefined, co
   return {
     paint,
     room,
-    lines: shown.map((r, i) => ({ r, i, parts: visualRows(tabbed(wordPieces(segments[i]!, flags[i] ?? null)), room), gap: i > 0 && r.hunk !== shown[i - 1]!.hunk })),
+    lines: shown.map((r, i) => shapedLine(style, paint, room, r, i, segments[i]!, flags[i] ?? null, i > 0 && r.hunk !== shown[i - 1]!.hunk, budget, row)),
   }
 }
 
@@ -2802,34 +2970,29 @@ const gapRow = (el: ElementTable, paint: DiffPaint, key: string): RenderElement 
 
 const TEXT_ROW = 2
 
-const afforded = (line: ShapedLine, paint: DiffPaint, budget: Budget, row: number): ShapedLine => {
-  const gap = line.gap && spend(budget, 2)
-  if (spend(budget, lineCost(line.parts, paint.look === 'bar', line.r.mark === '\\', row))) return { ...line, gap }
-  return { ...line, gap, parts: line.r.mark === '\\' ? [] : plainParts(line.r.text) }
-}
-
 const diffBody = (el: ElementTable, style: Style, shown: DiffLine[], path: string | undefined, columns: number | undefined, budget: Budget): RenderElement[] => {
-  const { paint, lines } = diffShape(style, shown, path, columns)
-  return lines.map(line => afforded(line, paint, budget, 0)).flatMap(({ r, i, parts, gap }) => [...(gap ? [gapRow(el, paint, `gap${i}`)] : []), ...lineRows(el, style, paint, r, i, parts)])
+  const { paint, lines } = diffShape(style, shown, path, columns, budget, 0)
+  return lines.flatMap(({ r, i, parts, gap }) => [...(gap ? [gapRow(el, paint, `gap${i}`)] : []), ...lineRows(el, style, paint, r, i, parts)])
 }
 
-const lineText = (el: ElementTable, style: Style, paint: DiffPaint, r: DiffLine, key: string, k: number, part: Piece[], pad: number, fill = true): RenderNode[] => {
+const NO_BG = {}
+
+const lineText = (el: ElementTable, style: Style, paint: DiffPaint, r: DiffLine, key: string, k: number, part: Piece[], pad: number, fill = true, knownCode?: string): RenderNode[] => {
   const { Text } = el
   const bg = paint.tints[r.mark]
-  const on = bg && fill ? { backgroundColor: bg } : {}
-  const code = style.theme.codeText
+  const on = bg && fill ? { backgroundColor: bg } : NO_BG
+  const code = knownCode ?? (bg ? onTint(style.theme.codeText, bg) : style.theme.codeText)
   return [
     ...(paint.look === 'bar' ? [<Text key={`${key}.b`} color={paint.marks[r.mark]} {...on}>{barOf(r.mark)}</Text>] : []),
     <Text key={`${key}.n`} dimColor {...on}>{heldLabel(style, numberOf(paint, r, k), r.text)}</Text>,
     <Text key={`${key}.m`} color={paint.marks[r.mark]} dimColor={r.mark === ' '} {...on}>{markOf(r.mark)}</Text>,
-    <Text key={`${key}.c`} color={bg ? onTint(code, bg) : code} {...on}>{drawCode(el, style, part, bg, paint.words[r.mark], key)}</Text>,
+    <Text key={`${key}.c`} color={code} {...on}>{drawCode(el, style, part, bg, paint.words[r.mark], key)}</Text>,
     ...(bg && pad > 0 ? [<Text key={`${key}.p`} {...on}>{' '.repeat(pad)}</Text>] : []),
   ]
 }
 
 const diffText = (el: ElementTable, style: Style, shown: DiffLine[], path: string | undefined, columns: number | undefined, budget: Budget): RenderElement => {
-  const { paint, room, lines } = diffShape(style, shown, path, columns)
-  const kept = lines.map(line => afforded(line, paint, budget, TEXT_ROW))
+  const { paint, room, lines: kept } = diffShape(style, shown, path, columns, budget, TEXT_ROW)
   const lead = (paint.look === 'bar' ? 2 : 0) + paint.gutter + 3
   const used = (part: Piece[]) => lead + (part.length ? width(part.map(p => p.text).join('')) : 1)
   const fits = room !== undefined && room >= DIFF_ROOM
