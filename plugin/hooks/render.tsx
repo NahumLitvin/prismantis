@@ -28,7 +28,7 @@ import { pivotOf } from './pivot-table'
 import { testReport } from './test-report'
 import type { PrismToken } from './vendor/prism.js'
 import { languages, tokenize } from './vendor/prism.js'
-import { DEFAULT_COLUMNS, DESKTOP_ROOM, cells, clusters, columnWidths, graphemes, hasCjk, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
+import { DEFAULT_COLUMNS, DESKTOP_ROOM, breaksBetweenLetters, cells, clusters, columnWidths, graphemes, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
 
 const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
   const out: Inline[] = []
@@ -535,7 +535,7 @@ const wrapInline = (nodes: Inline[], w: number): Inline[][] => {
 
 const cjkFlow = (el: ElementTable, style: Style, nodes: Inline[], columns: number, key: string, look: TextLook): RenderElement | null => {
   const text = inlineText(nodes)
-  if (style.gridFace || !hasCjk(text) || width(text) <= columns || containsRtl(nodes)) return null
+  if (style.gridFace || !breaksBetweenLetters(text) || width(text) <= columns || containsRtl(nodes)) return null
   return <el.Box key={key} flexDirection="column">{renderFlow(el, style, wrapInline(nodes, columns), key, look)}</el.Box>
 }
 

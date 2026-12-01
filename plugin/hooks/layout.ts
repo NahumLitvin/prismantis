@@ -34,10 +34,16 @@ const NO_LINE_START = /^[、。，．：；？！）］｝〕〉》」』】〙�
 
 const NO_LINE_END = /^[（［｛〔〈《「『【〘〖〝‘“｟«([{]$/u
 
-export const hasCjk = (text: string): boolean => CJK.test(text)
+const HANGUL = /\p{Script=Hangul}/u
+
+const BETWEEN_LETTERS = new RegExp(`(?!${HANGUL.source})${CJK.source}`, 'u')
+
+export const breaksBetweenLetters = (text: string): boolean => BETWEEN_LETTERS.test(text)
+
+const kinsoku = (prev: string, next: string): boolean => NO_LINE_START.test(next) || NO_LINE_END.test(prev)
 
 const breaksBefore = (prev: string, next: string): boolean =>
-  (CJK.test(prev) || CJK.test(next)) && !NO_LINE_START.test(next) && !NO_LINE_END.test(prev)
+  (CJK.test(prev) || CJK.test(next)) && !HANGUL.test(prev) && !HANGUL.test(next) && !kinsoku(prev, next)
 
 const breakUnits = (word: string, at: number): { index: number; text: string }[] => {
   if (!CJK.test(word)) return [{ index: at, text: word }]
@@ -57,6 +63,33 @@ const breakUnits = (word: string, at: number): { index: number; text: string }[]
   return out
 }
 
+const splitLong = (text: string, from: number, end: number, w: number, out: [number, number][]): number => {
+  const cjk = CJK.test(text.slice(from, end))
+  let start = from
+  let size = width(text.slice(from, end))
+  let cut = from
+  let taken = 0
+  let back = from
+  let prev = ''
+  for (const g of graphemes(text.slice(from, end))) {
+    const step = width(g)
+    if (cut > start && taken + step > w) {
+      const at = cjk && back > start && kinsoku(prev, g) && width(text.slice(back, cut)) + step <= w ? back : cut
+      const head = width(text.slice(start, at))
+      out.push([start, at])
+      start = at
+      size -= head
+      taken -= head
+      if (size <= w) break
+    }
+    back = cut
+    cut += g.length
+    taken += step
+    prev = g
+  }
+  return start
+}
+
 export const wrapRanges = (text: string, w: number): [number, number][] => {
   const br = text.indexOf('\n')
   if (br >= 0) return [...wrapRanges(text.slice(0, br), w), ...wrapRanges(text.slice(br + 1), w).map(([a, b]): [number, number] => [a + br + 1, b + br + 1])]
@@ -67,26 +100,13 @@ export const wrapRanges = (text: string, w: number): [number, number][] => {
   for (const word of [...text.matchAll(/\S+/g)].flatMap(m => breakUnits(m[0], m.index))) {
     let start = word.index
     const end = start + word.text.length
-    let size = width(word.text)
-    if (size > w) {
+    if (width(word.text) > w) {
       if (line) out.push(line)
       line = undefined
-      let cut = start
-      let taken = 0
-      for (const g of graphemes(text.slice(start, end))) {
-        const step = width(g)
-        if (cut > start && taken + step > w) {
-          out.push([start, cut])
-          start = cut
-          size -= taken
-          taken = 0
-          if (size <= w) break
-        }
-        cut += g.length
-        taken += step
-      }
+      start = splitLong(text, start, end, w, out)
     }
     if (start === end) continue
+    const size = width(text.slice(start, end))
     const joined = line ? used + width(text.slice(line[1], start)) + size : Infinity
     if (line && joined <= w) {
       line = [line[0], end]
