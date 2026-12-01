@@ -65,13 +65,16 @@ export type Style = {
   noteKey?: string
   pressPreview?: boolean
   diffStyle: 'card' | 'full' | 'marks' | 'bar'
+  shellEdits: 'list' | 'diffs'
   codeStyle: 'plain' | 'framed' | 'filled' | 'card'
   planStyle: 'off' | 'bare' | 'card'
   scriptStyle: 'frame' | 'rail' | 'bar' | 'chip'
   pieStyle: 'round' | 'bars'
+  imageRows: number
   highlightNumbers: boolean
   surfaces?: RenderSurface[]
   highlightPaths: boolean
+  highlightOutput: boolean
   fullPaths: boolean
   mermaid: boolean
   mermaidAscii: boolean
@@ -169,13 +172,16 @@ export const resolveStyle = (options: PluginOptions): Style => {
     runningDot: pick(options.runningDot, ['ring', 'blink'] as const, 'ring'),
     unreadPrompts: options.unreadPrompts === true,
     diffStyle: pick(options.diffStyle, ['card', 'full', 'marks', 'bar'] as const, 'card'),
+    shellEdits: pick(options.shellEdits, ['list', 'diffs'] as const, 'list'),
     codeStyle: pick(options.codeStyle, ['plain', 'framed', 'filled', 'card'] as const, 'plain'),
     planStyle: pick(options.planStyle, ['off', 'bare', 'card'] as const, 'off'),
     scriptStyle: pick(options.scriptStyle, ['frame', 'rail', 'bar', 'chip'] as const, 'frame'),
     pieStyle: pick(options.pieStyle, ['round', 'bars'] as const, 'round'),
+    imageRows: { small: 20, medium: 40, large: 60 }[pick(options.imageSize, ['small', 'medium', 'large'] as const, 'small')],
     highlightNumbers: options.highlightNumbers !== false,
     surfaces: surfacesOf(options.surfaces),
     highlightPaths: options.highlightPaths !== false,
+    highlightOutput: options.highlightOutput === true,
     fullPaths: options.fullPaths === true,
     mermaid: options.mermaid !== false,
     mermaidAscii: options.mermaidAscii === true,

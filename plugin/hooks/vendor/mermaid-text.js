@@ -910,20 +910,25 @@ function determinePath(graph, edge) {
 }
 function determineLabelLine(graph, edge) {
   if (edge.text.length === 0) return;
-  let lenLabel = edge.text.length, pathLen = edge.path.length, isVerticalFlow = graph.config.graphDirection === "TD", segments = [];
+  let lenLabel = Math.max(...edge.text.split(`
+`).map((l) => l.length)), pathLen = edge.path.length, isVerticalFlow = graph.config.graphDirection === "TD", segments = [];
   for (let i = 1; i < pathLen; i++) {
-    let p1 = edge.path[i - 1], p2 = edge.path[i], line = [p1, p2], width = calculateLineWidth(graph, line), isVertical = p1.x === p2.x;
-    segments.push({ line, width, index: i, isVertical });
+    let p1 = edge.path[i - 1], p2 = edge.path[i], line = [p1, p2], width2 = calculateLineWidth(graph, line), isVertical = p1.x === p2.x;
+    segments.push({ line, width: width2, index: i, isVertical });
   }
-  let suitableSegments = segments.filter((s) => s.width >= lenLabel && s.index > 1), largestLine;
+  let stacked = edge.text.includes(`
+`), suitableSegments = segments.filter((s) => s.width >= lenLabel && s.index > 1 && !(stacked && s.isVertical)), largestLine;
   if (suitableSegments.length > 0)
     suitableSegments.sort((a, b) => b.index - a.index), largestLine = suitableSegments[0].line;
   else {
-    let fallbackSegments = segments.filter((s) => s.width >= lenLabel);
+    let fitting = segments.filter((s) => s.width >= lenLabel), unstacked = fitting.filter((s) => !(stacked && s.isVertical)), fallbackSegments = unstacked.length > 0 ? unstacked : fitting;
     fallbackSegments.length > 0 ? (fallbackSegments.sort((a, b) => b.index - a.index), largestLine = fallbackSegments[0].line) : (segments.sort((a, b) => b.width - a.width), largestLine = segments[0]?.line ?? [edge.path[0], edge.path[1]]);
   }
-  let minX = Math.min(largestLine[0].x, largestLine[1].x), maxX = Math.max(largestLine[0].x, largestLine[1].x), middleX = minX + Math.floor((maxX - minX) / 2), current = graph.columnWidth.get(middleX) ?? 0;
-  graph.columnWidth.set(middleX, Math.max(current, lenLabel + 2)), edge.labelLine = [largestLine[0], largestLine[1]];
+  let minX = Math.min(largestLine[0].x, largestLine[1].x), maxX = Math.max(largestLine[0].x, largestLine[1].x), mid = minX + Math.floor((maxX - minX) / 2), placed = graph.nodes.filter((n) => n.gridCoord).map((n) => n.gridCoord.x), end = (x) => minX !== maxX && (x === minX || x === maxX), border = (x) => placed.some((p) => x === p || x === p + 2), cost = (x) => (x === mid && !border(x) ? -1 : border(x) ? 4 : placed.some((p) => x === p + 1) ? 2 : end(x) ? 1 : 0) * 1e3 + Math.abs(x - mid), middleX = Array.from({ length: maxX - minX + 1 }, (_, i) => minX + i).sort((a, b) => cost(a) - cost(b))[0], current = graph.columnWidth.get(middleX) ?? 0;
+  graph.columnWidth.set(middleX, Math.max(current, lenLabel + 2));
+  let width = (x) => graph.columnWidth.get(x) ?? 0, between = (from, to) => Array.from({ length: Math.max(0, to - from - 1) }, (_, i) => width(from + 1 + i)).reduce((a, b) => a + b, 0), span = () => minX === maxX ? width(minX) : width(minX) - Math.floor(width(minX) / 2) + between(minX, maxX) + Math.floor(width(maxX) / 2), [prev, last] = edge.path.slice(-2), intoLabel = !!prev && !!last && last.x < prev.x && largestLine.some((p) => p.x === last.x && p.y === last.y), room = lenLabel + (minX !== maxX && intoLabel ? 4 : 2);
+  for (; span() < room; ) graph.columnWidth.set(middleX, width(middleX) + 1);
+  edge.labelLine = [largestLine[0], largestLine[1]];
 }
 function calculateLineWidth(graph, line) {
   let total = 0, startX = Math.min(line[0].x, line[1].x), endX = Math.max(line[0].x, line[1].x);
@@ -1894,14 +1899,14 @@ function setColumnWidth(graph, node) {
   }
   if (gc.y > 0) {
     let basePadding = graph.config.paddingY;
-    hasIncomingEdgeFromOutsideSubgraph(graph, node) && (basePadding += 4);
+    hasIncomingEdgeFromOutsideSubgraph(graph, node) && (basePadding += 4), basePadding = Math.max(basePadding, stackedSubgraphGap(graph, node));
     let current = graph.rowHeight.get(gc.y - 1) ?? 0;
     graph.rowHeight.set(gc.y - 1, Math.max(current, basePadding));
   }
 }
 function increaseGridSizeForPath(graph, path) {
   for (let c of path)
-    graph.columnWidth.has(c.x) || graph.columnWidth.set(c.x, Math.floor(graph.config.paddingX / 2)), graph.rowHeight.has(c.y) || graph.rowHeight.set(c.y, Math.floor(graph.config.paddingY / 2));
+    graph.columnWidth.has(c.x) || graph.columnWidth.set(c.x, Math.max(2, Math.floor(graph.config.paddingX / 2))), graph.rowHeight.has(c.y) || graph.rowHeight.set(c.y, Math.max(2, Math.floor(graph.config.paddingY / 2)));
 }
 function isNodeInAnySubgraph(graph, node) {
   return graph.subgraphs.some((sg) => sg.nodes.includes(node));
@@ -1923,6 +1928,28 @@ function isAncestorOrSelf2(candidate, target) {
 function getEffectiveDirection2(graph, node) {
   let sg = getNodeSubgraph(graph, node);
   return sg?.direction ? sg.direction : graph.config.graphDirection;
+}
+function subgraphDepth(sg) {
+  let depth = 0;
+  for (let s = sg; s; s = s.parent) depth++;
+  return depth;
+}
+var rootOf = /* @__PURE__ */ new WeakMap();
+function rootSubgraph(graph, node) {
+  if (rootOf.has(node)) return rootOf.get(node);
+  let sg = getNodeSubgraph(graph, node);
+  for (; sg?.parent; ) sg = sg.parent;
+  return rootOf.set(node, sg), sg;
+}
+function stackedSubgraphGap(graph, node) {
+  let root = rootSubgraph(graph, node), gc = node.gridCoord;
+  if (!root) return 0;
+  let mine = graph.nodes.filter((n) => n.gridCoord && rootSubgraph(graph, n) === root);
+  if (mine.some((n) => n.gridCoord.y < gc.y)) return 0;
+  let left = Math.min(...mine.map((n) => n.gridCoord.x)), right = Math.max(...mine.map((n) => n.gridCoord.x)) + 2, above = graph.nodes.filter((n) => n.gridCoord && n.gridCoord.y + 4 === gc.y && n.gridCoord.x <= right && n.gridCoord.x + 2 >= left && rootSubgraph(graph, n) !== root);
+  if (above.length === 0) return 0;
+  let below = Math.max(...above.map((n) => subgraphDepth(getNodeSubgraph(graph, n))));
+  return 4 * subgraphDepth(getNodeSubgraph(graph, node)) + (below > 0 ? 2 * below + 1 : 0);
 }
 function hasIncomingEdgeFromOutsideSubgraph(graph, node) {
   let nodeSg = getNodeSubgraph(graph, node);
@@ -1988,6 +2015,11 @@ function offsetDrawingForSubgraphs(graph) {
   }
 }
 function createMapping(graph) {
+  let firstEdge = /* @__PURE__ */ new Map();
+  for (let edge of graph.edges) {
+    let key = `${edge.from.name} ${edge.to.name}`, first = firstEdge.get(key);
+    first ? edge.text && ([first.text, edge.text] = [first.text ? `${first.text} / ${edge.text}` : edge.text, ""]) : firstEdge.set(key, edge);
+  }
   let dir = graph.config.graphDirection, highestPositionPerLevel = new Array(1e4).fill(0), nodesFound = /* @__PURE__ */ new Set(), initialRoots = [], targets = new Set(graph.edges.map((e) => e.to));
   for (let node of [...graph.nodes].sort((a, b) => Number(targets.has(a)) - Number(targets.has(b)))) {
     nodesFound.has(node.name) || initialRoots.push(node), nodesFound.add(node.name);

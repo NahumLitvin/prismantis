@@ -2,6 +2,42 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.52.1] - 2026-12-01
+
+Two flowchart drawing fixes.
+
+### Fixed
+
+- A left-to-right flowchart edge back to an earlier node, like `D --> A`, draws whole with its arrow at small padding, instead of going missing and leaving a stray `┬` inside the box. Thanks @yenteddy for the report ([#655](https://github.com/NahumLitvin/prismantis/pull/655)).
+- A subgraph stacked under another one keeps its title on its own row instead of drawing it over its first node, and two labeled edges between the same two nodes join their labels into one, like `reads / writes back`, instead of drawing them over each other. Thanks @SeungyeopShin for the report ([#656](https://github.com/NahumLitvin/prismantis/pull/656)).
+
+## [0.52.0] - 2026-12-01
+
+Tool results can draw in theme colors, shell edits draw one line per file, inline images can be taller, and the diagram hints can go once per session.
+
+### Added
+
+- `highlightOutput` (default off): tool results that are JSON, JSON lines or a unified diff draw in your theme's colors instead of plain text, MCP replies and `jq`, `curl` or `git diff` output included. Folded, a long minified line wraps to three colored rows; under ctrl+o minified JSON pretty-prints, and stays compact, still colored, when the pretty form would outgrow the expanded rows. Diffs use `diffAdded` and `diffRemoved`. Plain text, output with its own ANSI colors, stderr and failures keep Claude Code's drawing. Works in every `toolOutput` mode and needs `toolRows` on. Thanks @SirFrey ([#644](https://github.com/NahumLitvin/prismantis/pull/644)).
+- `imageSize` (`small`, `medium` or `large`, default `small`): sets the tallest a Markdown image on its own line draws in kitty and Ghostty, 20, 40 or 60 rows. The width cap does not change. Thanks @ibrahimozkn ([#650](https://github.com/NahumLitvin/prismantis/pull/650)).
+- `diagramHintsWhen` (`every` or `once`, default `every`): with `once`, the diagram and figure hints go only with the first prompt of a session, after a compaction and after `/clear`, so a long session carries about 630 tokens of them per compaction instead of about 63k. A change in pane width or LaTeX availability is still reported on the next prompt. Thanks @luysfernnando, and @Echo009 for the design ([#641](https://github.com/NahumLitvin/prismantis/pull/641)).
+- In a plain code block, a path inside a line links, not only a line that is wholly a path, like `Plan: D:\work\notes\plan.md, then review`. Thanks @Boring206 ([#631](https://github.com/NahumLitvin/prismantis/pull/631)).
+
+### Changed
+
+- A shell command that changes files (`sed -i`, a script, `git merge` or `pull`) draws one line per file under its output, like `Updated <path> +N −M`, `Created <path> (N lines)`, `Deleted` or `Renamed <old> → <new>`, instead of a diff card for each of the first five. In the merge from [#639](https://github.com/NahumLitvin/prismantis/issues/639) the turn goes from 224 rows to 31. `shellEdits: diffs` in `/config` keeps the old cards, and `/prismantis setup` shows both. Edit and Write results keep their diff cards. Thanks @Malorn44 ([#640](https://github.com/NahumLitvin/prismantis/pull/640)).
+- A color you set in `diffAddedColor` or `diffRemovedColor` tints diff lines in its own hue and chroma, so a soft mint or pink no longer comes out as a saturated green or red. Presets look the same. Thanks @allexxitthhyymmia ([#637](https://github.com/NahumLitvin/prismantis/pull/637)).
+
+### Fixed
+
+- Desktop app: a table shrinks to the reply card and wraps its cells instead of running past the reply, copy buttons on a reply's dark card draw as readable dark pills, and a `★ Insight ───` line no longer wraps. The terminal is unchanged. Thanks @eyaltam1971 ([#646](https://github.com/NahumLitvin/prismantis/pull/646)).
+- An MCP server whose name has an underscore, like `plugin_x_y`, reads `plugin_x_y tool` instead of the raw `mcp__plugin_x_y__tool`, and an MCP row with no path, URL or query shows its simple arguments after the name, like `(action: "list", per_page: 20)`. Thanks @SirFrey ([#644](https://github.com/NahumLitvin/prismantis/pull/644)).
+- An underscore between CJK letters, like `報告_v2版_最終稿.mp4`, stays in the word instead of turning into italics, so the file name shows whole and its path links. Thanks @Boring206 ([#629](https://github.com/NahumLitvin/prismantis/pull/629)).
+- A relative path with a digit right after a CJK letter, like `docs/第1章.md`, links once the file is found. Numbers in prose keep their color. Thanks @Boring206 ([#632](https://github.com/NahumLitvin/prismantis/pull/632)).
+- In WSL, a Windows drive path like `D:\work\notes\plan.md` links when the file is there, by checking it under `/mnt/d/`. Thanks @Boring206 ([#630](https://github.com/NahumLitvin/prismantis/pull/630)).
+- A flowchart with a long or two-line edge label draws every edge up to its box, instead of edges that stop about 20 cells short beside the label. Diagrams without such a label draw as before. Thanks @samhvw8 ([#643](https://github.com/NahumLitvin/prismantis/pull/643)).
+- Under `highlightOutput`, long JSON is drawn in full when expanded ([#654](https://github.com/NahumLitvin/prismantis/pull/654)).
+- The Codex README and the compatibility page give Codex 0.164.0 as the minimum for heading, list, quote and link colors ([#648](https://github.com/NahumLitvin/prismantis/pull/648)).
+
 ## [0.51.0] - 2026-11-24
 
 Prismantis works with Code Mode, and desktop tables fit the reply.

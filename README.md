@@ -65,7 +65,7 @@ Claude Code gets everything. The other hosts draw replies themselves, so prisman
 | Host | What prismantis adds | Install |
 |---|---|---|
 | **OpenCode** 2.2.5+ | figures in color, the mermaid charts OpenCode leaves as source, themes for code and prose | [opencode/README.md](opencode/README.md) |
-| **Codex** 0.169.0+ | themes for code, prose, tables and diagrams; figures as text pictures | [codex/README.md](codex/README.md) |
+| **Codex** 0.164.0+ | themes for code, prose, tables and diagrams; figures as text pictures | [codex/README.md](codex/README.md) |
 | **Antigravity** | a `/prismantis` demo; no themes, Antigravity keeps its own colors | [antigravity/README.md](antigravity/README.md) |
 
 Side by side: [docs/compatibility.md](docs/compatibility.md).
