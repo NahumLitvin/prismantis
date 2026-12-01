@@ -1899,7 +1899,7 @@ function setColumnWidth(graph, node) {
   }
   if (gc.y > 0) {
     let basePadding = graph.config.paddingY;
-    hasIncomingEdgeFromOutsideSubgraph(graph, node) && (basePadding += 4);
+    hasIncomingEdgeFromOutsideSubgraph(graph, node) && (basePadding += 4), basePadding = Math.max(basePadding, stackedSubgraphGap(graph, node));
     let current = graph.rowHeight.get(gc.y - 1) ?? 0;
     graph.rowHeight.set(gc.y - 1, Math.max(current, basePadding));
   }
@@ -1928,6 +1928,28 @@ function isAncestorOrSelf2(candidate, target) {
 function getEffectiveDirection2(graph, node) {
   let sg = getNodeSubgraph(graph, node);
   return sg?.direction ? sg.direction : graph.config.graphDirection;
+}
+function subgraphDepth(sg) {
+  let depth = 0;
+  for (let s = sg; s; s = s.parent) depth++;
+  return depth;
+}
+var rootOf = /* @__PURE__ */ new WeakMap();
+function rootSubgraph(graph, node) {
+  if (rootOf.has(node)) return rootOf.get(node);
+  let sg = getNodeSubgraph(graph, node);
+  for (; sg?.parent; ) sg = sg.parent;
+  return rootOf.set(node, sg), sg;
+}
+function stackedSubgraphGap(graph, node) {
+  let root = rootSubgraph(graph, node), gc = node.gridCoord;
+  if (!root) return 0;
+  let mine = graph.nodes.filter((n) => n.gridCoord && rootSubgraph(graph, n) === root);
+  if (mine.some((n) => n.gridCoord.y < gc.y)) return 0;
+  let left = Math.min(...mine.map((n) => n.gridCoord.x)), right = Math.max(...mine.map((n) => n.gridCoord.x)) + 2, above = graph.nodes.filter((n) => n.gridCoord && n.gridCoord.y + 4 === gc.y && n.gridCoord.x <= right && n.gridCoord.x + 2 >= left && rootSubgraph(graph, n) !== root);
+  if (above.length === 0) return 0;
+  let below = Math.max(...above.map((n) => subgraphDepth(getNodeSubgraph(graph, n))));
+  return 4 * subgraphDepth(getNodeSubgraph(graph, node)) + (below > 0 ? 2 * below + 1 : 0);
 }
 function hasIncomingEdgeFromOutsideSubgraph(graph, node) {
   let nodeSg = getNodeSubgraph(graph, node);
@@ -1993,6 +2015,11 @@ function offsetDrawingForSubgraphs(graph) {
   }
 }
 function createMapping(graph) {
+  let firstEdge = /* @__PURE__ */ new Map();
+  for (let edge of graph.edges) {
+    let key = `${edge.from.name} ${edge.to.name}`, first = firstEdge.get(key);
+    first ? edge.text && ([first.text, edge.text] = [first.text ? `${first.text} / ${edge.text}` : edge.text, ""]) : firstEdge.set(key, edge);
+  }
   let dir = graph.config.graphDirection, highestPositionPerLevel = new Array(1e4).fill(0), nodesFound = /* @__PURE__ */ new Set(), initialRoots = [], targets = new Set(graph.edges.map((e) => e.to));
   for (let node of [...graph.nodes].sort((a, b) => Number(targets.has(a)) - Number(targets.has(b)))) {
     nodesFound.has(node.name) || initialRoots.push(node), nodesFound.add(node.name);
