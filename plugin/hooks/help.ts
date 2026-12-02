@@ -28,6 +28,8 @@ Programs and launchers stay plain text, so a click never runs one: ./install.sh,
 
 Obsidian links that open a note open on click, like [a note](obsidian://open?vault=notes&file=todo), while one that writes, like [a new note](obsidian://new?vault=notes&name=x&content=y), and other app links like [diagnostics](ms-msdt:/id) stay text.
 
+With \`slackTeams\` set, a Slack message link like [the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100) opens in the Slack app.
+
 Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses [Foo_(bar)](https://en.wikipedia.org/wiki/Foo_(bar)), a file link [\`render.tsx\`](https://github.com/NahumLitvin/prismantis/blob/main/hooks/render.tsx) and **bold with *italic* inside**.
 
 ## Commands

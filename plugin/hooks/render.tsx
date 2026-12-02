@@ -109,7 +109,7 @@ export const drawsHyperlinks = (env: TerminalEnv): boolean => {
     || env.TERMINAL_EMULATOR === 'JetBrains-JediTerm'
 }
 
-type Reach = Pick<Style, 'httpLinks' | 'editorLinks' | 'obsidianLinks' | 'fileLinks' | 'pathLinks' | 'fullPaths' | 'hyperlinks' | 'cwd' | 'home' | 'found'>
+type Reach = Pick<Style, 'httpLinks' | 'editorLinks' | 'obsidianLinks' | 'slackTeams' | 'fileLinks' | 'pathLinks' | 'fullPaths' | 'hyperlinks' | 'cwd' | 'home' | 'found'>
 
 const LAUNCHERS = new Set([
   'app', 'command', 'tool', 'terminal', 'pkg', 'mpkg', 'mobileconfig', 'prefpane', 'workflow', 'action', 'fileloc', 'inetloc', 'webloc',
@@ -274,7 +274,19 @@ const drawnLink = (n: Extract<Inline, { kind: 'link' }>, reach: Reach): Inline =
   const href = reach.fileLinks !== null && /^file:/i.test(n.href) ? fileHref(reach.fileLinks, n.href) : n.href
   if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || hidesFile(reach, n, href) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
   if (!reach.hyperlinks && /^file:/i.test(n.href)) return { kind: 'path', text: n.text }
-  return href === n.href ? n : { ...n, href }
+  const target = slackHref(reach, href) ?? href
+  return target === n.href ? n : { ...n, href: target }
+}
+
+const SLACK_MESSAGE = /^https:\/\/([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\/archives\/([CGD][A-Z0-9]{8,})\/p(\d{10})(\d{6})(?:\?([^#]*))?(?:#.*)?$/
+
+const slackHref = (reach: Reach, href: string): string | undefined => {
+  const m = reach.slackTeams.size > 0 && reach.editorLinks && reach.hyperlinks ? SLACK_MESSAGE.exec(href) : null
+  const team = m ? reach.slackTeams.get(m[1]!) : undefined
+  if (!m || !team) return undefined
+  const message = `${m[3]}.${m[4]}`
+  const thread = /(?:^|&)thread_ts=(\d{10}\.\d{6})(?:&|$)/.exec(m[5] ?? '')?.[1] ?? message
+  return `slack://channel?team=${team}&id=${m[2]}&message=${message}&thread_ts=${thread}`
 }
 
 const linksAsPath = (path: string): boolean => !path.startsWith('/') || /^\/[^/]+\/+[^/]/.test(path.replace(/\.+$/, ''))
@@ -475,7 +487,7 @@ const hyperlinked = new WeakMap<Block, Record<string, Block>>()
 const drawable = (block: Block, reach: Reach): Block => {
   const cached = hyperlinked.get(block) ?? {}
   hyperlinked.set(block, cached)
-  const key = `${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
+  const key = `${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
   return (cached[key] ??= hyperlinkBlock(block, reach))
 }
 

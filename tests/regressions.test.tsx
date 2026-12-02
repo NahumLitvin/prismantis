@@ -509,6 +509,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('[a note](obsidian://open?vault=notes&file=todo)')
   expect(showcaseText([])).toContain('[a new note](obsidian://new?vault=notes&name=x&content=y)')
   expect(showcaseText([])).toContain('[diagnostics](ms-msdt:/id) stay text')
+  expect(showcaseText([])).toContain('[the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100)')
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.sh')) && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.app')))).toBe(true)
   expect(blocks.some(b => b.kind === 'list' && b.items.some(i => i.task === true) && b.items.some(i => i.task === false) && b.items.some(i => i.depth > 0 && i.task !== undefined))).toBe(true)
   expect(kinds.has('notes')).toBe(true)
@@ -946,6 +947,47 @@ for (const [where, surface, base, isFullscreen] of [
     expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
     expect(await ui.find({ type: 'Text', text: /^note \(obsidian:\/\/open\?vault=notes&file=todo\)$/ })).toBeDefined()
     await ui.unmount()
+  })
+}
+
+const SLACK_LINKS = '[root](https://example.slack.com/archives/C0123456789/p1700000000000100) [reply](https://acme.enterprise.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000.000100&cid=C0123456789) [other](https://other.slack.com/archives/C0123456789/p1700000000000100) [file](https://example.slack.com/files/U0123456789/F0123456789/x.png) [lookalike](https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100)'
+
+const SLACK_TEAMS = 'example.slack.com=T0123456789, acme.enterprise.slack.com=E0123456789'
+
+const slackAt = (on: On, { surface = 'terminal', base = '2.1.294', hyperlinks = '1' }: { surface?: 'terminal' | 'desktop'; base?: string; hyperlinks?: string } = {}) => {
+  claudeAt(on, base)
+  mock.env(on, { FORCE_HYPERLINK: hyperlinks })
+  return async ($: Engine) => {
+    const ui = await $.ui.mount({ ...mount(SLACK_LINKS), surface, viewport: { columns: 120, rows: 40, isFullscreen: true } })
+    const hrefs = (await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => String(t.props.children ?? ''))
+    await ui.unmount()
+    return { hrefs, texts }
+  }
+}
+
+test('Slack message links open the Slack app for their own workspace, in fullscreen too', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  const targets = slackAt(on)
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  expect((await targets($)).hrefs).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000100&thread_ts=1700000000.000100',
+    'slack://channel?team=E0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    'https://other.slack.com/archives/C0123456789/p1700000000000100',
+    'https://example.slack.com/files/U0123456789/F0123456789/x.png',
+    'https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100',
+  ])
+})
+
+for (const [where, options, opts] of [
+  ['without slackTeams', {}, {}],
+  ['when slackTeams does not parse', { slackTeams: 'example.slack.com=acme&x=1' }, {}],
+  ['on desktop', { slackTeams: SLACK_TEAMS }, { surface: 'desktop' }],
+  ['on Claude Code 2.1.293', { slackTeams: SLACK_TEAMS }, { base: '2.1.293' }],
+  ['in a terminal that draws no hyperlinks', { slackTeams: SLACK_TEAMS }, { hyperlinks: '0' }],
+] as const) {
+  test(`Slack message links keep their web target ${where}`, { options }, async ($, on) => {
+    const { hrefs, texts } = await slackAt(on, opts)($)
+    expect([...hrefs, ...texts].some(text => text.includes('slack://'))).toBe(false)
   })
 }
 
