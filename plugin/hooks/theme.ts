@@ -94,6 +94,8 @@ export type Style = {
   httpLinks: boolean
   editorLinks: boolean
   obsidianLinks: boolean
+  slackTeams: ReadonlyMap<string, string>
+  namedFileLinks: boolean
   fileLinks: string | null
   pathLinks: boolean
   hyperlinks: boolean
@@ -132,6 +134,12 @@ export const pickTheme = (value: unknown, random = Math.random): string => {
   const name = value === 'random' ? RANDOM_THEMES[Math.floor(random() * RANDOM_THEMES.length)] : value
   return (PRESET_NAMES as readonly unknown[]).includes(name) ? String(name) : 'catppuccin-mocha'
 }
+
+const slackTeamsOf = (value: unknown): ReadonlyMap<string, string> =>
+  new Map(typeof value !== 'string' ? [] : value.split(',').flatMap(pair => {
+    const m = /^\s*([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\s*=\s*([ET][A-Z0-9]{8,})\s*$/.exec(pair)
+    return m ? [[m[1]!, m[2]!] as const] : []
+  }))
 
 export const resolveStyle = (options: PluginOptions): Style => {
   const preset = (PRESET_NAMES as string[]).includes(String(options.theme)) ? (String(options.theme) as PresetName) : 'catppuccin-mocha'
@@ -196,6 +204,8 @@ export const resolveStyle = (options: PluginOptions): Style => {
     httpLinks: false,
     editorLinks: false,
     obsidianLinks: false,
+    slackTeams: slackTeamsOf(options.slackTeams),
+    namedFileLinks: options.namedFileLinks === true,
     fileLinks: null,
     pathLinks: false,
     hyperlinks: false,

@@ -4,6 +4,8 @@
 
 Type /kick to start; /srv/dojo/moves.md has the moves.
 
+With `slackTeams` set, [the dojo thread](https://example.slack.com/archives/C0123456789/p1700000000000100) opens in the Slack app. With `namedFileLinks` on, [the scroll](file:///home/po/scroll.md) shows its name alone when `/home/po` is your home folder.
+
 ## Roster
 
 | Mantis | Movie | Superpower | Size |

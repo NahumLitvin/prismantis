@@ -81,6 +81,8 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `pieStyle` | `round` (a circle with a legend), `bars` (one bar per slice) | `round` |
 | `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty and Ghostty, never wider than the terminal | `small` |
 | `latex` | `true`, `false` | `false` |
+| `slackTeams` | `host=id` pairs separated by commas, such as `acme.slack.com=T0123456789` or `acme.enterprise.slack.com=E0123456789`; a click on a message link to one of these hosts opens the Slack app, see [Links](appearance.md) | empty |
+| `namedFileLinks` | `true`, `false`; a `file://` link to a file under your home folder draws as its name alone and still opens on click, see [Links](appearance.md) | `false` |
 | `<token>Color` | any color, see below | theme |
 | `diffStyle` | `card` (rounded box, tinted lines), `full` (no box, lines tinted across the width), `marks` (no tint, colored `+` and `−` marks), `bar` (no tint, a colored `▌` before each changed line) | `card` |
 | `shellEdits` | `list` (one line per file a shell command changed, `Updated <path> +N −M`, then up to 3 more changed paths), `diffs` (a diff card per file) | `list` |
