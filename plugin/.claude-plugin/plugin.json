@@ -655,7 +655,7 @@
     "namedFileLinks": {
       "type": "boolean",
       "title": "Named links to your own files",
-      "description": "Draw a file:// link to a file under your home folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside home, ones with .. in the path, launchers and terminals that draw no hyperlinks always show the target.",
+      "description": "Draw a file:// link to a file under your home folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside home, ones with .. in the path, ones whose text is itself a path, launchers and terminals that draw no hyperlinks always show the target.",
       "default": false
     }
   }

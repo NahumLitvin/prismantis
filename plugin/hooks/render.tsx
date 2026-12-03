@@ -244,11 +244,13 @@ const hidesFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: str
   return shown === undefined || shown !== withoutSlash(linkPath(root, href))
 }
 
-const namesHomeFile = (reach: Reach, href: string): boolean => {
+const namesHomeFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
+  const root = reach.fileLinks ?? 'file://'
   const home = withoutSlash(reach.home)
-  const path = withoutSlash(linkPath(reach.fileLinks ?? 'file://', href))
+  const path = withoutSlash(linkPath(root, href))
   if (!reach.namedFileLinks || !reach.hyperlinks || !home || home === '/' || path === undefined) return false
-  return !path.split('/').some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
+  if (labelPath(reach, root, n.text.trim()) !== undefined) return false
+  return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
 }
 
 const ZERO_WIDTH = /[\p{Cf}\u034f\u180e]/gu
@@ -279,7 +281,7 @@ const spoofs = (label: string, href: string): boolean => {
 
 const drawnLink = (n: Extract<Inline, { kind: 'link' }>, reach: Reach): Inline => {
   const href = reach.fileLinks !== null && /^file:/i.test(n.href) ? fileHref(reach.fileLinks, n.href) : n.href
-  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesHomeFile(reach, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
+  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesHomeFile(reach, n, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
   if (!reach.hyperlinks && /^file:/i.test(n.href)) return { kind: 'path', text: n.text }
   const target = slackHref(reach, href) ?? href
   return target === n.href ? n : { ...n, href: target }
