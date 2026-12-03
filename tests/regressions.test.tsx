@@ -992,6 +992,29 @@ for (const [where, options, opts] of [
   })
 }
 
+test('a Slack reply link reads an encoded thread_ts and keeps its web target when thread_ts is not a timestamp', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const bad = 'https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=oops'
+  const ui = await $.ui.mount(mount(`[encoded](https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000%2E000100) [bad](${bad})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    bad,
+  ])
+  await ui.unmount()
+})
+
+test('a Slack link whose app target would pass the link limit keeps its web target', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const web = `https://example.slack.com/archives/C${'0'.repeat(1979)}/p1700000000000100`
+  const ui = await $.ui.mount(mount(`[long](${web})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([web])
+  await ui.unmount()
+})
+
 test('Editor file hyperlinks start at Claude Code 2.1.294', () => {
   for (const base of ['2.1.294', '2.1.294-dev', '2.1.296', '2.1.1000', '2.2.0', '3.0.0']) expect(takesEditorLinks(base)).toBe(true)
   for (const base of ['2.1.293', '2.1.289', '2.1.287', '2.0.999', 'dev', '', undefined]) expect(takesEditorLinks(base)).toBe(false)
@@ -1613,7 +1636,7 @@ for (const env of [{ SSH_CONNECTION: '10.0.0.2 52814 10.0.0.9 22' }, { SSH_TTY: 
   })
 }
 
-const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts), [\u200b/home/me/c.txt](file:///home/me/d.txt), [\u2215home\u2215me\u2215e.txt](file:///home/me/f.txt)'
+const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts), [\u200b/home/me/c.txt](file:///home/me/d.txt), [\u2215home\u2215me\u2215e.txt](file:///home/me/f.txt), [invoice.pdf](file:///home/me/drafts/draft.pdf)'
 
 test('with namedFileLinks, a file:// link under home draws as its name alone and still opens the file', { options: { namedFileLinks: true } }, async ($, on) => {
   filesAt(on, '2.1.289')
@@ -1623,9 +1646,20 @@ test('with namedFileLinks, a file:// link under home draws as its name alone and
   await clock.settle()
   expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/drafts/x.txt', 'file:///home/me/notes.md'])
   expect(await ui.find({ type: 'Text', text: /\(file:\/\/\/home\/me\/(drafts\/x\.txt|notes\.md)\)/ })).toBeUndefined()
-  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)']) {
+  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)', 'invoice.pdf (file:///home/me/drafts/draft.pdf)']) {
     expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
   }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows home written with backslashes still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' })
+  const clock = folders(on, ['/Users/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the draft](file:///C:/Users/me/drafts/x.txt), [a sibling](file:///C:/Users/meow/x.txt)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///C:/Users/me/drafts/x.txt'])
+  expect(await ui.find({ type: 'Text', text: /a sibling \(file:\/\/\/C:\/Users\/meow\/x\.txt\)/ })).toBeDefined()
   await ui.unmount()
 })
 

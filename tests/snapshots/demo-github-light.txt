@@ -45,6 +45,30 @@
     "/srv/dojo/moves.md"
   <Text>
     " has the moves."
+<Text>
+  <Text>
+    "With "
+  <Text color=#0550ae>
+    "slackTeams"
+  <Text>
+    " set, "
+  <Link>
+    <Text color=#0969da>
+      "the dojo thread"
+  <Text>
+    " opens in the Slack app. With "
+  <Text color=#0550ae>
+    "namedFileLinks"
+  <Text>
+    " on, "
+  <Text>
+    "the scroll (file:///home/po/scroll.md)"
+  <Text>
+    " shows its name alone when "
+  <Text color=#0550ae>
+    "/home/po"
+  <Text>
+    " is your home folder."
 <Box>
   <Text color=#0550ae bold>
     <Text>

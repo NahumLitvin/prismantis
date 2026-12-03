@@ -244,15 +244,17 @@ const hidesFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: str
   return shown === undefined || shown !== withoutSlash(linkPath(root, href))
 }
 
+const FILE_NAMED = /\.[a-z0-9]{1,10}$/i
 const PATH_SHAPED = /[/\\\u2044\u2215\u2571\u29f8\ufe68\uff0f\uff3c]|^(~|file:)/i
 
 const namesHomeFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
   const root = reach.fileLinks ?? 'file://'
-  const home = withoutSlash(reach.home)
+  const home = withoutSlash(reach.home.replace(/\\/g, '/').replace(/^(?=[a-z]:)/i, '/'))
   const path = withoutSlash(linkPath(root, href))
   if (!reach.namedFileLinks || !reach.hyperlinks || !home || home === '/' || path === undefined) return false
   const label = n.text.trim()
   if (label.replace(ZERO_WIDTH, '') !== label || PATH_SHAPED.test(label) || labelPath(reach, root, label) !== undefined) return false
+  if (FILE_NAMED.test(label) && label !== path.slice(path.lastIndexOf('/') + 1)) return false
   return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
 }
 
@@ -286,7 +288,8 @@ const drawnLink = (n: Extract<Inline, { kind: 'link' }>, reach: Reach): Inline =
   const href = reach.fileLinks !== null && /^file:/i.test(n.href) ? fileHref(reach.fileLinks, n.href) : n.href
   if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesHomeFile(reach, n, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
   if (!reach.hyperlinks && /^file:/i.test(n.href)) return { kind: 'path', text: n.text }
-  const target = slackHref(reach, href) ?? href
+  const slack = slackHref(reach, href)
+  const target = slack !== undefined && encodedLength(slack) <= LINK_MAX ? slack : href
   return target === n.href ? n : { ...n, href: target }
 }
 
@@ -297,7 +300,10 @@ const slackHref = (reach: Reach, href: string): string | undefined => {
   const team = m ? reach.slackTeams.get(m[1]!) : undefined
   if (!m || !team) return undefined
   const message = `${m[3]}.${m[4]}`
-  const thread = /(?:^|&)thread_ts=(\d{10}\.\d{6})(?:&|$)/.exec(m[5] ?? '')?.[1] ?? message
+  const query = new URLSearchParams(m[5] ?? '')
+  const written = query.get('thread_ts')
+  if (written !== null && !/^\d{10}\.\d{6}$/.test(written)) return undefined
+  const thread = written ?? message
   return `slack://channel?team=${team}&id=${m[2]}&message=${message}&thread_ts=${thread}`
 }
 
