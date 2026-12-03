@@ -1613,7 +1613,7 @@ for (const env of [{ SSH_CONNECTION: '10.0.0.2 52814 10.0.0.9 22' }, { SSH_TTY: 
   })
 }
 
-const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts)'
+const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts), [\u200b/home/me/c.txt](file:///home/me/d.txt), [\u2215home\u2215me\u2215e.txt](file:///home/me/f.txt)'
 
 test('with namedFileLinks, a file:// link under home draws as its name alone and still opens the file', { options: { namedFileLinks: true } }, async ($, on) => {
   filesAt(on, '2.1.289')
@@ -1623,7 +1623,7 @@ test('with namedFileLinks, a file:// link under home draws as its name alone and
   await clock.settle()
   expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/drafts/x.txt', 'file:///home/me/notes.md'])
   expect(await ui.find({ type: 'Text', text: /\(file:\/\/\/home\/me\/(drafts\/x\.txt|notes\.md)\)/ })).toBeUndefined()
-  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)']) {
+  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)']) {
     expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
   }
   await ui.unmount()

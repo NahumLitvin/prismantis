@@ -244,12 +244,15 @@ const hidesFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: str
   return shown === undefined || shown !== withoutSlash(linkPath(root, href))
 }
 
+const PATH_SHAPED = /[/\\\u2044\u2215\u2571\u29f8\ufe68\uff0f\uff3c]|^(~|file:)/i
+
 const namesHomeFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
   const root = reach.fileLinks ?? 'file://'
   const home = withoutSlash(reach.home)
   const path = withoutSlash(linkPath(root, href))
   if (!reach.namedFileLinks || !reach.hyperlinks || !home || home === '/' || path === undefined) return false
-  if (labelPath(reach, root, n.text.trim()) !== undefined) return false
+  const label = n.text.trim()
+  if (label.replace(ZERO_WIDTH, '') !== label || PATH_SHAPED.test(label) || labelPath(reach, root, label) !== undefined) return false
   return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
 }
 
