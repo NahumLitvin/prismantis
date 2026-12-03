@@ -36,6 +36,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|---|---|---|
 | ![your prompt on the right under You in a green bubble, Claude's reply on the left under Claude in an orange one](prompts/bubble.png) | ![a prompt on the right under You in a green frame with no fill](prompts/framed.png) | ![a prompt in a rounded box across the full width](prompts/wide.png) | ![a prompt with an accent bar](prompts/bar.png) | ![a prompt with a bold chevron](prompts/chevron.png) |
 
+`promptAlign` picks the side of a `bubble` or `framed` prompt: `right`, the default, as above, or `left`, under `⬤ You`, still as wide as its longest line and on the same side as Claude's replies. The other styles ignore it.
+
+| `left` with `bubble` | `left` with `framed` |
+|---|---|
+| ![your prompt on the left under You in a green bubble, above Claude's reply](prompts/left-bubble.png) | ![a prompt on the left under You in a green frame with no fill, above Claude's reply](prompts/left-framed.png) |
+
 `clock` adds the time: each prompt shows when you sent it, and the line that closes each turn when it finished (`✻ Baked for 1m 55s · 14:32`). It reads `24h` or `12h`, and a time from another day gets its date. With `promptStyle: off` the time goes in front of Claude Code's own prompt row. Off by default.
 
 | `clock` | on a prompt | and on a turn's last line |

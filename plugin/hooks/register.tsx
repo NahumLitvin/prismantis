@@ -860,6 +860,7 @@ const setupKeyboardPane = ($: EngineInterface, v: SetupView, focused: string, ra
 const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, base: Style, options: PluginOptions, found: NonNullable<ReturnType<typeof findSetup>>, columns: number): RenderElement[] => {
   const key = setupSteps(PRESET_NAMES)[found.at]!.key
   const md = (style: Style, text: string, id: string) => <el.Box key={id} flexDirection="column" rowGap={1}>{drawMarkdown($, el, style, parse(text, { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns)}</el.Box>
+  const chatSample = (style: Style, _: string, id: string) => [...promptSample(el, style, style.promptStyle, `${id}p`, columns), ...replySample($, el, style, id, columns)]
   const samples: Partial<Record<SetupStep['key'], (style: Style, value: string, id: string) => RenderElement[]>> = {
     promptStyle: (style, value, id) => promptSample(el, style, value, id, columns),
     toolStyle: (style, _, id) => [md({ ...style, narration: style.toolStyle === 'tree-bold' }, 'Reading the config.', `${id}s`), <el.Box key={id}>{renderToolRow(el, style, { tool: 'Read', input: { file_path: 'src/config.ts' }, isRunning: false, isErrored: false, isInterrupted: false }, columns)}</el.Box>],
@@ -869,7 +870,8 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
     copyButtonStyle: (style, value, id) => copySample(el, style, value, id, columns),
     clock: (style, value, id) => clockSample(el, style, value, id, columns),
     replyStyle: (style, _, id) => replySample($, el, style, id, columns),
-    bubbleLabels: (style, _, id) => [...promptSample(el, style, style.promptStyle, `${id}p`, columns), ...replySample($, el, style, id, columns)],
+    bubbleLabels: chatSample,
+    promptAlign: chatSample,
     scriptStyle: (style, _, id) => [<el.Box key={id}>{scriptCard($, el, style, SCRIPT_SAMPLE, [], columns, false)}</el.Box>],
   }
   const sample = (style: Style, value: string, id: string): RenderElement[] => samples[key]?.(style, value, id) ?? []

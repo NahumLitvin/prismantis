@@ -3757,7 +3757,10 @@ const CHAT_SHARE = 0.75
 
 const headDot = (style: Pick<Style, 'smallDot'>): string => (style.smallDot ? '●' : '⬤')
 
-const youHead = (style: Style): string => style.bubbleLabels === 'small' ? 'You ● ' : `You  ${headDot(style)} `
+const youHead = (style: Style): string => {
+  if (style.promptAlign === 'left') return style.bubbleLabels === 'small' ? '● You' : `${headDot(style)}  You`
+  return style.bubbleLabels === 'small' ? 'You ● ' : `You  ${headDot(style)} `
+}
 
 const claudeHead = (style: Style): string => style.bubbleLabels === 'small' ? '● Claude' : `${headDot(style)}  Claude`
 
@@ -3808,13 +3811,14 @@ const chatRoom = (style: Style, size: number | '100%') => (hugsText(style, size)
 
 const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%'): RenderElement => {
   const color = youColor(style.theme)
+  const side = style.promptAlign === 'left' ? ('flex-start' as const) : ('flex-end' as const)
   const bubble = (
     <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, size)}>{content}</el.Box>
   )
   return (
-    <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: 'flex-end' as const })}>
+    <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
       {style.bubbleLabels === 'off' ? null : <el.Text color={color} bold>{youHead(style)}</el.Text>}
-      {hugsText(style, size) ? <el.Box flexDirection="row" justifyContent="flex-end" width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
+      {hugsText(style, size) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
     </el.Box>
   )
 }
