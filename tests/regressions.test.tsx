@@ -510,6 +510,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('[a new note](obsidian://new?vault=notes&name=x&content=y)')
   expect(showcaseText([])).toContain('[diagnostics](ms-msdt:/id) stay text')
   expect(showcaseText([])).toContain('[the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100)')
+  expect(showcaseText([])).toContain('[the draft](file:///home/me/drafts/x.txt)')
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.sh')) && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.app')))).toBe(true)
   expect(blocks.some(b => b.kind === 'list' && b.items.some(i => i.task === true) && b.items.some(i => i.task === false) && b.items.some(i => i.depth > 0 && i.task !== undefined))).toBe(true)
   expect(kinds.has('notes')).toBe(true)
@@ -1608,6 +1609,35 @@ for (const env of [{ SSH_CONNECTION: '10.0.0.2 52814 10.0.0.9 22' }, { SSH_TTY: 
     const ui = await $.ui.mount(mount('[notes](file:///home/me/notes.md) and [docs](https://example.com)'))
     expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['https://example.com'])
     expect(await ui.find({ type: 'Text', text: /^notes \(file:\/\/\/home\/me\/notes\.md\)$/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command)'
+
+test('with namedFileLinks, a file:// link under home draws as its name alone and still opens the file', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount(NAMED_FILES, 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/drafts/x.txt', 'file:///home/me/notes.md'])
+  expect(await ui.find({ type: 'Text', text: /\(file:\/\/\/home\/me\/(drafts\/x\.txt|notes\.md)\)/ })).toBeUndefined()
+  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+for (const [where, options, env] of [
+  ['without namedFileLinks', {}, {}],
+  ['in a terminal that draws no hyperlinks', { namedFileLinks: true }, { FORCE_HYPERLINK: '0', TERM_PROGRAM: 'Apple_Terminal' }],
+] as const) {
+  test(`a named file:// link under home keeps its target in view ${where}`, { options }, async ($, on) => {
+    filesAt(on, '2.1.289', env)
+    const ui = await $.ui.mount(mount('[the draft](file:///home/me/drafts/x.txt)'))
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the draft \(file:\/\/\/home\/me\/drafts\/x\.txt\)/ })).toBeDefined()
     await ui.unmount()
   })
 }

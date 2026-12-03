@@ -95,6 +95,7 @@ export type Style = {
   editorLinks: boolean
   obsidianLinks: boolean
   slackTeams: ReadonlyMap<string, string>
+  namedFileLinks: boolean
   fileLinks: string | null
   pathLinks: boolean
   hyperlinks: boolean
@@ -204,6 +205,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     editorLinks: false,
     obsidianLinks: false,
     slackTeams: slackTeamsOf(options.slackTeams),
+    namedFileLinks: options.namedFileLinks === true,
     fileLinks: null,
     pathLinks: false,
     hyperlinks: false,

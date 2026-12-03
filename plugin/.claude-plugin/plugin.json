@@ -651,6 +651,12 @@
       "title": "Slack app links",
       "description": "Slack workspaces whose message links open in the Slack app: host=id pairs separated by commas, such as acme.slack.com=T0123456789. The id is the team id (T...), or the enterprise id (E...) for an Enterprise Grid host like acme.enterprise.slack.com. Links to other hosts, and all links while this is empty, stay web links.",
       "default": ""
+    },
+    "namedFileLinks": {
+      "type": "boolean",
+      "title": "Named links to your own files",
+      "description": "Draw a file:// link to a file under your home folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside home, ones with .. in the path, launchers and terminals that draw no hyperlinks always show the target.",
+      "default": false
     }
   }
 }
