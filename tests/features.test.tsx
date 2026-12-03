@@ -1533,12 +1533,24 @@ for (const promptStyle of ['bubble', 'framed'] as const) {
 }
 
 test('promptAlign left with small bubble labels puts the dot before You', { options: { promptAlign: 'left', bubbleLabels: 'small' } }, async $ => {
-  const ui = await $.ui.mount(prompt('hi'))
-  expect((await ui.find({ type: 'Text', text: /^● You$/ }))?.props.bold).toBe(true)
-  await ui.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount(prompt('hi', 'sdk', surface))
+    expect((await ui.find({ type: 'Text', text: /^● You$/ }))?.props.bold).toBe(true)
+    await ui.unmount()
+  }
 })
 
-test('promptTextColor colors the text of a framed prompt',{ options: { promptStyle: 'framed', promptTextColor: '#123456' } }, async $ => {
+for (const promptStyle of ['off', 'wide'] as const) {
+  test(`the prompt side setup step previews a bubble on each side with promptStyle ${promptStyle}`, { options: { promptStyle } }, async $ => {
+    const at = setupSteps(PRESET_NAMES).findIndex(s => s.key === 'promptAlign')
+    const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'CommandOutput', props: { command: 'prismantis', args: 'setup', text: setupText(setupParts(PRESET_NAMES, at)), isErrored: false }, viewport: { columns: 100, rows: 40 } })
+    expect(await ui.find({ type: 'Text', text: /^You {2}⬤ $/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^⬤ {2}You$/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('promptTextColor colors the text of a framed prompt', { options: { promptStyle: 'framed', promptTextColor: '#123456' } }, async $ => {
   const ui = await $.ui.mount(prompt('hi'))
   expect((await ui.find({ type: 'Text', text: /^hi$/ }))?.props.color).toBe('#123456')
   await ui.unmount()
