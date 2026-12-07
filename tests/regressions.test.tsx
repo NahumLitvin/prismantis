@@ -475,6 +475,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(helpText(Object.keys(PRESETS))).toContain('desktop app colors, plans and Code Mode scripts')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`bubbleLabels`')
   expect(helpText([])).toContain('bubble labels')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
+  expect(helpText([])).toContain('prompt side')
   expect(showcaseText([])).toContain('⧉ html')
   expect(showcaseText([])).toContain('`▣ png`')
   expect(showcaseText([])).toContain('src/app.ts:42, and Windows paths like C:\\work\\plan.md')
