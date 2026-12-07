@@ -420,6 +420,7 @@ test('figure role markup outside a figure draws as its text in table cells and p
 test('the help screen shows every element prismantis draws', async () => {
   const blocks = parse(showcaseText(Object.keys(PRESETS)), hl)
   expect(showcaseText(Object.keys(PRESETS))).toContain('promptStyle')
+  expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'number' && n.text === '2026-12-07'))).toBe(true)
   expect(showcaseText(Object.keys(PRESETS))).toContain('`wide`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`replyStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`You ⬤`')
@@ -3575,12 +3576,34 @@ test('common named entities decode in text, unknown ones and code stay literal',
   expect(heb?.kind === 'paragraph' && inlineText(heb.inline)).toBe('שלום — עולם → סוף')
 })
 
-test('a negative number colors with its minus, but ranges, dates and flags do not', async () => {
+test('an ISO date or datetime colors whole, and everything around it colors as before', () => {
+  const marks = (inline: unknown): string[] =>
+    (inline as { kind: string; text?: string; children?: unknown }[]).flatMap(n => (n.children ? marks(n.children) : n.kind === 'number' || n.kind === 'path' || n.kind === 'link' ? [`${n.kind}:${n.text}`] : []))
+  const of = (text: string) => {
+    const [block] = parse(text, hl)
+    return block?.kind === 'paragraph' || block?.kind === 'heading' ? marks(block.inline) : []
+  }
+  expect(of('on 2026-12-07 at 11:28')).toEqual(['number:2026-12-07', 'number:11:28'])
+  expect(of('at 2026-12-07T13:36:31Z, 2026-12-02T11:28Z and 2026-12-07T13:36:31+01:00.')).toEqual(['number:2026-12-07T13:36:31Z', 'number:2026-12-02T11:28Z', 'number:2026-12-07T13:36:31+01:00'])
+  expect(of('2026-12-07T13:36:31.123Z 2026-12-07T13:36:31.5-0500 2026-12-07 13:36:31')).toEqual(['number:2026-12-07T13:36:31.123Z', 'number:2026-12-07T13:36:31.5-0500', 'number:2026-12-07', 'number:13:36:31'])
+  expect(of('from 2026-12-01 to 2026-12-07 (2026-12-01, 2026-12-07) **2026-12-07** _2026-12-07_')).toEqual(['number:2026-12-01', 'number:2026-12-07', 'number:2026-12-01', 'number:2026-12-07', 'number:2026-12-07', 'number:2026-12-07'])
+  expect(of('## Released 2026-12-07')).toEqual(['number:2026-12-07'])
+  expect(of('בתאריך 2026-12-07 שוחרר')).toEqual(['number:2026-12-07'])
+  const [list] = parse('- due 2026-12-07\n- at 2026-12-07T09:00Z', hl)
+  expect(list?.kind === 'list' && list.items.map(i => marks(i.inline))).toEqual([['number:2026-12-07'], ['number:2026-12-07T09:00Z']])
+  const [table] = parse('| when | n |\n| --- | --- |\n| 2026-12-07 | 3 |\n| 2026-12-07T13:36Z | 10-12 |', hl)
+  expect(table?.kind === 'table' && table.rows.map(row => row.map(marks))).toEqual([[['number:2026-12-07'], ['number:3']], [['number:2026-12-07T13:36Z'], ['number:10']]])
+  expect(of('v0.52.1 0.52.1 10-12 555-0100 3-2-1 -5 1-2 2026-13-45 2026-1-5 12026-12-07 2026-12-071')).toEqual(['number:v0.52.1', 'number:0.52.1', 'number:10', 'number:555', 'number:3', 'number:-5', 'number:1', 'number:2026', 'number:2026', 'number:12026', 'number:2026'])
+  expect(of('2026-12-07-notes.md 2026-12-07/2026-12-14 x-2026-12-07 a2026-12-07 #2026-12-07 2026-12-07T 2026-12-07Tfoo')).toEqual(['number:2026', 'number:2026', 'number:2026', 'number:2026'])
+  expect(of('see /logs/2026-12-07/app.log and ./2026-12-07.txt and https://example.com/2026-12-07/x?d=2026-12-07 `2026-12-07`')).toEqual(['path:/logs/2026-12-07/app.log', 'path:./2026-12-07.txt', 'link:https://example.com/2026-12-07/x?d=2026-12-07'])
+})
+
+test('a negative number colors with its minus, but ranges and flags do not', async () => {
   const numbers = (text: string) => {
     const [para] = parse(text, hl)
     return para?.kind === 'paragraph' ? para.inline.filter(n => n.kind === 'number').map(n => n.text) : []
   }
-  expect(numbers('went -1,234 and -5% (-7) then 1-2 on 2026-01-15, -n and x-3')).toEqual(['-1,234', '-5%', '-7', '1', '2026'])
+  expect(numbers('went -1,234 and -5% (-7) then 1-2 on 2026-01-15, -n and x-3')).toEqual(['-1,234', '-5%', '-7', '1', '2026-01-15'])
   expect(numbers('ירד ב -1,234 שקלים ו-250ms')).toEqual(['-1,234'])
 })
 
