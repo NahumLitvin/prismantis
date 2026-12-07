@@ -176,7 +176,7 @@ function parseStyleProps(propsStr) {
   }
   return props;
 }
-var ARROW_REGEX = /^(<)?(-->|-.->|==>|---|-\.-|===)(?:\|([^|]*)\|)?/, TEXT_ARROW_REGEX = /^(<)?(--|-\.|==)\s+(.+?)\s+(-->|---|\.\->|-\.\-|==>|===)/, NODE_PATTERNS = [
+var ARROW_REGEX = /^(<)?(-->|-.->|==>|---|-\.-|===)(?:\|([^|]*)\|)?/, TEXT_ARROW_REGEX = /^(<)?(--|-\.|==)\s*(.+?)\s*(-->|---|\.\->|-\.\-|==>|===)/, NODE_PATTERNS = [
   // Triple delimiters (must be first)
   { regex: /^((?:\w|-(?![-.>]))+)\(\(\((.+?)\)\)\)/, shape: "doublecircle" },
   // A(((text)))
@@ -893,9 +893,9 @@ function determineStartAndEndDir(edge, graphDirection) {
   return dirEquals(d, LowerRight) ? graphDirection === "LR" ? (preferredDir = Down, preferredOppositeDir = Left, alternativeDir = Right, alternativeOppositeDir = Up) : (preferredDir = Right, preferredOppositeDir = Up, alternativeDir = Down, alternativeOppositeDir = Left) : dirEquals(d, UpperRight) ? graphDirection === "LR" ? (preferredDir = Up, preferredOppositeDir = Left, alternativeDir = Right, alternativeOppositeDir = Down) : (preferredDir = Right, preferredOppositeDir = Down, alternativeDir = Up, alternativeOppositeDir = Left) : dirEquals(d, LowerLeft) ? graphDirection === "LR" ? (preferredDir = Down, preferredOppositeDir = Down, alternativeDir = Left, alternativeOppositeDir = Up) : (preferredDir = Left, preferredOppositeDir = Up, alternativeDir = Down, alternativeOppositeDir = Right) : dirEquals(d, UpperLeft) ? graphDirection === "LR" ? (preferredDir = Down, preferredOppositeDir = Down, alternativeDir = Left, alternativeOppositeDir = Down) : (preferredDir = Right, preferredOppositeDir = Right, alternativeDir = Up, alternativeOppositeDir = Right) : isBackwards ? graphDirection === "LR" && dirEquals(d, Left) ? (preferredDir = Down, preferredOppositeDir = Down, alternativeDir = Left, alternativeOppositeDir = Right) : graphDirection === "TD" && dirEquals(d, Up) ? (preferredDir = Right, preferredOppositeDir = Right, alternativeDir = Up, alternativeOppositeDir = Down) : (preferredDir = d, preferredOppositeDir = getOpposite(d), alternativeDir = d, alternativeOppositeDir = getOpposite(d)) : (preferredDir = d, preferredOppositeDir = getOpposite(d), alternativeDir = d, alternativeOppositeDir = getOpposite(d)), [preferredDir, preferredOppositeDir, alternativeDir, alternativeOppositeDir];
 }
 function determinePath(graph, edge) {
-  let sourceSg = getNodeSubgraph(graph, edge.from), targetSg = getNodeSubgraph(graph, edge.to), effectiveDir = sourceSg && sourceSg === targetSg && sourceSg.direction ? sourceSg.direction : graph.config.graphDirection, [preferredDir, preferredOppositeDir, alternativeDir, alternativeOppositeDir] = determineStartAndEndDir(edge, effectiveDir), prefFrom = gridCoordDirection(edge.from.gridCoord, preferredDir), prefTo = gridCoordDirection(edge.to.gridCoord, preferredOppositeDir), preferredPath = getPath(graph.grid, prefFrom, prefTo), altFrom = gridCoordDirection(edge.from.gridCoord, alternativeDir), altTo = gridCoordDirection(edge.to.gridCoord, alternativeOppositeDir), alternativePath = getPath(graph.grid, altFrom, altTo);
+  let sourceSg = getNodeSubgraph(graph, edge.from), targetSg = getNodeSubgraph(graph, edge.to), effectiveDir = sourceSg && sourceSg === targetSg && sourceSg.direction ? sourceSg.direction : graph.config.graphDirection, [preferredDir, preferredOppositeDir, alternativeDir, alternativeOppositeDir] = determineStartAndEndDir(edge, effectiveDir), prefFrom = gridCoordDirection(edge.from.gridCoord, preferredDir), prefTo = gridCoordDirection(edge.to.gridCoord, preferredOppositeDir), preferredPath = getPath(graph.grid, prefFrom, prefTo), altFrom = gridCoordDirection(edge.from.gridCoord, alternativeDir), altTo = gridCoordDirection(edge.to.gridCoord, alternativeOppositeDir), alternativePath = getPath(graph.grid, altFrom, altTo), twin = graph.edges.find((e) => e.from === edge.to && e.to === edge.from && e.path.length > 0)?.path, retraces = (path) => !!twin && path.length === twin.length && path.every((p, i) => p.x === twin[twin.length - 1 - i].x && p.y === twin[twin.length - 1 - i].y);
   if (preferredPath !== null && alternativePath !== null) {
-    preferredPath = mergePath(preferredPath), alternativePath = mergePath(alternativePath), preferredPath.length <= alternativePath.length ? (edge.startDir = preferredDir, edge.endDir = preferredOppositeDir, edge.path = preferredPath) : (edge.startDir = alternativeDir, edge.endDir = alternativeOppositeDir, edge.path = alternativePath);
+    preferredPath = mergePath(preferredPath), alternativePath = mergePath(alternativePath), retraces(alternativePath) || !retraces(preferredPath) && preferredPath.length <= alternativePath.length ? (edge.startDir = preferredDir, edge.endDir = preferredOppositeDir, edge.path = preferredPath) : (edge.startDir = alternativeDir, edge.endDir = alternativeOppositeDir, edge.path = alternativePath);
     return;
   }
   if (preferredPath !== null) {
@@ -917,12 +917,17 @@ function determineLabelLine(graph, edge) {
     segments.push({ line, width: width2, index: i, isVertical });
   }
   let stacked = edge.text.includes(`
-`), suitableSegments = segments.filter((s) => s.width >= lenLabel && s.index > 1 && !(stacked && s.isVertical)), largestLine;
+`), rows = (s) => Array.from({ length: Math.abs(s.line[0].y - s.line[1].y) + 1 }, (_, i) => graph.rowHeight.get(Math.min(s.line[0].y, s.line[1].y) + i) ?? 0).reduce((a, b) => a + b, 0), cramped = (s) => s.isVertical && (stacked || rows(s) < 4), suitableSegments = segments.filter((s) => s.width >= lenLabel && s.index > 1 && !cramped(s)), largestLine;
   if (suitableSegments.length > 0)
     suitableSegments.sort((a, b) => b.index - a.index), largestLine = suitableSegments[0].line;
   else {
-    let fitting = segments.filter((s) => s.width >= lenLabel), unstacked = fitting.filter((s) => !(stacked && s.isVertical)), fallbackSegments = unstacked.length > 0 ? unstacked : fitting;
-    fallbackSegments.length > 0 ? (fallbackSegments.sort((a, b) => b.index - a.index), largestLine = fallbackSegments[0].line) : (segments.sort((a, b) => b.width - a.width), largestLine = segments[0]?.line ?? [edge.path[0], edge.path[1]]);
+    let fitting = segments.filter((s) => s.width >= lenLabel), unstacked = fitting.filter((s) => !cramped(s)), fallbackSegments = unstacked.length > 0 ? unstacked : fitting;
+    if (fallbackSegments.length > 0)
+      fallbackSegments.sort((a, b) => b.index - a.index), largestLine = fallbackSegments[0].line;
+    else {
+      let inner = segments.filter((s) => s.index > 1 && s.index < pathLen - 1 && !cramped(s)), pool = inner.length > 0 ? inner : segments;
+      pool.sort((a, b) => b.width - a.width), largestLine = pool[0]?.line ?? [edge.path[0], edge.path[1]];
+    }
   }
   let minX = Math.min(largestLine[0].x, largestLine[1].x), maxX = Math.max(largestLine[0].x, largestLine[1].x), mid = minX + Math.floor((maxX - minX) / 2), placed = graph.nodes.filter((n) => n.gridCoord).map((n) => n.gridCoord.x), end = (x) => minX !== maxX && (x === minX || x === maxX), border = (x) => placed.some((p) => x === p || x === p + 2), cost = (x) => (x === mid && !border(x) ? -1 : border(x) ? 4 : placed.some((p) => x === p + 1) ? 2 : end(x) ? 1 : 0) * 1e3 + Math.abs(x - mid), middleX = Array.from({ length: maxX - minX + 1 }, (_, i) => minX + i).sort((a, b) => cost(a) - cost(b))[0], current = graph.columnWidth.get(middleX) ?? 0;
   graph.columnWidth.set(middleX, Math.max(current, lenLabel + 2));

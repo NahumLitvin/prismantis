@@ -647,6 +647,40 @@ test('a flowchart edge back to the first node draws its whole line', async () =>
   }
 })
 
+test('a label on an edge routed back around the nodes sits on the long run, not over the line leaving the box (#667)', () => {
+  const lines = mermaidText('flowchart TD\n  J[Java 25] -->|needs| G[Gradle 9.1+]\n  G -->|needs| B[Boot 4 Gradle plugin]\n  B -.->|does not need| J', false, 100)!.split('\n')
+  expect(lines.find(l => l.includes('Boot 4'))).toMatch(/plugin ├┄+┘$/)
+  expect(lines.find(l => l.includes('does not need'))).toMatch(/^[ │]+does not need$/)
+  expect(lines.find(l => l.includes('Java 25'))).toMatch(/│◄┄+┐$/)
+})
+
+test('an inline edge label with no spaces around it draws like the spaced form (#667)', () => {
+  for (const [tight, spaced] of [['-.optional.->', '-. optional .->'], ['--optional-->', '-- optional -->'], ['==optional==>', '== optional ==>']]) {
+    const art = mermaidText(`flowchart LR\n  A[Start] ${tight} J[Java 21]`, false, 100)!
+    expect(art).toContain('Java 21')
+    expect(art).toContain('optional')
+    expect(art).toBe(mermaidText(`flowchart LR\n  A[Start] ${spaced} J[Java 21]`, false, 100)!)
+  }
+})
+
+test('two edges in opposite directions between the same nodes take separate routes, each with its own label and arrowhead (#660)', () => {
+  const pair = '  D[(db)] -->|reads| A[agent one]\n  A -->|writes| D'
+  for (const [source, arrows] of [[`flowchart TD\n${pair}\n  W[web] -->|search| A`, 3], [`flowchart TD\n${pair}`, 2], [`flowchart LR\n${pair}`, 2], [`flowchart BT\n${pair}`, 2], [`flowchart RL\n${pair}`, 2]] as const) {
+    const art = mermaidText(source, false, 99)!
+    const lines = art.split('\n')
+    expect(art.match(/[►◄▲▼]/g)?.length).toBe(arrows)
+    for (const label of ['reads', 'writes']) expect(lines.filter(l => new RegExp(`(^|[^a-z])${label}([^a-z]|$)`).test(l)).length).toBe(1)
+    expect(lines.findIndex(l => l.includes('reads'))).not.toBe(lines.findIndex(l => l.includes('writes')))
+  }
+})
+
+test('a label stays off a vertical run too short to hold it and the arrowhead', () => {
+  const lines = mermaidText('flowchart LR\n  A[client] -->|request| B[server]\n  B -->|response| A', false, 99)!.split('\n')
+  expect(lines.find(l => l.includes('client'))).toMatch(/^│ client ├─*request─*►│ server │$/)
+  expect(lines.some(l => /^\s+▲\s+│$/.test(l))).toBe(true)
+  expect(lines.find(l => l.includes('response'))).toMatch(/^\s+└─+response─+┘$/)
+})
+
 test('every diagram on the help screen draws as art', async () => {
   const diagrams = parse(showcaseText(Object.keys(PRESETS)), hl).flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
   expect(diagrams.length).toBe(12)
