@@ -941,7 +941,7 @@ const diffOf = (output: unknown) => {
 }
 
 const shellDiff = (style: Style, props: { tool: string; isErrored?: boolean; isRunning?: boolean; output?: unknown }) =>
-  style.highlightOutput && props.tool === 'Bash' && !props.isErrored && !props.isRunning ? diffOf(props.output) : undefined
+  style.highlightOutput && props.tool === 'Bash' && !props.isErrored && !props.isRunning && typeof props.output !== 'string' ? diffOf(props.output) : undefined
 
 type CardCtx = { style: Style; probes: Probes; surfaced: (base: Style, e: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach) => Style }
 
@@ -955,7 +955,8 @@ const groupedDiff = async ($: EngineInterface, e: RenderInput<'ToolUse'>, groupe
   const diff = grouped ? shellDiff(ctx.style, e.props) : undefined
   if (!diff) return undefined
   const el = $.ui.resolve(e)
-  return <el.Box flexDirection="column">{renderExpandedCall(el, { ...ctx.style, dotDark }, e.props, false, e.viewport?.columns)}{await drawShellDiff($, e, diff, true, ctx)}</el.Box>
+  const cmd = renderExpandedCall(el, { ...ctx.style, dotDark }, e.props, false, e.viewport?.columns)
+  return cmd ? <el.Box flexDirection="column">{cmd}{await drawShellDiff($, e, diff, true, ctx)}</el.Box> : undefined
 }
 
 const resultDiff = async ($: EngineInterface, e: RenderInput<'ToolResult'>, skip: boolean, ctx: CardCtx) => {
