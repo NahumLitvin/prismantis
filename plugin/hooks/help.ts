@@ -225,6 +225,10 @@ When a table holds metrics and periods — a column of names beside a header of 
 
 Set \`listMarker\` to dash in \`/config\` and bullets draw as \`-\`, so a list you select with the mouse pastes as markdown.
 
+### Prose style
+
+Set \`proseStyle\` in \`/config\` to \`shaped\`, \`clauses\` or \`highlight\` to shape long paragraphs and list items: **Verdict:** keep the cache in memory because disk reads add 40ms of latency (measured on Vercel), so retries **never** stall unless the worker restarts.
+
 ### Your prompts
 
 Scroll up: what you typed sits on the right under \`You ⬤\` and Claude's replies on the left under \`⬤ Claude\`, each in a bubble of its own, like a chat app. \`promptStyle\` switches to \`framed\`, \`wide\`, \`bar\`, \`chevron\` or \`off\` in \`/config\`, which also brings back the dot before Claude's replies; \`replyStyle\` picks \`solid\`, \`framed\` or \`off\` for Claude's side, \`promptAlign\` set to \`left\` moves your bubble to the left under \`⬤ You\`, and \`bubbleLabels\` draws both labels with a \`small\` dot or turns them \`off\`. Set \`clock\` to \`24h\` or \`12h\` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code.
@@ -646,6 +650,7 @@ export const narrowHint = (columns: number): string =>
   `This terminal pane is ${columns} columns wide, and a diagram wider than the pane draws as its source. Keep diagrams narrow: flowchart TD, never LR, node and edge labels of 1 to 3 words, at most 3 boxes side by side, and at most 3 sequence diagram participants.`
 
 export const KEY_POINT_HINT = 'This terminal draws **bold** text in a highlight color, so bold is how the user spots what matters. In each reply, put the key point or points in bold: the answer, the result, the decision, or what the user has to do. Bold a short phrase, not a whole sentence or paragraph, and usually no more than three per reply.'
+export const PROSE_STYLE_HINT = 'Prismantis prose shaping is active: write natural paragraphs with explicit joiners and clean (parenthetical asides); do not manually split lines or indent clauses as bullets.'
 export const ISSUE_HINT = 'If the user says prismantis drew something wrong, offer (ask first) a minimal repro issue at https://github.com/NahumLitvin/prismantis/issues.'
 const KOREAN_SHOWCASE = `
 ## 한국어
@@ -678,7 +683,7 @@ flowchart LR
 
 export const languageShowcase = (lang: string): string => (/^ko/i.test(lang) ? KOREAN_SHOWCASE : '')
 
-export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
+export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
 
 export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'theme', key: 'theme', title: 'Theme', note: 'Each theme draws the same line. `random` picks a new dark one each time the mod loads.', options: themes, sample: '**Bold**, `inline code`, 250ms and ~/src/app.ts.' },
@@ -713,6 +718,7 @@ export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'plans', key: 'planStyle', title: 'Plans', note: 'How a plan you approve in plan mode draws in the transcript. `off` keeps Claude Code\'s own plain text. `bare` draws it like a reply under Claude Code\'s header and saved-path line, with tables, code and diagrams, and a `copy plan` button for the whole markdown. `card` draws the same in a rounded frame, so a plan stands apart from replies. The approval dialog keeps Claude Code\'s look.', options: ['off', 'bare', 'card'], sample: '````plan\n## Plan: retry failed uploads\n\n| File | Change |\n|:-----|:-------|\n| src/upload.ts | retry 3 times |\n\n```ts\nconst retries = 3\n```\n````' },
   { name: 'scripts', key: 'scriptStyle', title: 'Code Mode scripts', note: 'How a Code Mode script draws above the tool calls it makes. `frame` puts it in a rounded box with `Code · N lines` in the top border and the copy button at the top right. `rail` draws a colored `▌` before every line on a background. `bar` heads it with a filled strip that says whether it is running, done or failed. `chip` folds it to one line with its first line of code, which opens on a click. Needs `toolRows` on.', options: ['frame', 'rail', 'bar', 'chip'], sample: '' },
   { name: 'shell-edits', key: 'shellEdits', title: 'Shell command edits', note: 'How the files a shell command changed (`sed -i`, a script, `git merge`) draw under its row. `list` draws one line per file, like Claude Code\'s own summary of a big change: `Updated <path> +N −M`, `Created`, `Deleted` or `Renamed`, then up to 3 more changed paths. `diffs` draws a diff card per file, as an edit draws. Needs `toolRows` on.', options: ['list', 'diffs'], sample: '' },
+  { name: 'prose', key: 'proseStyle', title: 'Prose style', note: 'How paragraphs and list prose draw. `off` keeps prose as written. `shaped` splits long sentences on explicit joiners with `│` indent guides, dims `(parenthetical asides)`, and colors semantic tokens. `clauses` splits clauses and dims asides without extra word colors. `highlight` colors semantic prose tokens without splitting clauses.', options: ['off', 'shaped', 'clauses', 'highlight'], sample: '**Verdict:** Keep the cache in memory because disk reads add 40ms of latency (measured on Vercel), so retries **never** stall unless the worker restarts.' },
 ]
 
 export const ESSENTIAL_STEPS = 6

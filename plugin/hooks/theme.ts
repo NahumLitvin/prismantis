@@ -13,6 +13,7 @@ import type { GroupTable } from './group-table'
 import type { HeatTable } from './heat-table'
 import type { TreeTable } from './tree-table'
 import type { PivotTable } from './pivot-table'
+import type { ProseStyle } from './prose'
 import type { StatusMatrix } from './status'
 import type { Shape, Terminal } from './rtl'
 import { TERMINALS } from './rtl'
@@ -50,6 +51,7 @@ export type Style = {
   pivotTable: PivotTable
   taskStyle: 'checks' | 'ticks' | 'box' | 'progress'
   listMarker: 'dots' | 'dash'
+  proseStyle: ProseStyle
   promptStyle: 'bubble' | 'framed' | 'wide' | 'bar' | 'chevron' | 'off'
   promptAlign: 'right' | 'left'
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
@@ -164,6 +166,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     pivotTable: pick(options.pivotTable, ['transpose', 'off'] as const, 'off'),
     taskStyle: pick(options.taskStyle, ['checks', 'ticks', 'box', 'progress'] as const, 'checks'),
     listMarker: pick(options.listMarker, ['dots', 'dash'] as const, 'dots'),
+    proseStyle: pick(options.proseStyle, ['off', 'shaped', 'clauses', 'highlight'] as const, 'off'),
     promptStyle: pick(options.promptStyle, ['bubble', 'framed', 'wide', 'bar', 'chevron', 'off'] as const, 'bubble'),
     promptAlign: pick(options.promptAlign, ['right', 'left'] as const, 'right'),
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),

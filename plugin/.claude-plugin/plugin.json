@@ -198,6 +198,13 @@
       "default": "auto",
       "options": ["auto", "bubble", "solid", "framed", "off"]
     },
+    "proseStyle": {
+      "type": "string",
+      "title": "Prose style",
+      "description": "How paragraphs and list prose draw. off (the default) keeps prose as written. shaped splits long sentences on explicit joiners with │ indent guides, dims (parenthetical asides), and colors semantic tokens. clauses splits clauses and dims asides without extra word colors. highlight colors semantic prose tokens without splitting clauses.",
+      "default": "off",
+      "options": ["off", "shaped", "clauses", "highlight"]
+    },
     "bubbleLabels": {
       "type": "string",
       "title": "Bubble labels",
