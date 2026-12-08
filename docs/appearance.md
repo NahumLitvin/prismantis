@@ -96,6 +96,13 @@ Programs and launchers never link, so a click on one cannot run it. A path, a to
 
 Footnotes draw as superscript marks, with the notes under a dim rule at the end of the reply. Click a mark, in a sentence, a list, a quote or a table cell, to see its note in a toast. Point at a note to light every mark that cites it, or at a mark to light its note. Clicks and pointing work where the terminal passes the mouse through, as fullscreen mode does, and in the desktop app. They need Claude Code 2.1.295 or later; earlier versions draw the marks as before.
 
+`proseStyle` shapes long paragraphs and list items while keeping bold, italic, inline code, links, and nested lists intact:
+
+| `off` (default) | `shaped` | `clauses` | `highlight` |
+|---|---|---|---|
+| prose as written | clause splits with `│` guides, dimmed `(asides)`, and semantic token colors | clause splits with `│` guides and dimmed `(asides)`, no extra word colors | semantic token colors without clause splitting |
+| ![off](prose/off.png) | ![shaped](prose/shaped.png) | ![clauses](prose/clauses.png) | ![highlight](prose/highlight.png) |
+
 ## Headings, lists, quotes
 
 ![Headings, lists, quotes: plain Claude Code on the left, prismantis on the right](compare/headings.png)

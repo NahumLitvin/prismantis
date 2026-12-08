@@ -142,13 +142,7 @@ const weakSplitAllowed = (raw: string, last: number, pos: number, end: number): 
   return pos - last >= MIN_COORD_SIDE && end - pos >= MIN_COORD_SIDE
 }
 
-const splitSentence = (raw: string, a: number, b: number, locked: readonly Span[], parens: readonly Span[]): { depth: number; start: number; end: number }[] => {
-  const trimmed = trimmedSpan(raw, a, b)
-  if (!trimmed) return []
-  const [start, end] = trimmed
-  if (width(raw.slice(start, end)) <= CLAUSE_WIDTH) return [{ depth: 0, start, end }]
-
-  const cuts: number[] = []
+const splitCandidates = (raw: string, start: number, end: number, locked: readonly Span[], parens: readonly Span[]): { pos: number; weak: boolean }[] => {
   const candidates: { pos: number; weak: boolean }[] = []
   for (const m of raw.slice(start, end).matchAll(JOINER_SPLIT_RE)) {
     const pos = start + m.index
@@ -157,8 +151,11 @@ const splitSentence = (raw: string, a: number, b: number, locked: readonly Span[
   for (const [pa, pb] of parens) {
     if (pa > start && pb <= end && pb - pa >= MIN_ASIDE_BREAK) candidates.push({ pos: pa, weak: false })
   }
-  candidates.sort((x, y) => x.pos - y.pos)
+  return candidates.sort((x, y) => x.pos - y.pos)
+}
 
+const selectCuts = (raw: string, start: number, end: number, candidates: readonly { pos: number; weak: boolean }[]): number[] => {
+  const cuts: number[] = []
   let last = start
   for (const { pos, weak } of candidates) {
     if (pos - last < MIN_CLAUSE || end - pos < MIN_TAIL) continue
@@ -166,6 +163,16 @@ const splitSentence = (raw: string, a: number, b: number, locked: readonly Span[
     cuts.push(pos)
     last = pos
   }
+  return cuts
+}
+
+const splitSentence = (raw: string, a: number, b: number, locked: readonly Span[], parens: readonly Span[]): { depth: number; start: number; end: number }[] => {
+  const trimmed = trimmedSpan(raw, a, b)
+  if (!trimmed) return []
+  const [start, end] = trimmed
+  if (width(raw.slice(start, end)) <= CLAUSE_WIDTH) return [{ depth: 0, start, end }]
+
+  const cuts = selectCuts(raw, start, end, splitCandidates(raw, start, end, locked, parens))
   if (!cuts.length) return [{ depth: 0, start, end }]
 
   const out: { depth: number; start: number; end: number }[] = []
@@ -196,26 +203,59 @@ const pushSpan = (out: ProseSpan[], kind: ProseSpanKind, text: string) => {
 const isSentenceLead = (prefix: string, startOfSentence: boolean): boolean =>
   (startOfSentence && prefix.trim() === '') || SENTENCE_STOP.test(prefix)
 
+const matchKind = (groups: Record<string, string | undefined>, prefix: string, startOfSentence: boolean): ProseSpanKind => {
+  if (groups.quote) return 'quote'
+  if (groups.number) return 'number'
+  if (groups.flipper) return 'flipper'
+  if (groups.joiner) return 'joiner'
+  if (groups.acronym) return 'name'
+  if (groups.proper && !isSentenceLead(prefix, startOfSentence)) return 'name'
+  return 'plain'
+}
+
 const tokenizeChunk = (text: string, startOfSentence: boolean, out: ProseSpan[]) => {
   let at = 0
   for (const m of text.matchAll(TOKEN_RE)) {
     const idx = m.index
-    const groups = m.groups!
-    const raw = m[0]
-    let kind: ProseSpanKind = 'plain'
-    if (groups.quote) kind = 'quote'
-    else if (groups.number) kind = 'number'
-    else if (groups.flipper) kind = 'flipper'
-    else if (groups.joiner) kind = 'joiner'
-    else if (groups.acronym) kind = 'name'
-    else if (groups.proper && !isSentenceLead(text.slice(0, idx), startOfSentence)) kind = 'name'
-
+    const kind = matchKind(m.groups!, text.slice(0, idx), startOfSentence)
     if (kind === 'plain') continue
     if (idx > at) pushSpan(out, 'plain', text.slice(at, idx))
-    pushSpan(out, kind, raw)
-    at = idx + raw.length
+    pushSpan(out, kind, m[0])
+    at = idx + m[0].length
   }
   if (at < text.length) pushSpan(out, 'plain', text.slice(at))
+}
+
+const emitSegment = (seg: string, colorTokens: boolean, atSentenceStart: boolean, out: ProseSpan[]) => {
+  if (!seg) return
+  if (colorTokens) tokenizeChunk(seg, atSentenceStart, out)
+  else pushSpan(out, 'plain', seg)
+}
+
+const pushPart = (parts: { aside: boolean; text: string }[], aside: boolean, text: string) => {
+  if (text) parts.push({ aside, text })
+}
+
+const splitAsides = (text: string, asideDepth: number): { parts: { aside: boolean; text: string }[]; asideDepth: number } => {
+  const parts: { aside: boolean; text: string }[] = []
+  let depth = asideDepth
+  let segStart = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '(') {
+      if (depth++ === 0) {
+        pushPart(parts, false, text.slice(segStart, i))
+        segStart = i
+      }
+      continue
+    }
+    if (ch === ')' && depth > 0 && --depth === 0) {
+      pushPart(parts, true, text.slice(segStart, i + 1))
+      segStart = i + 1
+    }
+  }
+  pushPart(parts, depth > 0, text.slice(segStart))
+  return { parts, asideDepth: depth }
 }
 
 export const tokenizeProse = (
@@ -225,40 +265,17 @@ export const tokenizeProse = (
   startOfSentence = false,
 ): { spans: ProseSpan[]; asideDepth: number } => {
   const out: ProseSpan[] = []
-  const dimAsides = mode !== 'highlight'
-  const colorTokens = mode !== 'clauses'
-  if (!dimAsides) {
+  if (mode === 'highlight') {
     tokenizeChunk(text, startOfSentence, out)
     return { spans: out, asideDepth }
   }
-
-  let depth = asideDepth
-  let segStart = 0
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]
-    if (ch === '(') {
-      if (depth === 0 && i > segStart) {
-        const seg = text.slice(segStart, i)
-        if (colorTokens) tokenizeChunk(seg, startOfSentence && segStart === 0, out)
-        else pushSpan(out, 'plain', seg)
-        segStart = i
-      }
-      depth++
-    } else if (ch === ')' && depth > 0) {
-      depth--
-      if (depth === 0) {
-        pushSpan(out, 'aside', text.slice(segStart, i + 1))
-        segStart = i + 1
-      }
-    }
-  }
-  if (segStart < text.length) {
-    const tail = text.slice(segStart)
-    if (depth > 0) pushSpan(out, 'aside', tail)
-    else if (colorTokens) tokenizeChunk(tail, startOfSentence && segStart === 0, out)
-    else pushSpan(out, 'plain', tail)
-  }
-  return { spans: out, asideDepth: depth }
+  const colorTokens = mode !== 'clauses'
+  const { parts, asideDepth: nextDepth } = splitAsides(text, asideDepth)
+  parts.forEach((part, i) => {
+    if (part.aside) pushSpan(out, 'aside', part.text)
+    else emitSegment(part.text, colorTokens, startOfSentence && i === 0, out)
+  })
+  return { spans: out, asideDepth: nextDepth }
 }
 
 export const tokenizeStrongFlippers = (text: string): ProseSpan[] => {
