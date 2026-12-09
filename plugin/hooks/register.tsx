@@ -963,8 +963,8 @@ const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, 
     <Box flexDirection="column">
       {below.type === 'engine' ? null : below}
       <Box justifyContent="flex-end" columnGap={1}>
-        <Button key="nav-up" label="▲" onPress={() => scrollNav($, nav, 'up')} />
-        <Button key="nav-down" label="▼" onPress={() => scrollNav($, nav, 'down')} />
+        <Button key="nav-up" label="▲" hotkey="k" onPress={() => scrollNav($, nav, 'up')} />
+        <Button key="nav-down" label="▼" hotkey="j" onPress={() => scrollNav($, nav, 'down')} />
       </Box>
     </Box>
   )

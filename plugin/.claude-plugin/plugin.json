@@ -235,7 +235,7 @@
     "messageNav": {
       "type": "boolean",
       "title": "Message buttons",
-      "description": "In fullscreen, draw ▲ and ▼ at the right end of the band above the prompt. ▲ scrolls back to the message before the one at the top of the screen, yours or Claude's, or to the start of that one when its top is scrolled off. ▼ scrolls on to the next.",
+      "description": "In fullscreen, draw ▲ and ▼ at the right end of the band above the prompt. ▲ scrolls back to the message before the one at the top of the screen, yours or Claude's, or to the start of that one when its top is scrolled off. ▼ scrolls on to the next. With the band focused (ctrl+x tab), k and j press them.",
       "default": false
     },
     "toolOutput": {

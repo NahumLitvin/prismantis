@@ -36,7 +36,7 @@ test('message nav pages toward a message not drawn yet, and the next press lands
   noteSeen(nav, 'r2', textKey('reply two'), top, true)
   noteSeen(nav, 'p2', textKey('second prompt'), { first: 0, last: 1, of: 2 }, true)
   expect(navPress(nav, 'up')).toEqual({ to: 'p2' })
-  expect(navPress(nav, 'up')).toEqual({ reveal: 'r2', block: 'end' })
+  expect(navPress(nav, 'up')).toEqual({ to: 'r2' })
 })
 
 test('message nav steps down to the next message, paging from the bottom row while it is not drawn', () => {
@@ -52,6 +52,18 @@ test('message nav stops paging toward a message it cannot find', () => {
   noteSeen(nav, 'r2', textKey('reply two'), top, true)
   noteSeen(nav, 'r1', textKey('reply one'), null, true)
   expect(navPress(nav, 'up')).toEqual({ to: 'r1' })
+})
+
+test('after a jump, rows left from the screen it jumped away from no longer count as on screen', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null], ['r2', textKey('reply two'), null]])
+  expect(navPress(nav, 'down')).toEqual({ to: 'r1' })
+  expect(navPress(nav, 'down')).toEqual({ to: 'r2' })
+  expect(navPress(nav, 'up')).toEqual({ to: 'r1' })
+})
+
+test('message nav pages from the known row next to the target, not from a far screen edge', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r3', textKey('reply three'), { first: 0, last: 2, of: 3 }]])
+  expect(navPress(nav, 'down')).toEqual({ reveal: 'p1', block: 'start' })
 })
 
 test('message nav drops a page target that turns out to be another agent\'s message', () => {
@@ -99,8 +111,13 @@ test('message nav passes over notifications and other agents\' messages', () => 
   expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
 })
 
-test('message nav has nowhere to go with nothing on screen, at either end, or before the session is read', () => {
-  expect(navPress(navOf(SESSION, [['r3', textKey('reply three'), null]]), 'up')).toBeUndefined()
+test('with only rows it cannot place on screen, like slash commands at the bottom, ▲ goes to the last message and ▼ nowhere', () => {
+  const rows: [string, string, Seen | null][] = [['r3', textKey('reply three'), null], ['cmd', textKey('/reload-plugins'), top]]
+  expect(navPress(navOf(SESSION, rows), 'up')).toEqual({ to: 'r3' })
+  expect(navPress(navOf(SESSION, rows), 'down')).toBeUndefined()
+})
+
+test('message nav has nowhere to go at either end, or before the session is read', () => {
   expect(navPress(navOf(SESSION, [['p1', textKey('first prompt'), top]]), 'up')).toBeUndefined()
   expect(navPress(navOf(SESSION, [['r3', textKey('reply three'), top]]), 'down')).toBeUndefined()
   expect(navPress(navOf([], [['r3', textKey('reply three'), top]]), 'up')).toBeUndefined()
@@ -129,8 +146,8 @@ test('message nav keeps only the keys of the session, not its text', () => {
 test('messageNav draws ▲ and ▼ at the right end of the band above the prompt in fullscreen, under what draws beneath', { options: { messageNav: true } }, async ($, on) => {
   engine(on)
   const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'AbovePrompt', props: band, viewport: fullscreen })
-  expect((await ui.find({ key: 'nav-up' }))?.props.label).toBe('▲')
-  expect((await ui.find({ key: 'nav-down' }))?.props.label).toBe('▼')
+  expect((await ui.find({ key: 'nav-up' }))?.props).toMatchObject({ label: '▲', hotkey: 'k' })
+  expect((await ui.find({ key: 'nav-down' }))?.props).toMatchObject({ label: '▼', hotkey: 'j' })
   const row = (await ui.findAll({ type: 'Box' })).find(box => box.props.justifyContent === 'flex-end')
   expect(row?.children.map(child => (child as { props?: { key?: string } }).props?.key)).toEqual(['nav-up', 'nav-down'])
   expect(await ui.find({ text: /^engine$/ })).toBeDefined()

@@ -46,46 +46,55 @@ const placesOf = (spots: Spot[]): Map<string, number[]> => {
   return places
 }
 
-const onScreen = (nav: Nav, places: Map<string, number[]>): Placed[] => {
-  const shown = [...nav.rows].filter(([, row]) => row.seen && places.has(row.key))
-  const fixed = shown.flatMap(([, row]) => (places.get(row.key)!.length === 1 ? places.get(row.key)! : []))
+const placedOf = (nav: Nav, places: Map<string, number[]>): Placed[] => {
+  const rows = [...nav.rows].filter(([, row]) => places.has(row.key))
+  const fixed = rows.flatMap(([, row]) => (row.seen && places.get(row.key)!.length === 1 ? places.get(row.key)! : []))
   const near = fixed.length ? Math.min(...fixed) : Infinity
   const closest = (list: number[]) => (near === Infinity ? list.at(-1)! : list.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a)))
-  return shown.map(([id, row]) => ({ id, row, at: closest(places.get(row.key)!) })).sort((a, b) => a.at - b.at)
+  return rows.map(([id, row]) => ({ id, row, at: closest(places.get(row.key)!) })).sort((a, b) => a.at - b.at)
 }
 
-const goalOf = (nav: Nav, skipped: Set<string>, top: Placed, way: NavWay): number | undefined => {
+const goalOf = (nav: Nav, skipped: Set<string>, from: number, way: NavWay): number | undefined => {
   const by = way === 'up' ? -1 : 1
-  for (let at = top.at + by; at >= 0 && at < nav.spots.length; at += by) {
+  for (let at = from + by; at >= 0 && at < nav.spots.length; at += by) {
     const stop = nav.spots[at]!.stop
     if (stop && !skipped.has(stop)) return at
   }
   return undefined
 }
 
-const stepTo = (nav: Nav, places: Map<string, number[]>, shown: Placed[], goal: number, way: NavWay): NavStep | undefined => {
+const stepTo = (nav: Nav, places: Map<string, number[]>, placed: Placed[], goal: number, way: NavWay): NavStep | undefined => {
   const key = nav.spots[goal]!.stop!
   const unique = (places.get(key)?.length ?? 0) < 2
   const ids = [...nav.rows].filter(([, row]) => row.key === key && row.isMessage && (unique || row.seen)).map(([id]) => id)
   const id = way === 'up' ? ids.at(-1) : ids[0]
   if (id) return { to: id }
-  const edge = way === 'up' ? shown[0] : shown.at(-1)
+  const edge = way === 'up' ? placed.find(near => near.at > goal) : placed.findLast(near => near.at < goal)
   return edge && { reveal: edge.id, block: way === 'up' ? 'end' : 'start' }
+}
+
+const jumped = (nav: Nav, step: NavStep | undefined): NavStep | undefined => {
+  if (!step) return undefined
+  for (const row of nav.rows.values()) row.seen = null
+  const row = nav.rows.get('to' in step ? step.to : step.reveal)
+  if (row) row.seen = { first: 0, last: 0, of: 1 }
+  return step
 }
 
 export const navPress = (nav: Nav, way: NavWay): NavStep | undefined => {
   const places = placesOf(nav.spots)
-  const shown = onScreen(nav, places)
-  const top = shown[0]
+  const placed = placedOf(nav, places)
+  const top = placed.find(near => near.row.seen)
   const skipped = new Set([...nav.rows.values()].filter(row => !row.isMessage).map(row => row.key))
   const stop = nav.pending && nav.spots[nav.pending.goal]?.stop
   const pending = nav.pending?.way === way && nav.pending.pages < NAV_PAGES && stop && !skipped.has(stop) ? nav.pending : undefined
   nav.pending = undefined
-  if (!top) return undefined
-  if (!pending && way === 'up' && top.row.isMessage && (top.row.seen?.first ?? 0) > 1) return { to: top.id }
-  const goal = pending?.goal ?? goalOf(nav, skipped, top, way)
+  const from = top?.at ?? (way === 'up' ? nav.spots.length : undefined)
+  if (from === undefined) return undefined
+  if (!pending && way === 'up' && top?.row.isMessage && (top.row.seen?.first ?? 0) > 1) return jumped(nav, { to: top.id })
+  const goal = pending?.goal ?? goalOf(nav, skipped, from, way)
   if (goal === undefined) return undefined
-  const step = stepTo(nav, places, shown, goal, way)
+  const step = stepTo(nav, places, placed, goal, way)
   if (step && 'reveal' in step) nav.pending = { goal, way, pages: (pending?.pages ?? 0) + 1 }
-  return step
+  return jumped(nav, step)
 }
