@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderSurface } from 'claude-code'
+import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderPropsOf, RenderSurface } from 'claude-code'
 
 import { clockText, endedAt, promptKey, sentAt, withRecord } from './clock'
 import type { Formula } from './latex'
@@ -10,6 +10,8 @@ import type { ClipboardBackend, HelperCommand } from './clipboard'
 import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
+import type { Nav, NavWay } from './nav'
+import { navTargets, newNav, noteSeen } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
 import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
@@ -937,6 +939,33 @@ const tintedResult = async <T,>($: EngineInterface, e: RenderInput<'ToolResult'>
 
 const localeOf = async ($: EngineInterface, asked?: string): Promise<string> => asked ?? (await $.env.get('LC_ALL').catch(() => undefined)) ?? (await $.env.get('LANG').catch(() => undefined)) ?? ''
 
+const ownPrompt = (props: RenderPropsOf['UserMessage']): boolean => {
+  const kind = props.origin.kind
+  return kind === 'composer' || kind === 'bridge' || ((kind === 'unclassified' || kind === 'sdk') && !props.from && !props.task)
+}
+
+const NAV_TRIES = 3
+
+const scrollNav = async ($: EngineInterface, nav: Nav, way: NavWay) => {
+  for (const id of navTargets(nav, way).slice(0, NAV_TRIES)) {
+    const moved = await $.ui.scroll({ to: { requestId: id }, block: 'start' }).catch(() => ({ deny: 'failed' }))
+    if (moved.deny === undefined) return
+  }
+}
+
+const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, nav: Nav, below: RenderElement): RenderElement => {
+  const { Box, Button } = $.ui.resolve(e)
+  return (
+    <Box flexDirection="column">
+      {below.type === 'engine' ? null : below}
+      <Box justifyContent="flex-end" columnGap={1}>
+        <Button key="nav-up" label="▲" onPress={() => void scrollNav($, nav, 'up')} />
+        <Button key="nav-down" label="▼" onPress={() => void scrollNav($, nav, 'down')} />
+      </Box>
+    </Box>
+  )
+}
+
 export const register: Register = (on, options) => {
   on('engine.create', async (_$, e, next) => ({ ...(await next(e)), prismantis: { markdown: async () => undefined } }))
   if (options.enabled === false) return
@@ -972,6 +1001,15 @@ export const register: Register = (on, options) => {
     shellCommands.delete(id)
     shellCommands.set(id, command)
     if (shellCommands.size > 500) shellCommands.delete(shellCommands.keys().next().value!)
+  }
+  if (style.messageNav && (!style.surfaces || style.surfaces.includes('terminal'))) {
+    const nav = newNav()
+    on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolGroup', 'ToolResult'], surface: 'terminal' }, async (_$, e, next) => {
+      noteSeen(nav, e.requestId, e.props.onScreen, e.component === 'AssistantMessage' || (e.component === 'UserMessage' && ownPrompt(e.props)))
+      return next(e)
+    })
+    on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) =>
+      e.props.hasSurvey || e.viewport?.isFullscreen !== true || e.props.view.agentId !== undefined ? next(e) : navBand($, e, nav, await next(e)))
   }
   if (style.planStyle !== 'off') on('ui.render', { component: 'ToolResult', ...here }, async ($, e, next) => (await planRow($, e, style, { probes, latex, pathChecks, surfaced: forSurface })) ?? next(e))
   let firstEdit: string | undefined
@@ -1197,9 +1235,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'UserMessage', ...here }, async ($, e, next) => {
-    const kind = e.props.origin.kind
-    const own = kind === 'composer' || kind === 'bridge' || ((kind === 'unclassified' || kind === 'sdk') && !e.props.from && !e.props.task)
-    if (!own) return next(e)
+    if (!ownPrompt(e.props)) return next(e)
     const at = style.clock === 'off' ? undefined : sentAt(await read($, sent), e.props.text, await firstDrawn($, e.requestId))
     const time = at === undefined ? undefined : clockText(at, await $.clock.now(), style.clock)
     if (style.promptStyle === 'off') return withPromptCopy($, $.ui.resolve(e), style, e.props.text, e.requestId, await (time === undefined ? next(e) : next({ ...e, props: { ...e.props, text: `[${time}] ${e.props.text}` } })))

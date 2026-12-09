@@ -60,6 +60,7 @@ export type Style = {
   runningDot: 'ring' | 'blink'
   dotDark?: boolean
   unreadPrompts: boolean
+  messageNav: boolean
   narration?: boolean
   ink?: string
   inside?: 'quote' | 'alert'
@@ -173,6 +174,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),
     runningDot: pick(options.runningDot, ['ring', 'blink'] as const, 'ring'),
     unreadPrompts: options.unreadPrompts === true,
+    messageNav: options.messageNav === true,
     diffStyle: pick(options.diffStyle, ['card', 'full', 'marks', 'bar'] as const, 'card'),
     shellEdits: pick(options.shellEdits, ['list', 'diffs'] as const, 'list'),
     codeStyle: pick(options.codeStyle, ['plain', 'framed', 'filled', 'card'] as const, 'plain'),
