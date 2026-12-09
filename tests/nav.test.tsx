@@ -1,8 +1,8 @@
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
-import { NAV_KEEP, navTargets, newNav, noteSeen } from '../hooks/nav'
-import type { Seen } from '../hooks/nav'
+import { NAV_KEEP, NAV_PAGES, navPress, newNav, noteSeen, spotsOf, textKey, toolKey } from '../hooks/nav'
+import type { Entry, Seen } from '../hooks/nav'
 
 const engine = (on: On) =>
   on('ui.render', ($, e) => {
@@ -10,66 +10,120 @@ const engine = (on: On) =>
     return <Text>engine</Text>
   })
 
-const rows = (list: [id: string, onScreen: Seen | null, isMessage?: boolean][]) => {
+const you = (text: string): Entry => ({ role: 'user', text, toolUses: [] })
+const claude = (text: string, tools: string[] = []): Entry => ({ role: 'assistant', text, toolUses: tools.map(tool_use_id => ({ tool_use_id })) })
+const SESSION = [you('first prompt'), claude('reply one'), claude('', ['t1']), you(''), claude('reply two'), you('second prompt'), claude('reply three')]
+const top = { first: 0, last: 3, of: 4 }
+
+const navOf = (session: Entry[], list: [id: string, key: string, onScreen: Seen | null, isMessage?: boolean][]) => {
   const nav = newNav()
-  for (const [id, onScreen, isMessage = true] of list) noteSeen(nav, id, onScreen, isMessage)
+  nav.spots = spotsOf(session)
+  for (const [id, key, onScreen, isMessage = true] of list) noteSeen(nav, id, key, onScreen, isMessage)
   return nav
 }
 
 const band = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 75, scroll: { offset: 0, bodyRows: 10 }, view: {} }
 const fullscreen = { columns: 80, rows: 24, isFullscreen: true }
 
-test('message nav steps up to the messages above the one at the top of the screen, nearest first, and down to the ones below', () => {
-  const nav = rows([['p1', null], ['r1', null], ['t1', null, false], ['r2', { first: 0, last: 5, of: 6 }], ['p2', { first: 0, last: 3, of: 4 }]])
-  expect(navTargets(nav, 'up')).toEqual(['r1', 'p1'])
-  expect(navTargets(nav, 'down')).toEqual(['p2'])
+test('message nav takes the order from the session, not from the order rows are drawn in', () => {
+  const nav = navOf(SESSION, [['r3', textKey('reply three'), top], ['r1', textKey('reply one'), null], ['p2', textKey('second prompt'), null], ['p1', textKey('first prompt'), null]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'p2' })
+})
+
+test('message nav pages toward a message not drawn yet, and the next press lands on it', () => {
+  const nav = navOf(SESSION, [['r3', textKey('reply three'), top]])
+  expect(navPress(nav, 'up')).toEqual({ reveal: 'r3', block: 'end' })
+  noteSeen(nav, 'r2', textKey('reply two'), top, true)
+  noteSeen(nav, 'p2', textKey('second prompt'), { first: 0, last: 1, of: 2 }, true)
+  expect(navPress(nav, 'up')).toEqual({ to: 'p2' })
+  expect(navPress(nav, 'up')).toEqual({ reveal: 'r2', block: 'end' })
+})
+
+test('message nav steps down to the next message, paging from the bottom row while it is not drawn', () => {
+  const nav = navOf(SESSION, [['r1', textKey('reply one'), top], ['t1', toolKey('t1'), { first: 0, last: 0, of: 1 }, false]])
+  expect(navPress(nav, 'down')).toEqual({ reveal: 't1', block: 'start' })
+  noteSeen(nav, 'r2', textKey('reply two'), null, true)
+  expect(navPress(nav, 'down')).toEqual({ to: 'r2' })
+})
+
+test('message nav stops paging toward a message it cannot find', () => {
+  const nav = navOf(SESSION, [['r3', textKey('reply three'), top]])
+  for (let page = 0; page < NAV_PAGES; page++) expect(navPress(nav, 'up')).toEqual({ reveal: 'r3', block: 'end' })
+  noteSeen(nav, 'r2', textKey('reply two'), top, true)
+  noteSeen(nav, 'r1', textKey('reply one'), null, true)
+  expect(navPress(nav, 'up')).toEqual({ to: 'r1' })
+})
+
+test('message nav drops a page target that turns out to be another agent\'s message', () => {
+  const session = [you('first prompt'), you('Agent "refactor" finished'), claude('reply')]
+  const nav = navOf(session, [['reply', textKey('reply'), top]])
+  expect(navPress(nav, 'up')).toEqual({ reveal: 'reply', block: 'end' })
+  noteSeen(nav, 'agent', textKey('Agent "refactor" finished'), top, false)
+  noteSeen(nav, 'p1', textKey('first prompt'), null, true)
+  expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
 })
 
 test('message nav goes back to the start of a message whose top is scrolled off before the one above it', () => {
-  const nav = rows([['p1', null], ['r1', null], ['r2', { first: 4, last: 9, of: 12 }]])
-  expect(navTargets(nav, 'up')).toEqual(['r2', 'r1', 'p1'])
+  const nav = navOf(SESSION, [['r3', textKey('reply three'), { first: 4, last: 9, of: 12 }]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'r3' })
 })
 
 test('message nav counts a message showing all but the blank row above it as at its start', () => {
-  const nav = rows([['p1', null], ['r1', { first: 1, last: 6, of: 7 }]])
-  expect(navTargets(nav, 'up')).toEqual(['p1'])
+  const nav = navOf(SESSION, [['r3', textKey('reply three'), { first: 1, last: 6, of: 7 }], ['p2', textKey('second prompt'), null]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'p2' })
 })
 
-test('a tool row at the top of the screen anchors message nav without being a stop', () => {
-  const nav = rows([['p1', null], ['r1', null], ['t1', { first: 2, last: 3, of: 4 }, false], ['t2', { first: 0, last: 1, of: 2 }, false], ['r2', { first: 0, last: 5, of: 6 }]])
-  expect(navTargets(nav, 'up')).toEqual(['r1', 'p1'])
-  expect(navTargets(nav, 'down')).toEqual(['r2'])
+test('a tool row at the top of the screen anchors message nav by its tool id without being a stop', () => {
+  const nav = navOf(SESSION, [['r1', textKey('reply one'), null], ['t1', toolKey('t1'), { first: 2, last: 3, of: 4 }, false], ['r2', textKey('reply two'), top]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'r1' })
+  expect(navPress(nav, 'down')).toEqual({ to: 'r2' })
 })
 
-test('message nav follows a row back on screen and off it again', () => {
-  const nav = rows([['p1', { first: 0, last: 2, of: 3 }], ['r1', { first: 0, last: 5, of: 6 }]])
-  noteSeen(nav, 'p1', null, true)
-  expect(navTargets(nav, 'up')).toEqual(['p1'])
-  noteSeen(nav, 'p1', { first: 0, last: 2, of: 3 }, true)
-  expect(navTargets(nav, 'up')).toEqual([])
-  expect(navTargets(nav, 'down')).toEqual(['r1'])
+test('a prompt sent twice is only taken once its copy is on screen, so message nav never jumps to the other one', () => {
+  const session = [you('yes'), claude('one'), you('yes'), claude('two')]
+  const nav = navOf(session, [['y2', textKey('yes'), null], ['two', textKey('two'), top]])
+  expect(navPress(nav, 'up')).toEqual({ reveal: 'two', block: 'end' })
+  noteSeen(nav, 'y2', textKey('yes'), { first: 0, last: 1, of: 2 }, true)
+  expect(navPress(nav, 'up')).toEqual({ to: 'y2' })
 })
 
-test('with nothing on screen message nav steps up from the last message and has nowhere to go down', () => {
-  const nav = rows([['p1', null], ['t1', null, false], ['r1', null]])
-  expect(navTargets(nav, 'up')).toEqual(['r1', 'p1'])
-  expect(navTargets(nav, 'down')).toEqual([])
+test('a repeated prompt on screen is placed next to the rows around it', () => {
+  const session = [you('yes'), claude('one'), claude('two'), you('yes'), claude('three')]
+  const nav = navOf(session, [['y1', textKey('yes'), top], ['one', textKey('one'), top]])
+  expect(navPress(nav, 'down')).toEqual({ to: 'one' })
 })
 
-test('message nav ignores rows the surface does not place, as on the main screen', () => {
+test('message nav passes over notifications and other agents\' messages', () => {
+  const session = [you('first prompt'), you('<task-notification>done</task-notification>'), you('Agent "refactor" finished'), claude('reply')]
+  const nav = navOf(session, [['p1', textKey('first prompt'), null], ['agent', textKey('Agent "refactor" finished'), null, false], ['reply', textKey('reply'), top]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
+})
+
+test('message nav has nowhere to go with nothing on screen, at either end, or before the session is read', () => {
+  expect(navPress(navOf(SESSION, [['r3', textKey('reply three'), null]]), 'up')).toBeUndefined()
+  expect(navPress(navOf(SESSION, [['p1', textKey('first prompt'), top]]), 'up')).toBeUndefined()
+  expect(navPress(navOf(SESSION, [['r3', textKey('reply three'), top]]), 'down')).toBeUndefined()
+  expect(navPress(navOf([], [['r3', textKey('reply three'), top]]), 'up')).toBeUndefined()
+})
+
+test('message nav ignores rows the surface does not place, as on the main screen, and says which rows are new', () => {
   const nav = newNav()
-  noteSeen(nav, 'p1', undefined, true)
-  expect(nav.order).toEqual([])
-  expect(navTargets(nav, 'up')).toEqual([])
+  expect(noteSeen(nav, 'p1', textKey('first prompt'), undefined, true)).toBe(false)
+  expect(nav.rows.size).toBe(0)
+  expect(noteSeen(nav, 'p1', textKey('first prompt'), null, true)).toBe(true)
+  expect(noteSeen(nav, 'p1', textKey('first prompt'), top, true)).toBe(false)
 })
 
 test('message nav keeps the newest rows and drops the oldest past its limit', () => {
   const nav = newNav()
-  for (let i = 0; i <= NAV_KEEP; i++) noteSeen(nav, `m${i}`, null, true)
-  expect(nav.order).toHaveLength(NAV_KEEP)
-  expect(nav.order[0]).toBe('m1')
-  expect(nav.seen.has('m0')).toBe(false)
-  expect(nav.messages.has('m0')).toBe(false)
+  for (let i = 0; i <= NAV_KEEP; i++) noteSeen(nav, `m${i}`, textKey(`m${i}`), null, true)
+  expect(nav.rows.size).toBe(NAV_KEEP)
+  expect(nav.rows.has('m0')).toBe(false)
+})
+
+test('message nav keeps only the keys of the session, not its text', () => {
+  expect(spotsOf([claude('a reply that goes on '.repeat(20), ['t9'])])).toEqual([{ keys: [toolKey('t9'), textKey('a reply that goes on '.repeat(20))], stop: textKey('a reply that goes on '.repeat(20)) }])
+  expect(textKey('a reply that goes on '.repeat(20)).length).toBeLessThan(90)
 })
 
 test('messageNav draws ▲ and ▼ at the right end of the band above the prompt in fullscreen, under what draws beneath', { options: { messageNav: true } }, async ($, on) => {
