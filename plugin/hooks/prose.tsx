@@ -348,8 +348,11 @@ const renderStrong = (
   )
 }
 
-const asideAfter = (n: Inline, mode: Exclude<ProseStyle, 'off'>, depth: number, atStart: boolean): number =>
-  n.kind === 'strong' || n.kind === 'emphasis' || n.kind === 'strike' ? tokenizeProse(inlineText(n.children), mode, depth, atStart).asideDepth : depth
+const asideAfter = (n: Inline, mode: Exclude<ProseStyle, 'off'>, depth: number, atStart: boolean): number => {
+  if (n.kind === 'text') return tokenizeProse(n.text, mode, depth, atStart).asideDepth
+  if (n.kind !== 'strong' && n.kind !== 'emphasis' && n.kind !== 'strike') return depth
+  return n.children.reduce((d, c) => asideAfter(c, mode, d, atStart), depth)
+}
 
 export const renderProseInline = (
   el: ElementTable,

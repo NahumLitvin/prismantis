@@ -192,7 +192,7 @@ test('hintsFor omits PROSE_STYLE_HINT by default (off)', { options: { diagramHin
 })
 
 test('an aside closed inside bold or italic stops dimming the text after it', { options: { proseStyle: 'shaped', replyStyle: 'off' } }, async $ => {
-  for (const md of ['Short (a **bold ending)** remainder here.', 'Short (an *italic ending)* remainder here.', 'Short (a ~~struck ending)~~ remainder here.']) {
+  for (const md of ['Short **`(`** remainder here.', 'Short (a **bold ending)** remainder here.', 'Short (an *italic ending)* remainder here.', 'Short (a ~~struck ending)~~ remainder here.']) {
     for (const surface of ['terminal', 'desktop'] as const) {
       const ui = await $.ui.mount({ ...draw(md), surface })
       const after = await ui.find({ type: 'Text', text: /^ remainder here\.$/ })
