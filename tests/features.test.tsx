@@ -1532,6 +1532,20 @@ for (const promptStyle of ['bubble', 'framed'] as const) {
   })
 }
 
+for (const promptStyle of ['bubble', 'framed'] as const) {
+  test(`promptWidth full draws a ${promptStyle} prompt across the width and keeps its label on its side`, { options: { promptStyle, promptWidth: 'full' } }, async $ => {
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount(prompt('short prompt', 'sdk', surface))
+      const boxes = await ui.findAll({ type: 'Box' })
+      expect(boxes.find(b => b.props.borderStyle === 'round')?.props.width).toBe('100%')
+      expect(boxes.some(b => b.props.flexDirection === 'column' && b.props.width === '100%' && b.props.alignItems === 'flex-end')).toBe(true)
+      expect(boxes.find(b => b.props.borderStyle === 'round')?.props.backgroundColor !== undefined).toBe(promptStyle === 'bubble')
+      expect((await ui.find({ type: 'Text', text: /^You {2}⬤ $/ }))?.props.bold).toBe(true)
+      await ui.unmount()
+    }
+  })
+}
+
 test('promptAlign left with small bubble labels puts the dot before You', { options: { promptAlign: 'left', bubbleLabels: 'small' } }, async $ => {
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount(prompt('hi', 'sdk', surface))

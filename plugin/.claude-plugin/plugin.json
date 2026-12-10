@@ -191,6 +191,13 @@
       "default": "right",
       "options": ["right", "left"]
     },
+    "promptWidth": {
+      "type": "string",
+      "title": "Your prompt width",
+      "description": "How wide your prompts draw with promptStyle bubble or framed. fit: as wide as the longest line, at most three quarters of the reply. full: across the whole width, keeping the fill, the frame color and the You ⬤ label. The other prompt styles ignore it.",
+      "default": "fit",
+      "options": ["fit", "full"]
+    },
     "replyStyle": {
       "type": "string",
       "title": "Claude's reply style",

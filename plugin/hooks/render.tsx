@@ -4421,7 +4421,7 @@ const chatWidth = (lines: readonly string[], room: number, stamp: number, pasted
   pasted ? room : Math.min(room, Math.max(...lines.map(width)) + stamp + 4)
 
 const chatSize = (style: Style, hebrew: boolean, lines: readonly string[], columns: number, time: string | undefined, pasted: boolean): number | '100%' =>
-  hebrew && mirrored(style) ? '100%' : chatWidth(lines, promptRoom(style, columns), time === undefined ? 0 : time.length + 1, pasted)
+  style.promptWidth === 'full' || (hebrew && mirrored(style)) ? '100%' : chatWidth(lines, promptRoom(style, columns), time === undefined ? 0 : time.length + 1, pasted)
 
 const hugsText = (style: Style, size: number | '100%'): boolean => style.gridFace === true && size !== '100%'
 
@@ -4434,7 +4434,7 @@ const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size
     <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, size)}>{content}</el.Box>
   )
   return (
-    <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
+    <el.Box flexDirection="column" width="100%" {...(size === '100%' && style.promptWidth !== 'full' ? {} : { alignItems: side })}>
       {style.bubbleLabels === 'off' ? null : <el.Text color={color} bold>{youHead(style)}</el.Text>}
       {hugsText(style, size) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
     </el.Box>
