@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NAV_KEEP, NAV_PAGES, navPress, newNav, noteSeen, spotsOf, textKey, toolKey } from '../hooks/nav'
+import { NAV_KEEP, NAV_PAGES, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from '../hooks/nav'
 import type { Entry, Seen } from '../hooks/nav'
 
 const engine = (on: On) =>
@@ -85,6 +85,51 @@ test('your own prompt that starts with < is a stop, while Claude Code\'s own tag
   const session = [you('<div>fix this</div>'), you('<command-name>/mcp</command-name>'), you('<task-notification>done</task-notification>'), claude('reply')]
   const nav = navOf(session, [['div', textKey('<div>fix this</div>'), null], ['reply', textKey('reply'), top]])
   expect(navPress(nav, 'up')).toEqual({ to: 'div' })
+})
+
+test('a prompt of your own in a dash-named tag of its own is a stop', () => {
+  const session = [you('<my-widget>fix this</my-widget>'), claude('reply')]
+  const nav = navOf(session, [['w', textKey('<my-widget>fix this</my-widget>'), null], ['reply', textKey('reply'), top]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'w' })
+})
+
+for (const tag of ['task-notification', 'command-name', 'local-command-caveat', 'local-command-stdout', 'system-reminder', 'bash-input', 'teammate-message', 'cross-session-message']) {
+  test(`Claude Code's own <${tag}> entries are not stops`, () => {
+    const session = [you('first prompt'), you(`<${tag}>x</${tag}>`), claude('reply')]
+    const nav = navOf(session, [['p1', textKey('first prompt'), null], ['reply', textKey('reply'), top]])
+    expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
+  })
+}
+
+test('a row prismantis draws as your prompt is a stop whatever its text starts with', () => {
+  const session = [you('<system-reminder>typed by hand</system-reminder>'), claude('reply')]
+  const nav = navOf(session, [['p1', textKey('<system-reminder>typed by hand</system-reminder>'), null], ['reply', textKey('reply'), top]])
+  expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
+})
+
+test('a jump Claude Code refuses leaves message nav where it was', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null], ['r2', textKey('reply two'), null]])
+  expect(navPress(nav, 'down')).toEqual({ to: 'r1' })
+  navRefused(nav, nav.presses)
+  expect(navPress(nav, 'down')).toEqual({ to: 'r1' })
+})
+
+test('a refused page does not use up one of the pages', () => {
+  const nav = navOf(SESSION, [['r2', textKey('reply two'), null], ['r3', textKey('reply three'), top]])
+  for (let page = 0; page < NAV_PAGES; page++) {
+    expect(navPress(nav, 'up')).toEqual({ reveal: 'r3', block: 'end' })
+    navRefused(nav, nav.presses)
+  }
+  expect(navPress(nav, 'up')).toEqual({ reveal: 'r3', block: 'end' })
+})
+
+test('a refusal that comes after a newer press is ignored', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null], ['r2', textKey('reply two'), null]])
+  navPress(nav, 'down')
+  const first = nav.presses
+  expect(navPress(nav, 'down')).toEqual({ to: 'r2' })
+  navRefused(nav, first)
+  expect(navPress(nav, 'up')).toEqual({ to: 'r1' })
 })
 
 test('a repeated prompt seen after a jump is placed below the row the jump landed on', () => {
@@ -178,7 +223,7 @@ test('message nav keeps the newest rows and drops the oldest past its limit', ()
 })
 
 test('message nav keeps only the keys of the session, not its text', () => {
-  expect(spotsOf([claude('a reply that goes on '.repeat(20), ['t9'])])).toEqual([{ keys: [toolKey('t9'), textKey('a reply that goes on '.repeat(20))], stop: textKey('a reply that goes on '.repeat(20)) }])
+  expect(spotsOf([claude('a reply that goes on '.repeat(20), ['t9'])])).toEqual([{ keys: [toolKey('t9'), textKey('a reply that goes on '.repeat(20))], text: textKey('a reply that goes on '.repeat(20)), stop: true }])
   expect(textKey('a reply that goes on '.repeat(20)).length).toBeLessThan(90)
 })
 

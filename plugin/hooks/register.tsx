@@ -11,7 +11,7 @@ import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipbo
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
 import type { Nav, NavWay } from './nav'
-import { navPress, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
+import { navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
 import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
@@ -955,7 +955,11 @@ const readSession = ($: EngineInterface, nav: Nav, read: { busy: boolean }) => {
 const scrollNav = ($: EngineInterface, nav: Nav, read: { busy: boolean }, way: NavWay) => {
   const step = navPress(nav, way)
   if (!step) return readSession($, nav, read)
-  void $.ui.scroll('to' in step ? { to: { requestId: step.to }, block: 'start' } : { to: { requestId: step.reveal }, block: step.block }).catch(() => undefined)
+  const mark = nav.presses
+  void $.ui.scroll('to' in step ? { to: { requestId: step.to }, block: 'start' } : { to: { requestId: step.reveal }, block: step.block }).then(
+    moved => void (moved.deny && navRefused(nav, mark)),
+    () => navRefused(nav, mark),
+  )
 }
 
 const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, nav: Nav, read: { busy: boolean }, below: RenderElement): RenderElement => {

@@ -1,19 +1,23 @@
 export type Seen = { first: number; last: number; of: number }
 export type Entry = { role: 'user' | 'assistant'; text: string; toolUses: readonly { tool_use_id: string }[] }
-export type Spot = { keys: string[]; stop?: string }
+export type Spot = { keys: string[]; text?: string; stop: boolean }
 export type Row = { key: string; isMessage: boolean; seen: Seen | null }
 export type NavWay = 'up' | 'down'
-export type Nav = { rows: Map<string, Row>; spots: Spot[]; pending?: { goal: number; way: NavWay; pages: number }; anchor?: { id: string; at: number } }
+type Pending = { goal: number; way: NavWay; pages: number }
+type Anchor = { id: string; at: number }
+export type Nav = { rows: Map<string, Row>; spots: Spot[]; pending?: Pending; anchor?: Anchor; presses: number; undo?: { mark: number; seen: Map<string, Seen | null>; pending?: Pending; anchor?: Anchor } }
 export type NavStep = { to: string } | { reveal: string; block: 'start' | 'end' }
 type Placed = { id: string; row: Row; at: number }
-type Hint = { near: number; far: number; anchor?: { id: string; at: number } }
+type Hint = { near: number; far: number; anchor?: Anchor }
 
 export const NAV_KEEP = 5000
 export const NAV_PAGES = 6
 
-const OWN_TAG = /^<[a-z]+(-[a-z]+)+[\s>]/
+const ENGINE_TAGS = new Set(['bash-input', 'bash-stderr', 'bash-stdout', 'command-args', 'command-message', 'command-name', 'cross-session-message', 'fork-boilerplate', 'local-command-caveat', 'local-command-stderr', 'local-command-stdout', 'system-reminder', 'task-notification', 'teammate-message', 'user-prompt-submit-hook'])
 
-export const newNav = (): Nav => ({ rows: new Map(), spots: [] })
+const engineTag = (text: string) => ENGINE_TAGS.has(/^\s*<([a-z]+(?:-[a-z]+)*)[\s>]/.exec(text)?.[1] ?? '')
+
+export const newNav = (): Nav => ({ rows: new Map(), spots: [], presses: 0 })
 
 export const textKey = (text: string) => `text:${text.replace(/\s+/g, ' ').trim().slice(0, 80)}`
 export const toolKey = (id: string) => `tool:${id}`
@@ -22,7 +26,7 @@ export const spotsOf = (entries: readonly Entry[]): Spot[] =>
   entries.map(entry => {
     const text = entry.text ? textKey(entry.text) : undefined
     const keys = [...entry.toolUses.map(use => toolKey(use.tool_use_id)), ...(text ? [text] : [])]
-    return text && (entry.role === 'assistant' || !OWN_TAG.test(entry.text)) ? { keys, stop: text } : { keys }
+    return text ? { keys, text, stop: entry.role === 'assistant' || !engineTag(entry.text) } : { keys, stop: false }
   })
 
 export const noteSeen = (nav: Nav, id: string, key: string, onScreen: Seen | null | undefined, isMessage: boolean): boolean => {
@@ -72,17 +76,18 @@ const placedOf = (nav: Nav, places: Map<string, number[]>): Placed[] => {
   return rows.map(([id, row]) => ({ id, row, at: spotOf(id, row, places.get(row.key)!, hint) })).sort((a, b) => a.at - b.at)
 }
 
-const goalOf = (nav: Nav, skipped: Set<string>, from: number, way: NavWay): number | undefined => {
+type Kinds = { skipped: Set<string>; mine: Set<string> }
+
+const isStop = (spot: Spot | undefined, kinds: Kinds) => spot?.text !== undefined && (kinds.mine.has(spot.text) || (spot.stop && !kinds.skipped.has(spot.text)))
+
+const goalOf = (nav: Nav, kinds: Kinds, from: number, way: NavWay): number | undefined => {
   const by = way === 'up' ? -1 : 1
-  for (let at = from + by; at >= 0 && at < nav.spots.length; at += by) {
-    const stop = nav.spots[at]!.stop
-    if (stop && !skipped.has(stop)) return at
-  }
+  for (let at = from + by; at >= 0 && at < nav.spots.length; at += by) if (isStop(nav.spots[at], kinds)) return at
   return undefined
 }
 
 const stepTo = (nav: Nav, places: Map<string, number[]>, placed: Placed[], goal: number, way: NavWay): NavStep | undefined => {
-  const key = nav.spots[goal]!.stop!
+  const key = nav.spots[goal]!.text!
   const unique = (places.get(key)?.length ?? 0) < 2
   const hit = placed.find(near => near.row.key === key && near.row.isMessage && (unique || (near.row.seen && near.at === goal)))
   if (hit) return { to: hit.id }
@@ -102,29 +107,43 @@ const jumped = (nav: Nav, placed: Placed[], step: NavStep | undefined, goal: num
   return step
 }
 
-const heldOf = (nav: Nav, skipped: Set<string>, way: NavWay): { pending?: Nav['pending']; past?: number } => {
+const heldOf = (nav: Nav, kinds: Kinds, way: NavWay): { pending?: Pending; past?: number } => {
   const held = nav.pending?.way === way ? nav.pending : undefined
   nav.pending = undefined
   if (!held) return {}
   if (held.pages >= NAV_PAGES) return { past: held.goal }
-  const stop = nav.spots[held.goal]?.stop
-  return stop && !skipped.has(stop) ? { pending: held } : {}
+  return isStop(nav.spots[held.goal], kinds) ? { pending: held } : {}
 }
 
 const startOf = (from: number, past: number | undefined, way: NavWay) => (past === undefined ? from : way === 'up' ? Math.min(from, past) : Math.max(from, past))
 
 const cutAtTop = (top: Placed | undefined): top is Placed => top?.row.isMessage === true && (top.row.seen?.first ?? 0) > 1
 
+export const navRefused = (nav: Nav, mark: number): void => {
+  const undo = nav.undo
+  if (undo?.mark !== mark) return
+  for (const [id, seen] of undo.seen) {
+    const row = nav.rows.get(id)
+    if (row) row.seen = seen
+  }
+  nav.pending = undo.pending
+  nav.anchor = undo.anchor
+  nav.undo = undefined
+}
+
 export const navPress = (nav: Nav, way: NavWay): NavStep | undefined => {
+  nav.presses++
+  nav.undo = { mark: nav.presses, seen: new Map([...nav.rows].map(([id, row]) => [id, row.seen])), pending: nav.pending, anchor: nav.anchor }
   const places = placesOf(nav.spots)
   const placed = placedOf(nav, places)
   const top = placed.find(near => near.row.seen)
-  const skipped = new Set([...nav.rows.values()].filter(row => !row.isMessage).map(row => row.key))
-  const { pending, past } = heldOf(nav, skipped, way)
+  const rows = [...nav.rows.values()]
+  const kinds = { skipped: new Set(rows.filter(row => !row.isMessage).map(row => row.key)), mine: new Set(rows.filter(row => row.isMessage).map(row => row.key)) }
+  const { pending, past } = heldOf(nav, kinds, way)
   const from = top?.at ?? (way === 'up' ? nav.spots.length : undefined)
   if (from === undefined) return undefined
   if (!pending && way === 'up' && cutAtTop(top)) return jumped(nav, placed, { to: top.id }, top.at)
-  const goal = pending?.goal ?? goalOf(nav, skipped, startOf(from, past, way), way)
+  const goal = pending?.goal ?? goalOf(nav, kinds, startOf(from, past, way), way)
   if (goal === undefined) return undefined
   const step = stepTo(nav, places, placed, goal, way)
   if (step && 'reveal' in step) nav.pending = { goal, way, pages: (pending?.pages ?? 0) + 1 }
