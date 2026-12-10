@@ -146,6 +146,31 @@ test('a repeated prompt cut at the bottom edge is placed below the rows above it
   expect(navPress(nav, 'down')).toEqual({ to: 'y2' })
 })
 
+test('a repeated prompt that came in cut at the bottom edge keeps its spot once fully on screen', () => {
+  const session = [you('yes'), claude('one'), you('yes'), claude('two')]
+  const nav = navOf(session, [['one', textKey('one'), top]])
+  noteSeen(nav, 'y2', textKey('yes'), { first: 0, last: 0, of: 2 }, true)
+  noteSeen(nav, 'y2', textKey('yes'), { first: 0, last: 1, of: 2 }, true)
+  expect(navPress(nav, 'down')).toEqual({ to: 'y2' })
+})
+
+test('a repeated prompt that came in cut at the top edge keeps its spot once fully on screen', () => {
+  const session = [you('yes'), claude('a'), claude('b'), claude('one'), you('yes')]
+  const nav = navOf(session, [['a', textKey('a'), null], ['one', textKey('one'), top]])
+  noteSeen(nav, 'y1', textKey('yes'), { first: 2, last: 3, of: 4 }, true)
+  noteSeen(nav, 'y1', textKey('yes'), { first: 0, last: 3, of: 4 }, true)
+  expect(navPress(nav, 'down')).toEqual({ to: 'a' })
+})
+
+test('a repeated prompt placed after a jump keeps its spot after a wheel scroll', () => {
+  const session = [you('yes'), claude('one'), you('yes'), claude('two')]
+  const nav = navOf(session, [['y1', textKey('yes'), top], ['one', textKey('one'), { first: 0, last: 1, of: 2 }]])
+  expect(navPress(nav, 'down')).toEqual({ to: 'one' })
+  noteSeen(nav, 'y2', textKey('yes'), { first: 0, last: 1, of: 2 }, true)
+  noteSeen(nav, 'one', textKey('one'), { first: 2, last: 3, of: 4 }, true)
+  expect(navPress(nav, 'down')).toEqual({ to: 'y2' })
+})
+
 test('a copy of a repeated prompt left below the screen is never taken for the one above', () => {
   const session = [you('yes'), claude('one'), you('yes'), claude('two')]
   const nav = navOf(session, [['one', textKey('one'), null], ['y2', textKey('yes'), top], ['two', textKey('two'), top]])

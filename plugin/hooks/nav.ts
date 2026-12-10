@@ -1,11 +1,11 @@
 export type Seen = { first: number; last: number; of: number }
 export type Entry = { role: 'user' | 'assistant'; text: string; toolUses: readonly { tool_use_id: string }[] }
 export type Spot = { keys: string[]; text?: string; stop: boolean }
-export type Row = { key: string; isMessage: boolean; seen: Seen | null }
+export type Row = { key: string; isMessage: boolean; seen: Seen | null; at?: number }
 export type NavWay = 'up' | 'down'
 type Pending = { goal: number; way: NavWay; pages: number }
 type Anchor = { id: string; at: number }
-export type Nav = { rows: Map<string, Row>; spots: Spot[]; pending?: Pending; anchor?: Anchor; presses: number; undo?: { mark: number; seen: Map<string, Seen | null>; pending?: Pending; anchor?: Anchor } }
+export type Nav = { rows: Map<string, Row>; spots: Spot[]; places?: { spots: Spot[]; map: Map<string, number[]> }; pending?: Pending; anchor?: Anchor; presses: number; undo?: { mark: number; seen: Map<string, Seen | null>; pending?: Pending; anchor?: Anchor } }
 export type NavStep = { to: string } | { reveal: string; block: 'start' | 'end' }
 type Placed = { id: string; row: Row; at: number }
 type Hint = { near: number; far: number; anchor?: Anchor }
@@ -35,13 +35,33 @@ export const noteSeen = (nav: Nav, id: string, key: string, onScreen: Seen | nul
   const row = nav.rows.get(id)
   if (row) {
     const grew = row.key !== key
+    if (grew) row.at = undefined
     row.key = key
     row.seen = onScreen
+    row.at ??= pinOf(nav, id, row)
     return grew
   }
-  nav.rows.set(id, { key, isMessage, seen: onScreen })
+  const added: Row = { key, isMessage, seen: onScreen }
+  nav.rows.set(id, added)
+  added.at = pinOf(nav, id, added)
   if (nav.rows.size > NAV_KEEP) nav.rows.delete(nav.rows.keys().next().value!)
   return true
+}
+
+const placesNow = (nav: Nav): Map<string, number[]> => {
+  if (nav.places?.spots !== nav.spots) nav.places = { spots: nav.spots, map: placesOf(nav.spots) }
+  return nav.places.map
+}
+
+const pinOf = (nav: Nav, id: string, row: Row): number | undefined => {
+  const seen = row.seen
+  if (!seen || (seen.first <= 1 && seen.last >= seen.of - 1)) return undefined
+  const places = placesNow(nav)
+  const list = places.get(row.key)
+  if (!list || list.length < 2) return undefined
+  const fixed = [...nav.rows].flatMap(([other, it]) => (other !== id && it.seen && places.get(it.key)?.length === 1 ? places.get(it.key)! : []))
+  if (!fixed.length) return undefined
+  return seen.first > 1 ? list.findLast(at => at < Math.min(...fixed)) : list.find(at => at > Math.max(...fixed))
 }
 
 const placesOf = (spots: Spot[]): Map<string, number[]> => {
@@ -60,6 +80,7 @@ const closest = (list: number[], near: number) => (near === Infinity ? list.at(-
 
 const spotOf = (id: string, row: Row, list: number[], hint: Hint): number => {
   if (id === hint.anchor?.id) return hint.anchor.at
+  if (row.at !== undefined && list.includes(row.at)) return row.at
   if (list.length === 1 || !row.seen) return closest(list, hint.near)
   const low = Math.max(hint.anchor?.at ?? -Infinity, row.seen.last < row.seen.of - 1 ? hint.far : -Infinity)
   const high = row.seen.first > 1 ? hint.near : Infinity
@@ -134,7 +155,7 @@ export const navRefused = (nav: Nav, mark: number): void => {
 export const navPress = (nav: Nav, way: NavWay): NavStep | undefined => {
   nav.presses++
   nav.undo = { mark: nav.presses, seen: new Map([...nav.rows].map(([id, row]) => [id, row.seen])), pending: nav.pending, anchor: nav.anchor }
-  const places = placesOf(nav.spots)
+  const places = placesNow(nav)
   const placed = placedOf(nav, places)
   const top = placed.find(near => near.row.seen)
   const rows = [...nav.rows.values()]
