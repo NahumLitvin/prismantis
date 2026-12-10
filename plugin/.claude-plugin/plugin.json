@@ -312,7 +312,7 @@
     "highlightOutput": {
       "type": "boolean",
       "title": "Highlight tool output",
-      "description": "Color tool results that are JSON, JSON lines or a diff, like MCP replies and jq or git diff output, pretty-print minified JSON when expanded with ctrl+o, and mark the size and saved file of a result too large to show. Needs toolRows on.",
+      "description": "Color tool results that are JSON, JSON lines or a diff, like MCP replies and jq or git diff output, draw a git diff as diff cards with the changed words marked, pretty-print minified JSON when expanded with ctrl+o, and mark the size and saved file of a result too large to show. Needs toolRows on.",
       "default": false
     },
     "fullPaths": {

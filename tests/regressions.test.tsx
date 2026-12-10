@@ -7,7 +7,7 @@ import { inlineText, parse } from '../hooks/markdown'
 import { tableHtml, tableText } from '../hooks/html'
 import { chartCells, diagramPalette, distinctHues, inlineMarks, mermaidText, shortenEdgeLabels } from '../hooks/mermaid'
 import type { TerminalEnv } from '../hooks/render'
-import { drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
+import { diffOutput, drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
 import { longestWord, width, wrapRanges } from '../hooks/layout'
 import { PRESET_NAMES, PRESETS } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
@@ -3822,15 +3822,149 @@ test('highlightOutput keeps a reply too long to pretty-print compact and colored
   await ui.unmount()
 })
 
-test('highlightOutput draws git diff output in the theme diff colors, headers and hunk lines apart', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+test('highlightOutput draws git diff output as diff cards with the changed words marked', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'diff --git a/a.md b/a.md\nindex 1..2 100644\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@ intro\n keep\n-old line\n+new line\n'
+  for (const expanded of [false, true]) {
+    const ui = await $.ui.mount(toolText('hl-diff', 'Bash', { stdout, stderr: '' }, expanded))
+    expect(await ui.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^-old line$/ })).toBeUndefined()
+    const lit = (await ui.findAll({ type: 'Text' })).filter(n => n.props.backgroundColor !== undefined && /^(old|new)$/.test(n.text)).map(n => n.text)
+    expect(lit).toEqual(['old', 'new'])
+    await ui.unmount()
+  }
+})
+
+test('highlightOutput draws git diff output as diff cards in a verbose group too', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@\n keep\n-old line\n+new line\n'
+  const ui = await expandAnsi($, 'hl-group', stdout)
+  expect(await ui.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^-old line$/ })).toBeUndefined()
+  const lit = (await ui.findAll({ type: 'Text' })).filter(n => n.props.backgroundColor !== undefined && /^(old|new)$/.test(n.text)).map(n => n.text)
+  expect(lit).toEqual(['old', 'new'])
+  await ui.unmount()
+})
+
+const treeNodes = (n: unknown): number =>
+  n == null || n === false ? 0 : Array.isArray(n) ? n.reduce((a: number, c) => a + treeNodes(c), 0) : typeof n !== 'object' ? 1 : 1 + treeNodes((n as { children?: unknown }).children)
+
+test('git diff output of 1500 files draws its first cards under the node limit and counts the rest', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = `${Array.from({ length: 1500 }, (_, i) => `diff --git a/p${i}.ts b/p${i}.ts\n--- a/p${i}.ts\n+++ b/p${i}.ts\n@@ -1 +1 @@\n-const a = 1\n+const a = 2`).join('\n')}\n`
+  const ui = await $.ui.mount(toolText('hl-many', 'Bash', { stdout, stderr: '' }, true))
+  expect(treeNodes(await ui.drawn())).toBeLessThan(13000)
+  const more = await ui.find({ type: 'Text', text: /^… \+\d+ more files$/ })
+  expect(more).toBeDefined()
+  const shown = (await ui.findAll({ type: 'Text', text: /^p\d+\.ts \+1 −1$/ })).length
+  expect(shown + Number(/\d+/.exec(more!.text)![0])).toBe(1500)
+  await ui.unmount()
+})
+
+test('highlightOutput keeps the commit header of git show above its diff cards', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\n\n    Pin installs\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
+  const ui = await $.ui.mount(toolText('hl-show', 'Bash', { stdout, stderr: '' }, true))
+  expect(await ui.find({ type: 'Text', text: /^commit 4c73426$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a long commit header of git show folds to six lines and opens in full with ctrl+o', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\nDate:   Mon Jan 5\n\n    Pin installs\n\n    First reason\n    Second reason\n    Third reason\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
+  const folded = await $.ui.mount(toolText('hl-show-fold', 'Bash', { stdout, stderr: '' }))
+  expect(await folded.find({ type: 'Text', text: /^… \+4 lines \(ctrl\+o to expand\)$/ })).toBeDefined()
+  expect(await folded.find({ type: 'Text', text: /Third reason/ })).toBeUndefined()
+  expect(await folded.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await folded.unmount()
+  const open = await $.ui.mount(toolText('hl-show-open', 'Bash', { stdout, stderr: '' }, true))
+  expect(await open.find({ type: 'Text', text: /Third reason/ })).toBeDefined()
+  expect(await open.find({ type: 'Text', text: /^… \+\d+ lines/ })).toBeUndefined()
+  expect(await open.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await open.unmount()
+})
+
+test('a diff the cards cannot read keeps the line colors of highlightOutput', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
   engineStandIn(on)
   const theme = PRESETS['tokyo-night']
-  const stdout = 'diff --git a/a.md b/a.md\nindex 1..2 100644\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@ intro\n keep\n-old line\n+new line\n'
-  const ui = await $.ui.mount(toolText('hl-diff', 'Bash', { stdout, stderr: '' }, true))
+  const stdout = 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1 @@\n-old line\n+new line\ncommit 1234567\nAuthor: Someone\n'
+  const ui = await $.ui.mount(toolText('hl-log', 'Bash', { stdout, stderr: '' }, true))
   expect(await tokenColor(ui, /^\+new line$/)).toBe(theme.diffAdded)
   expect(await tokenColor(ui, /^-old line$/)).toBe(theme.diffRemoved)
-  expect(await tokenColor(ui, /^\+\+\+ b\/a\.md$/)).toBe(theme.codeComment)
-  expect(await tokenColor(ui, /^@@ -1,2 \+1,2 @@$/)).toBe(theme.codeCommand)
+  await ui.unmount()
+})
+
+test('diffOutput reads new, removed, renamed and plain unified diff files, and refuses what it cannot place', () => {
+  const made = diffOutput('diff --git a/n.ts b/n.ts\nnew file mode 100644\nindex 0..1\n--- /dev/null\n+++ b/n.ts\n@@ -0,0 +1,2 @@\n+a\n+b\n')
+  expect(made?.edits.files).toEqual([{ kind: 'created', path: 'n.ts', lines: ['a', 'b'] }])
+  const gone = diffOutput('diff --git a/o.ts b/o.ts\ndeleted file mode 100644\n--- a/o.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n')
+  expect(gone?.edits.files).toEqual([{ kind: 'deleted', path: 'o.ts', lines: ['x'] }])
+  const moved = diffOutput('diff --git a/p.ts b/q.ts\nsimilarity index 100%\nrename from p.ts\nrename to q.ts\n')
+  expect(moved?.edits.files).toEqual([{ kind: 'renamed', path: 'p.ts', to: 'q.ts' }])
+  const plain = diffOutput('--- old.txt\t2026-01-01\n+++ new.txt\t2026-01-02\n@@ -1,2 +1,2 @@\n same\n-was\n+is\n')
+  expect(plain?.edits.files.map(f => [f.kind, f.path])).toEqual([['modified', 'new.txt']])
+  expect(diffOutput('just some text\nno diff here')).toBeUndefined()
+  expect(diffOutput('diff --git a/a b/a\nBinary files a/a and b/a differ\n')).toBeUndefined()
+  expect(diffOutput('--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n-cut short\n')).toBeUndefined()
+})
+
+test('diffOutput keeps the last blank row and end spaces of a hunk, and refuses a mode change or a rename with edits', () => {
+  const blank = diffOutput('--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-was  \n+is  \n \n')
+  expect(blank?.edits.files).toEqual([{ kind: 'modified', path: 'x', rows: [{ mark: '-', num: 1, text: 'was  ', hunk: 0 }, { mark: '+', num: 1, text: 'is  ', hunk: 0 }, { mark: ' ', num: 2, text: '', hunk: 0 }] }])
+  const ends = diffOutput('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-was\n+is  \n')
+  expect(ends?.edits.files[0]).toMatchObject({ rows: [{ text: 'was' }, { text: 'is  ' }] })
+  expect(diffOutput('diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\nindex 1..2\n--- a/run.sh\n+++ b/run.sh\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/p.ts b/q.ts\nsimilarity index 90%\nrename from p.ts\nrename to q.ts\nindex 1..2\n--- a/p.ts\n+++ b/q.ts\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+})
+
+test('diffOutput reads paths with spaces and decoded quoted names, keeps real a/ directories, and refuses copy or non-plain modes', () => {
+  const spaced = diffOutput('diff --git a/my file.txt b/my file.txt\nindex 1..2 100644\n--- a/my file.txt\t\n+++ b/my file.txt\t\n@@ -1 +1 @@\n-one\n+two\n')
+  expect(spaced?.head).toEqual([])
+  expect(spaced?.edits.files.map(f => f.path)).toEqual(['my file.txt'])
+  const multiSpaced = diffOutput('diff --git a/my file.txt b/my file.txt\n--- a/my file.txt\t\n+++ b/my file.txt\t\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/other dir/two words.ts b/other dir/two words.ts\n--- a/other dir/two words.ts\t\n+++ b/other dir/two words.ts\t\n@@ -1 +1 @@\n-c\n+d\n')
+  expect(multiSpaced?.edits.files.map(f => f.path)).toEqual(['my file.txt', 'other dir/two words.ts'])
+  const quoted = diffOutput('diff --git "a/na\\303\\257ve.txt" "b/na\\303\\257ve.txt"\n--- "a/na\\303\\257ve.txt"\t\n+++ "b/na\\303\\257ve.txt"\t\n@@ -1 +1 @@\n-old\n+new\n')
+  expect(quoted?.edits.files.map(f => f.path)).toEqual(['naïve.txt'])
+  const cjk = diffOutput('diff --git "a/\\346\\274\\242 100%.ts" "b/\\346\\274\\242 100%.ts"\n--- "a/\\346\\274\\242 100%.ts"\n+++ "b/\\346\\274\\242 100%.ts"\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(cjk?.edits.files.map(f => f.path)).toEqual(['漢 100%.ts'])
+  expect(diffOutput('diff --git "a/bad\\tname.txt" "b/bad\\tname.txt"\n--- "a/bad\\tname.txt"\n+++ "b/bad\\tname.txt"\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/src.txt b/copy.txt\nsimilarity index 80%\ncopy from src.txt\ncopy to copy.txt\n--- a/src.txt\n+++ b/copy.txt\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  const noPrefix = diffOutput('diff --git a/config.ts a/config.ts\nindex 1..2 100644\n--- a/config.ts\n+++ a/config.ts\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(noPrefix?.edits.files.map(f => f.path)).toEqual(['a/config.ts'])
+  const realDir = diffOutput('diff --git a/a/config.ts b/a/config.ts\n--- a/a/config.ts\n+++ b/a/config.ts\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(realDir?.edits.files.map(f => f.path)).toEqual(['a/config.ts'])
+  expect(diffOutput('diff --git a/n.txt b/n.txt\nnew file mode 100644\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+payload\n\\ No newline at end of file\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/o.txt b/o.txt\ndeleted file mode 100644\n--- a/o.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-payload\n\\ No newline at end of file\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/run.sh b/run.sh\nnew file mode 100755\n--- /dev/null\n+++ b/run.sh\n@@ -0,0 +1 @@\n+#!/bin/sh\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/sym b/sym\nnew file mode 120000\n--- /dev/null\n+++ b/sym\n@@ -0,0 +1 @@\n+target\n')).toBeUndefined()
+  const showCtrl = diffOutput('commit 123\x07\n\ndiff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n')
+  expect(showCtrl?.head).toEqual(['commit 123', ''])
+})
+
+test('a grouped Bash call with string diff output falls back without losing its command', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const call = { ...ansiShell('hl-str', ''), output: 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1 @@\n-old\n+new\n' }
+  const group = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [call], isActive: false, isExpanded: true } })
+  await group.unmount()
+  const grouped = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: call })
+  expect(await grouped.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+  expect(await grouped.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeUndefined()
+  await grouped.unmount()
+})
+
+test('outside-workspace diff paths do not link in Bash diff cards while repo-relative paths still link', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  filesAt(on, '2.1.289')
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const diff = [
+    'diff --git a/src/in.ts b/src/in.ts\n--- a/src/in.ts\n+++ b/src/in.ts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git ../outside.ts ../outside.ts\n--- ../outside.ts\n+++ ../outside.ts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git /etc/hosts /etc/hosts\n--- /etc/hosts\n+++ /etc/hosts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git //host/share/a.ts //host/share/a.ts\n--- //host/share/a.ts\n+++ //host/share/a.ts\n@@ -1 +1 @@\n-1\n+2',
+  ].join('\n')
+  const ui = await $.ui.mount(toolText('hl-links', 'Bash', { stdout: diff, stderr: '' }, true))
+  expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///work/app/src/in.ts'])
   await ui.unmount()
 })
 
