@@ -4220,6 +4220,14 @@ test('a fenced diff block draws added and removed lines in the theme diff colors
   await ui.unmount()
 })
 
+test('a fenced diff block in a theme with no diff colors keeps the number and flag colors', { options: { theme: 'mono', numberColor: '#00aa00', codeFlagColor: '#aa0000' } }, async $ => {
+  const ui = await $.ui.mount(mount('```diff\n-const b = 2\n+const b = 3\n```'))
+  const inked = async (color: string) => (await ui.findAll({ type: 'Text' })).filter(n => n.props.color === color).map(drawn).join('|')
+  expect(await inked('#00aa00')).toContain('const b = 3')
+  expect(await inked('#aa0000')).toContain('const b = 2')
+  await ui.unmount()
+})
+
 test('/prismantis setup saves to the /config row the engine names for this plugin', async ($, on) => {
   const writes: string[] = []
   on('config.list', () => ({ value: [{ key: 'prismantis@prismantis.tableLayout', label: 'Table layout', kind: 'choice' as const, value: 'classic', options: ['classic', 'auto'], provider: { plugin: 'prismantis@prismantis', tier: 'user' as const }, isLocked: false }] }))
