@@ -1224,6 +1224,13 @@ const laidWidth = (style: Style, widths: number[], columns: number, box: boolean
 
 const laidLine = (style: Style) => (style.gridFace ? { flexWrap: 'nowrap' as const } : {})
 
+const SOFT_BREAK: Inline = { kind: 'text', text: '\u200B' }
+
+const laidBreak = (style: Style, runs: Inline[], floor: number): Inline[] => {
+  const text = inlineText(runs)
+  return style.gridFace && width(text) > floor && !/\s/.test(text) ? [...runs, SOFT_BREAK] : runs
+}
+
 const laidRuleSpace = (style: Style) => (style.gridFace ? { marginY: 1, ...laidLine(style) } : {})
 
 const laidCell = (style: Style, box: boolean) => (style.gridFace ? { alignItems: 'flex-start' as const, ...(box ? { paddingY: 1 } : {}) } : {})
@@ -1341,7 +1348,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       {order.map((c, i) => {
         const w = widths[c]!
         const cell = cellFlow(style, cells[c]!, held, marked)
-        const content = cell ? cell.lines[0]! : cells[c]!
+        const content = laidBreak(style, cell ? cell.lines[0]! : cells[c]!, words[c]!)
         const side = mirror ? (base.align[c] === 'center' ? 'center' : 'flex-start') : cell?.base === 'R' && block.align[c] !== 'center' ? 'flex-end' : justify(c)
         const runs = isHeader ? headerRuns(content) : content
         const face = isHeader ? { bold: true, color: t.tableHeader } : look(at)(c, cells[c]!, own({ color: t.tableText }))

@@ -1975,6 +1975,29 @@ test('a desktop table of CJK cells keeps its column floors to the longest Latin 
   await ui.unmount()
 })
 
+const SPACELESS_TABLE = '| 編號 | 功能名稱 | 說明 | 狀態 |\n|---|---|---|---|\n| 1 | 技能：travel-schedule（旅遊行程） | 把PDF、Excel或機票截圖做成手機版行程網頁，含Google地圖導航與倒數計時 | △要上傳zip才有 |\n| 2 | 開會 kaihui（Gemini／Codex／Copilot） | 三家AI各自回答、匿名互評，Claude當主席給建議和最大風險 | ✓已上線 |\n| 3 | 這是一段很長的中文說明文字沒有任何空白 | 用來確認畫面寬度不夠時會不會衝出表格外面去這是第二段很長的文字 | pass |'
+
+const spacelessCells = async (ui: { findAll: (q: object) => Promise<unknown[]> }) =>
+  ((await ui.findAll({ type: 'Text' })) as { text?: string }[]).map(t => t.text ?? '').filter(text => text.endsWith('\u200B'))
+
+for (const tableLayout of ['classic', 'compact'] as const) {
+  test(`a desktop table cell with no whitespace that is wider than its column's longest word ends in a zero-width break, so the app can wrap it, with tableLayout ${tableLayout} (#636)`, { options: { tableLayout } }, async $ => {
+    const ui = await $.ui.mount({ ...mount(SPACELESS_TABLE, 90), surface: 'desktop' })
+    const broken = new Set(await spacelessCells(ui))
+    for (const cell of ['技能：travel-schedule（旅遊行程）', '這是一段很長的中文說明文字沒有任何空白', '把PDF、Excel或機票截圖做成手機版行程網頁，含Google地圖導航與倒數計時', '用來確認畫面寬度不夠時會不會衝出表格外面去這是第二段很長的文字', '△要上傳zip才有']) expect(broken.has(`${cell}\u200B`)).toBe(true)
+    expect([...broken].filter(text => /\s/.test(text) || /^(1|pass)\u200B$/.test(text))).toEqual([])
+    expect(await ui.find({ type: 'Text', text: /^開會 kaihui（Gemini／Codex／Copilot）$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^pass$/ })).toBeTruthy()
+    await ui.unmount()
+  })
+}
+
+test('a terminal table cell with no whitespace gets no zero-width break', async $ => {
+  const ui = await $.ui.mount(mount(SPACELESS_TABLE, 90))
+  expect(await spacelessCells(ui)).toEqual([])
+  await ui.unmount()
+})
+
 const BODY_CELL = 1.19
 
 const WIDTH_TABLES = {
