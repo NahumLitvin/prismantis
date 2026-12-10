@@ -12,6 +12,56 @@ var graphemes = (s) => [...segmenter.segment(s)].map((g) => g.segment);
 var cells = (s) => /^[ -~]*$/.test(s) ? [...s] : graphemes(s).flatMap((g) => WIDE.test(g) ? [g, ""] : [g]);
 var ZERO = /^[\p{M}\p{Default_Ignorable_Code_Point}]+$/u;
 var width = (s) => /^[ -~]*$/.test(s) ? s.length : s.length === 1 ? ZERO.test(s) ? 0 : WIDE.test(s) ? 2 : 1 : graphemes(s).reduce((w, g) => ZERO.test(g) ? w : w + (WIDE.test(g) ? 2 : 1), 0);
+var CJK = /[ᄀ-ᅟ⺀-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠𠀀-𿿽]/u;
+var NO_LINE_START = /^[、。，．：；？！）］｝〕〉》」』】〙〗〟’”｠»ーぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々〻・…‥〜～)\]},.:;!?%]$/u;
+var NO_LINE_END = /^[（［｛〔〈《「『【〘〖〝‘“｟«([{]$/u;
+var HANGUL = /\p{Script=Hangul}/u;
+var BETWEEN_LETTERS = new RegExp(`(?!${HANGUL.source})${CJK.source}`, "u");
+var kinsoku = (prev, next) => NO_LINE_START.test(next) || NO_LINE_END.test(prev);
+var breaksBefore = (prev, next) => (CJK.test(prev) || CJK.test(next)) && !HANGUL.test(prev) && !HANGUL.test(next) && !kinsoku(prev, next);
+var breakUnits = (word, at) => {
+  if (!CJK.test(word)) return [{ index: at, text: word }];
+  const out = [];
+  let start = 0;
+  let pos = 0;
+  let prev = "";
+  for (const g of graphemes(word)) {
+    if (prev && breaksBefore(prev, g)) {
+      out.push({ index: at + start, text: word.slice(start, pos) });
+      start = pos;
+    }
+    pos += g.length;
+    prev = g;
+  }
+  out.push({ index: at + start, text: word.slice(start) });
+  return out;
+};
+var splitLong = (text, from, end, w, out) => {
+  const cjk = CJK.test(text.slice(from, end));
+  let start = from;
+  let size = width(text.slice(from, end));
+  let cut = from;
+  let taken = 0;
+  let back = from;
+  let prev = "";
+  for (const g of graphemes(text.slice(from, end))) {
+    const step = width(g);
+    if (cut > start && taken + step > w) {
+      const at = cjk && back > start && kinsoku(prev, g) && width(text.slice(back, cut)) + step <= w ? back : cut;
+      const head = width(text.slice(start, at));
+      out.push([start, at]);
+      start = at;
+      size -= head;
+      taken -= head;
+      if (size <= w) break;
+    }
+    back = cut;
+    cut += g.length;
+    taken += step;
+    prev = g;
+  }
+  return start;
+};
 var wrapRanges = (text, w) => {
   const br = text.indexOf("\n");
   if (br >= 0) return [...wrapRanges(text.slice(0, br), w), ...wrapRanges(text.slice(br + 1), w).map(([a, b]) => [a + br + 1, b + br + 1])];
@@ -19,29 +69,16 @@ var wrapRanges = (text, w) => {
   const out = [];
   let line2;
   let used = 0;
-  for (const word of text.matchAll(/\S+/g)) {
+  for (const word of [...text.matchAll(/\S+/g)].flatMap((m) => breakUnits(m[0], m.index))) {
     let start = word.index;
-    const end = start + word[0].length;
-    let size = width(word[0]);
-    if (size > w) {
+    const end = start + word.text.length;
+    if (width(word.text) > w) {
       if (line2) out.push(line2);
       line2 = void 0;
-      let cut = start;
-      let taken = 0;
-      for (const g of graphemes(text.slice(start, end))) {
-        const step = width(g);
-        if (cut > start && taken + step > w) {
-          out.push([start, cut]);
-          start = cut;
-          size -= taken;
-          taken = 0;
-          if (size <= w) break;
-        }
-        cut += g.length;
-        taken += step;
-      }
+      start = splitLong(text, start, end, w, out);
     }
     if (start === end) continue;
+    const size = width(text.slice(start, end));
     const joined2 = line2 ? used + width(text.slice(line2[1], start)) + size : Infinity;
     if (line2 && joined2 <= w) {
       line2 = [line2[0], end];
@@ -55,6 +92,7 @@ var wrapRanges = (text, w) => {
   if (line2) out.push(line2);
   return out.length ? out : [[0, 0]];
 };
+var IDEOGRAPHIC = new RegExp(`(${CJK.source})`, "u");
 
 // ../plugin/hooks/markdown.ts
 var FIGURE_ROLES = ["accent", "warn", "ok", "note", "dim", "strong"];
@@ -185,6 +223,9 @@ var remember = (cache, key, make, limit = 200) => {
   keptTotals.set(cache, { size: cache.size, chars });
   return value;
 };
+var IN_WORD = Uint8Array.from({ length: 128 }, (_, code) => code === 36 || code === 95 || code >= 48 && code <= 57 || code >= 65 && code <= 90 || code >= 97 && code <= 122 ? 1 : 0);
+var SPACE = 2;
+var KIND = Uint8Array.from({ length: 128 }, (_, code) => /\w/.test(String.fromCharCode(code)) ? 1 : /\s/.test(String.fromCharCode(code)) ? SPACE : 0);
 var BOX_INDENT = 2;
 var SHELL_FRAME = BOX_INDENT + 4;
 
