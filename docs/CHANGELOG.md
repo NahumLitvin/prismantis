@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.53.1] - 2026-12-10
+
+Flowchart edge fixes.
+
+### Fixed
+
+- Two edges in opposite directions between the same nodes each keep their own line, label and arrowhead, in every direction, so a request and response pair reads as a loop instead of one line with its labels written into each other. A long label on an edge routed back around the nodes sits on the long middle run, so the line leaving the box stays visible, and a label stays off a run too short to hold it and the arrowhead. Thanks @aav-sg for the report and the label idea ([#673](https://github.com/NahumLitvin/prismantis/pull/673)).
+- An inline label with no spaces, like `A -.optional.-> B`, `A --text--> B` or `A ==text==> B`, draws like its spaced form instead of dropping the edge and its target node. Thanks @Applemoon for the report ([#673](https://github.com/NahumLitvin/prismantis/pull/673)).
+
 ## [0.53.0] - 2026-12-10
 
 Long prose can draw shaped into clauses, the bubble or framed prompt can sit on the left, and CJK text fills each line in the terminal.
