@@ -36,6 +36,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|---|---|---|
 | ![your prompt on the right under You in a green bubble, Claude's reply on the left under Claude in an orange one](prompts/bubble.png) | ![a prompt on the right under You in a green frame with no fill](prompts/framed.png) | ![a prompt in a rounded box across the full width](prompts/wide.png) | ![a prompt with an accent bar](prompts/bar.png) | ![a prompt with a bold chevron](prompts/chevron.png) |
 
+`promptAlign` picks the side of a `bubble` or `framed` prompt: `right`, the default, as above, or `left`, under `⬤ You`, still as wide as its longest line and on the same side as Claude's replies. The other styles ignore it.
+
+| `left` with `bubble` | `left` with `framed` |
+|---|---|
+| ![your prompt on the left under You in a green bubble, above Claude's reply](prompts/left-bubble.png) | ![a prompt on the left under You in a green frame with no fill, above Claude's reply](prompts/left-framed.png) |
+
 `clock` adds the time: each prompt shows when you sent it, and the line that closes each turn when it finished (`✻ Baked for 1m 55s · 14:32`). It reads `24h` or `12h`, and a time from another day gets its date. With `promptStyle: off` the time goes in front of Claude Code's own prompt row. Off by default.
 
 | `clock` | on a prompt | and on a turn's last line |
@@ -89,6 +95,13 @@ Obsidian links that open a note, `obsidian://open` and `obsidian:///path`, open 
 Programs and launchers never link, so a click on one cannot run it. A path, a tool row's file or a `file://` link whose last name ends in one of these extensions stays text, a path in the path color and a `file://` link as its text and target, and so does anything inside an `.app` bundle: on macOS `.app`, `.command`, `.tool`, `.terminal`, `.pkg`, `.mpkg`, `.mobileconfig`, `.prefPane`, `.workflow`, `.action`, `.fileloc`, `.inetloc` and `.webloc`; on Windows `.exe`, `.com`, `.scr`, `.pif`, `.cpl`, `.msi`, `.msp`, `.msu`, `.msix`, `.msixbundle`, `.appx`, `.appxbundle`, `.appinstaller`, `.application`, `.appref-ms`, `.vsix`, `.bat`, `.cmd`, `.ps1`, `.psc1`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.wsc`, `.hta`, `.chm`, `.msc`, `.reg`, `.xll`, `.wsb`, `.diagcab`, `.ahk`, `.au3`, `.lnk`, `.url`, `.scf` and `.settingcontent-ms`; on Linux `.desktop`, `.sh`, `.bash`, `.zsh`, `.csh`, `.ksh`, `.run`, `.AppImage`, `.deb`, `.rpm`, `.snap`, `.flatpak` and `.flatpakref`; and anywhere `.jar`, `.jnlp`, `.py`, `.pyw`, `.pyz`, `.pyzw`, `.pyc`, `.pl`, `.rb` and `.rbw`. Case does not matter, and neither does a trailing slash, a `?query` or `#fragment`, percent-encoding, trailing dots or spaces, or an NTFS `:stream` after the name. So `.js`, `.sh` and `.py` files in a reply or a tool row do not open on click. The check reads names only: a program without one of these extensions, such as a Unix executable with no extension, still links, and an `.html` file still opens in the browser, scripts and all.
 
 Footnotes draw as superscript marks, with the notes under a dim rule at the end of the reply. Click a mark, in a sentence, a list, a quote or a table cell, to see its note in a toast. Point at a note to light every mark that cites it, or at a mark to light its note. Clicks and pointing work where the terminal passes the mouse through, as fullscreen mode does, and in the desktop app. They need Claude Code 2.1.295 or later; earlier versions draw the marks as before.
+
+`proseStyle` shapes long paragraphs and list items while keeping bold, italic, inline code, links, and nested lists intact:
+
+| `off` (default) | `shaped` | `clauses` | `highlight` |
+|---|---|---|---|
+| prose as written | clause splits with `│` guides, dimmed `(asides)`, and semantic token colors | clause splits with `│` guides and dimmed `(asides)`, no extra word colors | semantic token colors without clause splitting |
+| ![off](prose/off.png) | ![shaped](prose/shaped.png) | ![clauses](prose/clauses.png) | ![highlight](prose/highlight.png) |
 
 ## Headings, lists, quotes
 

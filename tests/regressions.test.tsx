@@ -8,7 +8,7 @@ import { tableHtml, tableText } from '../hooks/html'
 import { chartCells, diagramPalette, distinctHues, inlineMarks, mermaidText, shortenEdgeLabels } from '../hooks/mermaid'
 import type { TerminalEnv } from '../hooks/render'
 import { drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
-import { longestWord, width } from '../hooks/layout'
+import { longestWord, width, wrapRanges } from '../hooks/layout'
 import { PRESET_NAMES, PRESETS } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
 import { claudeAt, linksHttp } from './claude-version'
@@ -420,6 +420,7 @@ test('figure role markup outside a figure draws as its text in table cells and p
 test('the help screen shows every element prismantis draws', async () => {
   const blocks = parse(showcaseText(Object.keys(PRESETS)), hl)
   expect(showcaseText(Object.keys(PRESETS))).toContain('promptStyle')
+  expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'number' && n.text === '2026-12-07'))).toBe(true)
   expect(showcaseText(Object.keys(PRESETS))).toContain('`wide`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`replyStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`You ⬤`')
@@ -467,6 +468,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('green for a pass, red for a failure, amber for a warning, gray for a wait')
   expect(showcaseText(Object.keys(PRESETS))).toContain('| Propagation | 88 | failed |')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`listMarker` to dash in')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('### Prose style')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`proseStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('### Plans')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`planStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('In Code Mode each script Claude runs draws as a code card')
@@ -475,6 +478,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(helpText(Object.keys(PRESETS))).toContain('desktop app colors, plans and Code Mode scripts')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`bubbleLabels`')
   expect(helpText([])).toContain('bubble labels')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
+  expect(helpText([])).toContain('prompt side')
   expect(showcaseText([])).toContain('⧉ html')
   expect(showcaseText([])).toContain('`▣ png`')
   expect(showcaseText([])).toContain('src/app.ts:42, and Windows paths like C:\\work\\plan.md')
@@ -1653,7 +1658,7 @@ test('a path or link longer than Claude Code draws stays text, and the reply sti
   const wide = `https://example.com/${'文'.repeat(700)}`
   const ui = await $.ui.mount(mount(`see ${long} here\n\n${web}\n\n[wide](${wide}) and ~/short.md`))
   expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///home/me/short.md'])
-  expect(await ui.find({ type: 'Text', text: /^wide \(https:\/\/example\.com\/文+\)$/ })).toBeDefined()
+  expect(drawn(await ui.find({ type: 'Box' }))).toContain(`wide (${wide})`)
   await ui.unmount()
 })
 
@@ -1950,6 +1955,52 @@ test('a line can break before and after every CJK character, so a CJK run is no 
   expect(longestWord('日本語のテキスト')).toBe(2)
   expect(longestWord('한국어 문장입니다')).toBe(2)
   expect(longestWord('plain ascii words only')).toBe('ascii'.length)
+})
+
+const wrapped = (text: string, w: number) => wrapRanges(text, w).map(([a, b]) => text.slice(a, b))
+
+test('a CJK run wraps between its characters instead of moving whole to the next line', () => {
+  expect(wrapped('一二三四五六七八九十', 8)).toEqual(['一二三四', '五六七八', '九十'])
+  expect(wrapped('用 npm 安裝新的套件', 12)).toEqual(['用 npm 安裝', '新的套件'])
+  expect(wrapped('這台 PC 裡已經裝好新的版本', 12)).toEqual(['這台 PC 裡已', '經裝好新的版', '本'])
+  expect(wrapped('plain ascii words only', 11)).toEqual(['plain ascii', 'words only'])
+})
+
+test('a CJK line never starts with closing punctuation or ends with an opening one', () => {
+  expect(wrapped('一二三。四五六', 6)).toEqual(['一二', '三。四', '五六'])
+  expect(wrapped('一二（三四）', 6)).toEqual(['一二', '（三', '四）'])
+  expect(wrapped('Linux）裝的是', 9)).toEqual(['Linux）裝', '的是'])
+  expect(wrapped('版本 2.1.0。差別', 11)).toEqual(['版本', '2.1.0。差別'])
+  expect(wrapped('一abcdefgh）中文', 8)).toEqual(['一', 'abcdefg', 'h）中文'])
+})
+
+const CJK_RUN = '一二三四五六七八九十'.repeat(3)
+
+type FindsTexts = { findAll: (query: { type: 'Text' }) => Promise<{ text?: string }[]> }
+
+const cjkLines = async (ui: FindsTexts) => [...new Set((await ui.findAll({ type: 'Text' })).map(t => t.text ?? '').filter(t => /^[一二三四五六七八九十]+$/.test(t)))]
+
+test('a long CJK paragraph fills each terminal line instead of leaving it to break at spaces', async $ => {
+  const ui = await $.ui.mount(mount(CJK_RUN, 40))
+  expect(await cjkLines(ui)).toEqual([CJK_RUN.slice(0, 17), CJK_RUN.slice(17)])
+  await ui.unmount()
+})
+
+test('a long CJK list item fills each line beside its bullet', async $ => {
+  const ui = await $.ui.mount(mount(`- ${CJK_RUN}`, 40))
+  expect(await cjkLines(ui)).toEqual([CJK_RUN.slice(0, 16), CJK_RUN.slice(16)])
+  await ui.unmount()
+})
+
+const KOREAN = '오늘은 날씨가 맑고 바람이 시원해서 산책하기에 아주 좋은 날입니다'
+
+test('spaced Korean wraps only at its spaces, like word-break: keep-all', async $ => {
+  expect(wrapped('짧은 한국어 문장입니다', 10)).toEqual(['짧은', '한국어', '문장입니다'])
+  expect(wrapped('韓國語는 어렵습니다', 10)).toEqual(['韓國語는', '어렵습니다'])
+  const ui = await $.ui.mount(mount(KOREAN, 40))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '')
+  expect(KOREAN.split(' ').filter(word => !texts.some(t => t.includes(word)))).toEqual([])
+  await ui.unmount()
 })
 
 test('a desktop table of CJK cells keeps its column floors to the longest Latin word, so it fits the reply', async $ => {
@@ -3561,12 +3612,34 @@ test('common named entities decode in text, unknown ones and code stay literal',
   expect(heb?.kind === 'paragraph' && inlineText(heb.inline)).toBe('שלום — עולם → סוף')
 })
 
-test('a negative number colors with its minus, but ranges, dates and flags do not', async () => {
+test('an ISO date or datetime colors whole, and everything around it colors as before', () => {
+  const marks = (inline: unknown): string[] =>
+    (inline as { kind: string; text?: string; children?: unknown }[]).flatMap(n => (n.children ? marks(n.children) : n.kind === 'number' || n.kind === 'path' || n.kind === 'link' ? [`${n.kind}:${n.text}`] : []))
+  const of = (text: string) => {
+    const [block] = parse(text, hl)
+    return block?.kind === 'paragraph' || block?.kind === 'heading' ? marks(block.inline) : []
+  }
+  expect(of('on 2026-12-07 at 11:28')).toEqual(['number:2026-12-07', 'number:11:28'])
+  expect(of('at 2026-12-07T13:36:31Z, 2026-12-02T11:28Z and 2026-12-07T13:36:31+01:00.')).toEqual(['number:2026-12-07T13:36:31Z', 'number:2026-12-02T11:28Z', 'number:2026-12-07T13:36:31+01:00'])
+  expect(of('2026-12-07T13:36:31.123Z 2026-12-07T13:36:31.5-0500 2026-12-07 13:36:31')).toEqual(['number:2026-12-07T13:36:31.123Z', 'number:2026-12-07T13:36:31.5-0500', 'number:2026-12-07', 'number:13:36:31'])
+  expect(of('from 2026-12-01 to 2026-12-07 (2026-12-01, 2026-12-07) **2026-12-07** _2026-12-07_')).toEqual(['number:2026-12-01', 'number:2026-12-07', 'number:2026-12-01', 'number:2026-12-07', 'number:2026-12-07', 'number:2026-12-07'])
+  expect(of('## Released 2026-12-07')).toEqual(['number:2026-12-07'])
+  expect(of('בתאריך 2026-12-07 שוחרר')).toEqual(['number:2026-12-07'])
+  const [list] = parse('- due 2026-12-07\n- at 2026-12-07T09:00Z', hl)
+  expect(list?.kind === 'list' && list.items.map(i => marks(i.inline))).toEqual([['number:2026-12-07'], ['number:2026-12-07T09:00Z']])
+  const [table] = parse('| when | n |\n| --- | --- |\n| 2026-12-07 | 3 |\n| 2026-12-07T13:36Z | 10-12 |', hl)
+  expect(table?.kind === 'table' && table.rows.map(row => row.map(marks))).toEqual([[['number:2026-12-07'], ['number:3']], [['number:2026-12-07T13:36Z'], ['number:10']]])
+  expect(of('v0.52.1 0.52.1 10-12 555-0100 3-2-1 -5 1-2 2026-13-45 2026-1-5 12026-12-07 2026-12-071')).toEqual(['number:v0.52.1', 'number:0.52.1', 'number:10', 'number:555', 'number:3', 'number:-5', 'number:1', 'number:2026', 'number:2026', 'number:12026', 'number:2026'])
+  expect(of('2026-12-07-notes.md 2026-12-07/2026-12-14 x-2026-12-07 a2026-12-07 #2026-12-07 2026-12-07T 2026-12-07Tfoo')).toEqual(['number:2026', 'number:2026', 'number:2026', 'number:2026'])
+  expect(of('see /logs/2026-12-07/app.log and ./2026-12-07.txt and https://example.com/2026-12-07/x?d=2026-12-07 `2026-12-07`')).toEqual(['path:/logs/2026-12-07/app.log', 'path:./2026-12-07.txt', 'link:https://example.com/2026-12-07/x?d=2026-12-07'])
+})
+
+test('a negative number colors with its minus, but ranges and flags do not', async () => {
   const numbers = (text: string) => {
     const [para] = parse(text, hl)
     return para?.kind === 'paragraph' ? para.inline.filter(n => n.kind === 'number').map(n => n.text) : []
   }
-  expect(numbers('went -1,234 and -5% (-7) then 1-2 on 2026-01-15, -n and x-3')).toEqual(['-1,234', '-5%', '-7', '1', '2026'])
+  expect(numbers('went -1,234 and -5% (-7) then 1-2 on 2026-01-15, -n and x-3')).toEqual(['-1,234', '-5%', '-7', '1', '2026-01-15'])
   expect(numbers('ירד ב -1,234 שקלים ו-250ms')).toEqual(['-1,234'])
 })
 

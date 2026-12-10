@@ -1,6 +1,6 @@
 {
   "name": "prismantis",
-  "version": "0.52.1",
+  "version": "0.53.0",
   "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
   "author": {
     "name": "Nahum Litvin",
@@ -180,9 +180,16 @@
     "promptStyle": {
       "type": "string",
       "title": "Your prompt style",
-      "description": "How the prompts you type draw in the transcript. bubble: on the right like a chat app, under You ⬤, in a rounded frame of the theme's green on a deep green fill, with Claude's replies in a bubble of their own while replyStyle is auto. framed: the same with no fill. wide: a rounded accent box across the full width. bar: an accent bar on the left. chevron: a bold accent › before the text. off: Claude Code's own look.",
+      "description": "How the prompts you type draw in the transcript. bubble: on the right like a chat app, under You ⬤, in a rounded frame of the theme's green on a deep green fill, with Claude's replies in a bubble of their own while replyStyle is auto. framed: the same with no fill. wide: a rounded accent box across the full width. bar: an accent bar on the left. chevron: a bold accent › before the text. off: Claude Code's own look. promptAlign left puts bubble and framed on the left.",
       "default": "bubble",
       "options": ["bubble", "framed", "wide", "bar", "chevron", "off"]
+    },
+    "promptAlign": {
+      "type": "string",
+      "title": "Your prompt side",
+      "description": "Which side your prompts sit on with promptStyle bubble or framed. right: on the right like a chat app, under You ⬤. left: on the left under ⬤ You, still as wide as the text, on the same side as Claude's replies. The other prompt styles ignore it.",
+      "default": "right",
+      "options": ["right", "left"]
     },
     "replyStyle": {
       "type": "string",
@@ -190,6 +197,13 @@
       "description": "How Claude's replies draw in the transcript. auto: bubble while promptStyle is bubble, so both sides of the conversation draw as a chat, off with any other promptStyle. bubble: under ⬤ Claude, in a rounded frame of Claude's orange on a fill a step off the background. solid: the same fill to the edge, its top and bottom in half blocks, no frame. framed: the frame with no fill. off: a dot before the first line, no frame.",
       "default": "auto",
       "options": ["auto", "bubble", "solid", "framed", "off"]
+    },
+    "proseStyle": {
+      "type": "string",
+      "title": "Prose style",
+      "description": "How paragraphs and list prose draw. off (the default) keeps prose as written. shaped splits long sentences on explicit joiners with │ indent guides, dims (parenthetical asides), and colors semantic tokens. clauses splits clauses and dims asides without extra word colors. highlight colors semantic prose tokens without splitting clauses.",
+      "default": "off",
+      "options": ["off", "shaped", "clauses", "highlight"]
     },
     "bubbleLabels": {
       "type": "string",
