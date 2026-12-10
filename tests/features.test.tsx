@@ -1546,6 +1546,21 @@ for (const promptStyle of ['bubble', 'framed'] as const) {
   })
 }
 
+const hebrewRows = async ($: Parameters<TestBody>[0]) => {
+  const ui = await $.ui.mount(prompt('כמה פשיטות היו השבוע בכל הערים של המחוז הצפוני ומה נלמד מהן להמשך', 'sdk'))
+  const count = (await ui.findAll({ type: 'Text' })).length
+  await ui.unmount()
+  return count
+}
+
+test('promptWidth full wraps a long Hebrew prompt at the full width, so it takes fewer rows than fit', { options: { rtl: 'warp', promptWidth: 'full' } }, async $ => {
+  expect(await hebrewRows($)).toBe(3)
+})
+
+test('promptWidth fit wraps a long Hebrew prompt at three quarters of the width', { options: { rtl: 'warp' } }, async $ => {
+  expect(await hebrewRows($)).toBe(5)
+})
+
 test('promptWidth full with promptAlign left keeps the label on the left', { options: { promptWidth: 'full', promptAlign: 'left' } }, async $ => {
   const ui = await $.ui.mount(prompt('short prompt', 'sdk'))
   const boxes = await ui.findAll({ type: 'Box' })

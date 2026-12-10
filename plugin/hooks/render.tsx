@@ -4418,7 +4418,7 @@ const promptInk = (style: Style): string | undefined => {
 
 const isChatPrompt = (style: Style): boolean => style.promptStyle === 'bubble' || style.promptStyle === 'framed'
 
-const promptRoom = (style: Style, columns: number): number => (isChatPrompt(style) ? Math.floor(columns * CHAT_SHARE) : columns)
+const promptRoom = (style: Style, columns: number): number => (isChatPrompt(style) && style.promptWidth !== 'full' ? Math.floor(columns * CHAT_SHARE) : columns)
 
 const chatWidth = (lines: readonly string[], room: number, stamp: number, pasted: boolean): number =>
   pasted ? room : Math.min(room, Math.max(...lines.map(width)) + stamp + 4)
