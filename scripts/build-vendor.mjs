@@ -227,11 +227,32 @@ const LABEL_WIDTH = [
   ],
   [
     '    const fallbackSegments = segments.filter(s => s.width >= lenLabel)\n',
-    "    const fitting = segments.filter(s => s.width >= lenLabel)\n    const unstacked = fitting.filter(s => !(stacked && s.isVertical))\n    const fallbackSegments = unstacked.length > 0 ? unstacked : fitting\n",
+    "    const fitting = segments.filter(s => s.width >= lenLabel)\n    const unstacked = fitting.filter(s => !cramped(s))\n    const fallbackSegments = unstacked.length > 0 ? unstacked : fitting\n",
   ],
   [
     '  const suitableSegments = segments.filter(s => s.width >= lenLabel && s.index > 1)\n',
-    "  const stacked = edge.text.includes('\\n')\n  const suitableSegments = segments.filter(s => s.width >= lenLabel && s.index > 1 && !(stacked && s.isVertical))\n",
+    "  const stacked = edge.text.includes('\\n')\n  const rows = (s: (typeof segments)[number]) => Array.from({ length: Math.abs(s.line[0].y - s.line[1].y) + 1 }, (_, i) => graph.rowHeight.get(Math.min(s.line[0].y, s.line[1].y) + i) ?? 0).reduce((a, b) => a + b, 0)\n  const cramped = (s: (typeof segments)[number]) => s.isVertical && (stacked || rows(s) < 4)\n  const suitableSegments = segments.filter(s => s.width >= lenLabel && s.index > 1 && !cramped(s))\n",
+  ],
+  [
+    `      segments.sort((a, b) => b.width - a.width)
+      largestLine = segments[0]?.line ?? [edge.path[0]!, edge.path[1]!]
+`,
+    `      const inner = segments.filter(s => s.index > 1 && s.index < pathLen - 1 && !cramped(s))
+      const pool = inner.length > 0 ? inner : segments
+      pool.sort((a, b) => b.width - a.width)
+      largestLine = pool[0]?.line ?? [edge.path[0]!, edge.path[1]!]
+`,
+  ],
+  [
+    '    if (preferredPath.length <= alternativePath.length) {\n',
+    '    if (retraces(alternativePath) || (!retraces(preferredPath) && preferredPath.length <= alternativePath.length)) {\n',
+  ],
+  [
+    '  let alternativePath = getPath(graph.grid, altFrom, altTo)\n',
+    `  let alternativePath = getPath(graph.grid, altFrom, altTo)
+  const twin = graph.edges.find(e => e.from === edge.to && e.to === edge.from && e.path.length > 0)?.path
+  const retraces = (path: GridCoord[]) => !!twin && path.length === twin.length && path.every((p, i) => p.x === twin[twin.length - 1 - i]!.x && p.y === twin[twin.length - 1 - i]!.y)
+`,
   ],
   [
     `  const middleX = minX + Math.floor((maxX - minX) / 2)
@@ -254,6 +275,7 @@ const NODE_ID_START = 'const NODE_PATTERNS'
 const NODE_ID_END = 'const CLASS_SHORTHAND_REGEX'
 const NODE_ID = '[\\w-]+'
 const NODE_ID_BEFORE_ARROW = '(?:\\w|-(?![-.>]))+'
+const TEXT_ARROW = '(--|-\\.|==)\\s+(.+?)\\s+('
 
 const PRISM_SOURCE = /prismjs\/components\/prism-[\w-]+\.js$/
 const PRISM_PATCHES = {
@@ -402,7 +424,9 @@ track(await build({
         if (start < 0 || end < 0) throw new Error('parser.ts no longer declares NODE_PATTERNS before CLASS_SHORTHAND_REGEX')
         const ids = src.slice(start, end)
         if (!ids.includes(NODE_ID)) throw new Error(`parser.ts node patterns no longer use ${NODE_ID}`)
-        return { contents: src.slice(0, start) + ids.replaceAll(NODE_ID, NODE_ID_BEFORE_ARROW) + src.slice(end), loader: 'ts' }
+        if (!src.includes(TEXT_ARROW)) throw new Error('parser.ts no longer matches a text label between arrow halves the same way')
+        const patched = src.slice(0, start) + ids.replaceAll(NODE_ID, NODE_ID_BEFORE_ARROW) + src.slice(end)
+        return { contents: patched.replace(TEXT_ARROW, TEXT_ARROW.replaceAll('\\s+', '\\s*')), loader: 'ts' }
       })
     },
   }],
