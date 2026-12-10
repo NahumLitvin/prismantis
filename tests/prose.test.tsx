@@ -1,8 +1,10 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { PROSE_STYLE_HINT } from '../hooks/help'
-import { parse } from '../hooks/markdown'
-import { shapeClauses, tokenizeProse } from '../hooks/prose'
+import type { Inline } from '../hooks/markdown'
+import { displayText, parse } from '../hooks/markdown'
+import { textRows } from '../hooks/layout'
+import { proseHeight, shapeClauses, tokenizeProse } from '../hooks/prose'
 import { PRESETS } from '../hooks/presets'
 
 const hl = { numbers: true, paths: true }
@@ -187,4 +189,23 @@ test('hintsFor omits PROSE_STYLE_HINT by default (off)', { options: { diagramHin
   })
   await $.prompt.submit({ text: 'hi', wait: false, origin: { kind: 'composer' } })
   expect(seen[0]?.includes(PROSE_STYLE_HINT) ?? false).toBe(false)
+})
+
+test('an aside closed inside bold or italic stops dimming the text after it', { options: { proseStyle: 'shaped', replyStyle: 'off' } }, async $ => {
+  for (const md of ['Short (a **bold ending)** remainder here.', 'Short (an *italic ending)* remainder here.', 'Short (a ~~struck ending)~~ remainder here.']) {
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount({ ...draw(md), surface })
+      const after = await ui.find({ type: 'Text', text: /^ remainder here\.$/ })
+      expect(after).toBeTruthy()
+      expect(after?.props.dimColor).not.toBe(true)
+      await ui.unmount()
+    }
+  }
+})
+
+test('prose height measures a link as drawn, with its target', () => {
+  const link = 'See [docs](https://example.com/a/very/long/path/that/keeps/going/and/going/for/a/while) now.'
+  const inline = (parse(`> ${link}`, hl)[0] as { blocks: { inline: Inline[] }[] }).blocks[0]!.inline
+  expect(proseHeight(inline, 30, 'highlight')).toBe(textRows(displayText(inline), 30))
+  for (const mode of ['shaped', 'clauses'] as const) expect(proseHeight(inline, 30, mode)).toBeGreaterThanOrEqual(textRows(displayText(inline), 30))
 })

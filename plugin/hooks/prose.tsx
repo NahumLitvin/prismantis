@@ -1,7 +1,7 @@
 import type { ElementTable, RenderElement } from 'claude-code'
 import { textRows, width } from './layout'
 import type { Inline } from './markdown'
-import { inlineText } from './markdown'
+import { displayText, inlineText } from './markdown'
 import type { Style } from './theme'
 
 export type ProseStyle = 'off' | 'shaped' | 'clauses' | 'highlight'
@@ -348,6 +348,9 @@ const renderStrong = (
   )
 }
 
+const asideAfter = (n: Inline, mode: Exclude<ProseStyle, 'off'>, depth: number, atStart: boolean): number =>
+  n.kind === 'strong' || n.kind === 'emphasis' || n.kind === 'strike' ? tokenizeProse(inlineText(n.children), mode, depth, atStart).asideDepth : depth
+
 export const renderProseInline = (
   el: ElementTable,
   style: Style,
@@ -371,9 +374,11 @@ export const renderProseInline = (
       else out.push(...renderSpans(el, style, res.spans, k))
     } else if (n.kind === 'strong') {
       out.push(renderStrong(el, style, n.children, k, fallback))
+      asideDepth = asideAfter(n, mode, asideDepth, atStart)
       atStart = SENTENCE_STOP.test(inlineText(n.children))
     } else {
       out.push(...fallback([n], k))
+      asideDepth = asideAfter(n, mode, asideDepth, atStart)
       atStart = false
     }
   }
@@ -381,9 +386,9 @@ export const renderProseInline = (
 }
 
 export const proseHeight = (nodes: Inline[], w: number, mode: ProseStyle): number => {
-  if (mode !== 'shaped' && mode !== 'clauses') return textRows(inlineText(nodes), w)
+  if (mode !== 'shaped' && mode !== 'clauses') return textRows(displayText(nodes), w)
   const lines = shapeClauses(nodes)
-  return lines.reduce((sum, line) => sum + textRows(inlineText(line.inline), Math.max(1, w - line.depth * 2)), 0)
+  return lines.reduce((sum, line) => sum + textRows(displayText(line.inline), Math.max(1, w - line.depth * 2)), 0)
 }
 
 export const renderProse = (
