@@ -515,6 +515,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('[a note](obsidian://open?vault=notes&file=todo)')
   expect(showcaseText([])).toContain('[a new note](obsidian://new?vault=notes&name=x&content=y)')
   expect(showcaseText([])).toContain('[diagnostics](ms-msdt:/id) stay text')
+  expect(showcaseText([])).toContain('[the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100)')
+  expect(showcaseText([])).toContain('[the draft](file:///home/me/drafts/x.txt)')
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.sh')) && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.app')))).toBe(true)
   expect(blocks.some(b => b.kind === 'list' && b.items.some(i => i.task === true) && b.items.some(i => i.task === false) && b.items.some(i => i.depth > 0 && i.task !== undefined))).toBe(true)
   expect(kinds.has('notes')).toBe(true)
@@ -988,6 +990,70 @@ for (const [where, surface, base, isFullscreen] of [
     await ui.unmount()
   })
 }
+
+const SLACK_LINKS = '[root](https://example.slack.com/archives/C0123456789/p1700000000000100) [reply](https://acme.enterprise.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000.000100&cid=C0123456789) [other](https://other.slack.com/archives/C0123456789/p1700000000000100) [file](https://example.slack.com/files/U0123456789/F0123456789/x.png) [lookalike](https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100)'
+
+const SLACK_TEAMS = 'example.slack.com=T0123456789, acme.enterprise.slack.com=E0123456789'
+
+const slackAt = (on: On, { surface = 'terminal', base = '2.1.294', hyperlinks = '1' }: { surface?: 'terminal' | 'desktop'; base?: string; hyperlinks?: string } = {}) => {
+  claudeAt(on, base)
+  mock.env(on, { FORCE_HYPERLINK: hyperlinks })
+  return async ($: Engine) => {
+    const ui = await $.ui.mount({ ...mount(SLACK_LINKS), surface, viewport: { columns: 120, rows: 40, isFullscreen: true } })
+    const hrefs = (await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => String(t.props.children ?? ''))
+    await ui.unmount()
+    return { hrefs, texts }
+  }
+}
+
+test('Slack message links open the Slack app for their own workspace, in fullscreen too', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  const targets = slackAt(on)
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  expect((await targets($)).hrefs).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000100&thread_ts=1700000000.000100',
+    'slack://channel?team=E0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    'https://other.slack.com/archives/C0123456789/p1700000000000100',
+    'https://example.slack.com/files/U0123456789/F0123456789/x.png',
+    'https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100',
+  ])
+})
+
+for (const [where, options, opts] of [
+  ['without slackTeams', {}, {}],
+  ['when slackTeams does not parse', { slackTeams: 'example.slack.com=acme&x=1' }, {}],
+  ['on desktop', { slackTeams: SLACK_TEAMS }, { surface: 'desktop' }],
+  ['on Claude Code 2.1.293', { slackTeams: SLACK_TEAMS }, { base: '2.1.293' }],
+  ['in a terminal that draws no hyperlinks', { slackTeams: SLACK_TEAMS }, { hyperlinks: '0' }],
+] as const) {
+  test(`Slack message links keep their web target ${where}`, { options }, async ($, on) => {
+    const { hrefs, texts } = await slackAt(on, opts)($)
+    expect([...hrefs, ...texts].some(text => text.includes('slack://'))).toBe(false)
+  })
+}
+
+test('a Slack reply link reads an encoded thread_ts and keeps its web target when thread_ts is not a timestamp', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const bad = 'https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=oops'
+  const ui = await $.ui.mount(mount(`[encoded](https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000%2E000100) [bad](${bad})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    bad,
+  ])
+  await ui.unmount()
+})
+
+test('a Slack link whose app target would pass the link limit keeps its web target', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const web = `https://example.slack.com/archives/C${'0'.repeat(1979)}/p1700000000000100`
+  const ui = await $.ui.mount(mount(`[long](${web})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([web])
+  await ui.unmount()
+})
 
 test('Editor file hyperlinks start at Claude Code 2.1.294', () => {
   for (const base of ['2.1.294', '2.1.294-dev', '2.1.296', '2.1.1000', '2.2.0', '3.0.0']) expect(takesEditorLinks(base)).toBe(true)
@@ -1606,6 +1672,46 @@ for (const env of [{ SSH_CONNECTION: '10.0.0.2 52814 10.0.0.9 22' }, { SSH_TTY: 
     const ui = await $.ui.mount(mount('[notes](file:///home/me/notes.md) and [docs](https://example.com)'))
     expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['https://example.com'])
     expect(await ui.find({ type: 'Text', text: /^notes \(file:\/\/\/home\/me\/notes\.md\)$/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [invoice.pdf.](file:///home/me/drafts/draft.pdf), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts), [\u200b/home/me/c.txt](file:///home/me/d.txt), [\u2215home\u2215me\u2215e.txt](file:///home/me/f.txt), [invoice.pdf](file:///home/me/drafts/draft.pdf)'
+
+test('with namedFileLinks, a file:// link under home draws as its name alone and still opens the file', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount(NAMED_FILES, 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/drafts/x.txt', 'file:///home/me/notes.md'])
+  expect(await ui.find({ type: 'Text', text: /\(file:\/\/\/home\/me\/(drafts\/x\.txt|notes\.md)\)/ })).toBeUndefined()
+  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)', 'invoice.pdf (file:///home/me/drafts/draft.pdf)', 'invoice.pdf. (file:///home/me/drafts/draft.pdf)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows home written with backslashes still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' })
+  const clock = folders(on, ['/Users/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the draft](file:///C:/Users/me/drafts/x.txt), [a sibling](file:///C:/Users/meow/x.txt)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///C:/Users/me/drafts/x.txt'])
+  expect(await ui.find({ type: 'Text', text: /a sibling \(file:\/\/\/C:\/Users\/meow\/x\.txt\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+for (const [where, options, env] of [
+  ['without namedFileLinks', {}, {}],
+  ['in a terminal that draws no hyperlinks', { namedFileLinks: true }, { FORCE_HYPERLINK: '0', TERM_PROGRAM: 'Apple_Terminal' }],
+] as const) {
+  test(`a named file:// link under home keeps its target in view ${where}`, { options }, async ($, on) => {
+    filesAt(on, '2.1.289', env)
+    const ui = await $.ui.mount(mount('[the draft](file:///home/me/drafts/x.txt)'))
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the draft \(file:\/\/\/home\/me\/drafts\/x\.txt\)/ })).toBeDefined()
     await ui.unmount()
   })
 }
