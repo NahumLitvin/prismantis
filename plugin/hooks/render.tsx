@@ -254,7 +254,8 @@ const namesHomeFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href:
   if (!reach.namedFileLinks || !reach.hyperlinks || !home || home === '/' || path === undefined) return false
   const label = n.text.trim()
   if (label.replace(ZERO_WIDTH, '') !== label || PATH_SHAPED.test(label) || labelPath(reach, root, label) !== undefined) return false
-  if (FILE_NAMED.test(label) && label !== path.slice(path.lastIndexOf('/') + 1)) return false
+  const name = label.replace(/[.,;:!?]+$/, '')
+  if (FILE_NAMED.test(name) && label !== path.slice(path.lastIndexOf('/') + 1)) return false
   return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
 }
 
