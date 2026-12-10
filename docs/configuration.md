@@ -52,6 +52,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `proseStyle` | `off` (the default, keeps prose as written), `shaped` (splits long sentences on explicit joiners with `│` indent guides, dims `(parenthetical asides)`, and colors semantic tokens), `clauses` (clause splitting and dimmed asides without extra word colors), `highlight` (semantic prose token colors without splitting clauses) | `off` |
 | `promptStyle` | `bubble`, `framed`, `wide`, `bar`, `chevron`, `off` | `bubble` |
 | `promptAlign` | `right`, `left` (the side of a `bubble` or `framed` prompt; other styles ignore it) | `right` |
+| `promptWidth` | `fit`, `full` (`full` draws a `bubble` or `framed` prompt across the whole width, keeping its fill, frame and label; other styles ignore it) | `fit` |
 | `replyStyle` | `auto` (`bubble` while `promptStyle` is `bubble`, else `off`), `bubble`, `solid`, `framed`, `off` | `auto` |
 | `bubbleLabels` | `large` (`⬤`), `small` (`●`), `off` (no labels) | `large` |
 | `clock` | `off`, `24h`, `12h` | `off` |

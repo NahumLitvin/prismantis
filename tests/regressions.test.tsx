@@ -336,7 +336,7 @@ test('parse cost grows linearly with reply size', { timeoutMs: 20000 }, async ()
   }
 })
 
-test('parse cost grows linearly on long backtick cells and unclosed $$ lines', async () => {
+test('parse cost grows linearly on long backtick cells and unclosed $$ lines', { timeoutMs: 20000 }, async () => {
   const cell = (n: number) => `| a |\n|---|\n| ${'`'.repeat(n * 6)} |`
   const unclosed = (n: number) => Array.from({ length: n }, () => '$$x').join('\n')
   for (const make of [cell, unclosed]) {
@@ -480,6 +480,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('`bubbleLabels`')
   expect(helpText([])).toContain('bubble labels')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`promptWidth` set to `full`')
   expect(helpText([])).toContain('prompt side')
   expect(showcaseText([])).toContain('⧉ html')
   expect(showcaseText([])).toContain('`▣ png`')

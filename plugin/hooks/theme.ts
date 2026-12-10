@@ -54,6 +54,7 @@ export type Style = {
   proseStyle: ProseStyle
   promptStyle: 'bubble' | 'framed' | 'wide' | 'bar' | 'chevron' | 'off'
   promptAlign: 'right' | 'left'
+  promptWidth: 'fit' | 'full'
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
   clock: Clock
@@ -178,6 +179,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     proseStyle: pick(options.proseStyle, ['off', 'shaped', 'clauses', 'highlight'] as const, 'off'),
     promptStyle: pick(options.promptStyle, ['bubble', 'framed', 'wide', 'bar', 'chevron', 'off'] as const, 'bubble'),
     promptAlign: pick(options.promptAlign, ['right', 'left'] as const, 'right'),
+    promptWidth: pick(options.promptWidth, ['fit', 'full'] as const, 'fit'),
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
