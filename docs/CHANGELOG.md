@@ -2,6 +2,25 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.53.0] - 2026-12-10
+
+Long prose can draw shaped into clauses, the bubble or framed prompt can sit on the left, and CJK text fills each line in the terminal.
+
+### Added
+
+- `proseStyle` (`off`, `shaped`, `clauses` or `highlight`, default `off`): long paragraphs and list items break on their joiners with indent guides, asides in parentheses dim, and words that flip the meaning (`not`, `never`, `unless`, `only`) stand out. `highlight` colors those words without breaking lines. Bold, italic, code, links, tables, quotes, math, mermaid and right-to-left text keep their drawing. `/prismantis setup prose` shows each style. Thanks @samhvw8 ([#676](https://github.com/NahumLitvin/prismantis/pull/676)).
+- `promptAlign` (`right` or `left`, default `right`): `left` draws your `bubble` or `framed` prompt on the left, under `⬤ You`, as wide as its text. `/prismantis setup more` has a "Prompt side" step. Thanks @dKustura ([#670](https://github.com/NahumLitvin/prismantis/pull/670)).
+
+### Changed
+
+- An edit to a long line marks the words that changed. Before, a line pair over the word-diff size limit, about 110 words a side, drew whole red and green blocks, which hit every long Markdown paragraph. Words both lines share at the start and end are dropped before the limit applies, so one changed phrase in a 2,000-word line still gets its marks, and the card builds faster. Thanks @samhvw8 ([#661](https://github.com/NahumLitvin/prismantis/pull/661)).
+- Chinese and Japanese text fills each line in the terminal. A line can break between any two CJK characters, never before closing punctuation like `，。）」` or after opening punctuation like `（「`. Table cells and text art follow the same rule. The desktop app and VS Code lay out text themselves and are unchanged. Thanks @Boring206 ([#649](https://github.com/NahumLitvin/prismantis/pull/649)).
+
+### Fixed
+
+- A date like `2026-12-07` or a datetime like `2026-12-07T13:36:31Z`, with or without seconds, a fraction or an offset, draws whole in the number color instead of coloring only the year. Thanks @lalli-oni for the report and the review ([#674](https://github.com/NahumLitvin/prismantis/pull/674)).
+- Changing an emoji or a combined character, like `😀` to `😁` or `café` to `cafè`, marks the whole character instead of half of it, and later tabs stay aligned. Thanks @samhvw8 ([#675](https://github.com/NahumLitvin/prismantis/pull/675)).
+
 ## [0.52.1] - 2026-12-01
 
 Two flowchart drawing fixes.

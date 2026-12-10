@@ -10,7 +10,7 @@ START
 
 # prismantis
 
-Colored markdown for Claude Code replies: **bold**, *italic*, ~~struck~~, `inline code`, a [link](https://github.com/NahumLitvin/prismantis) and a bare URL https://github.com/NahumLitvin/prismantis/issues, both clickable, numbers like 99.9% and 250ms, paths like ~/src/app.ts.
+Colored markdown for Claude Code replies: **bold**, *italic*, ~~struck~~, `inline code`, a [link](https://github.com/NahumLitvin/prismantis) and a bare URL https://github.com/NahumLitvin/prismantis/issues, both clickable, numbers like 99.9% and 250ms, dates like 2026-12-07, paths like ~/src/app.ts.
 
 Paths like ~/src/app.ts, ./README.md and /tmp/app.ts open on click in a terminal that draws hyperlinks, and so does a local link that shows its own path, like [/tmp/notes.md](file:///tmp/notes.md), while slash commands like /config stay text. A local link with any other name, like [notes](file:///tmp/notes.md), draws as its name and target, so it cannot hide where a click goes.
 
@@ -35,7 +35,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | `/prismantis` | This screen |
 | `/prismantis theme <name>` | Switch theme on the spot (`/prismantis <name>` works too), `random` for a new dark one now and each time the mod loads |
 | `/prismantis copy` | Copy the last reply, or `copy code` for its last code block |
-| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
 | `/config` | Edit any option |
 
 > [!NOTE]
@@ -223,9 +223,13 @@ When a table holds metrics and periods — a column of names beside a header of 
 
 Set `listMarker` to dash in `/config` and bullets draw as `-`, so a list you select with the mouse pastes as markdown.
 
+### Prose style
+
+Set `proseStyle` in `/config` to `shaped`, `clauses` or `highlight` to shape long paragraphs and list items: **Verdict:** keep the cache in memory because disk reads add 40ms of latency (measured on Vercel), so retries **never** stall unless the worker restarts.
+
 ### Your prompts
 
-Scroll up: what you typed sits on the right under `You ⬤` and Claude's replies on the left under `⬤ Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code.
+Scroll up: what you typed sits on the right under `You ⬤` and Claude's replies on the left under `⬤ Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, `promptAlign` set to `left` moves your bubble to the left under `⬤ You`, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code.
 
 ### Tool rows
 
