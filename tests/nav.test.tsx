@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { NAV_KEEP, NAV_PAGES, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from '../hooks/nav'
+import { NAV_KEEP, NAV_PAGES, navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from '../hooks/nav'
 import type { Entry, Seen } from '../hooks/nav'
 
 const engine = (on: On) =>
@@ -121,6 +121,36 @@ test('a refused page does not use up one of the pages', () => {
     navRefused(nav, nav.presses)
   }
   expect(navPress(nav, 'up')).toEqual({ reveal: 'r3', block: 'end' })
+})
+
+for (const order of [[0, 1], [1, 0]]) {
+  test(`two quick jumps both refused (${order.join(' then ')}) leave message nav where the screen is`, () => {
+    const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null], ['r2', textKey('reply two'), null]])
+    navPress(nav, 'down')
+    const first = nav.presses
+    navPress(nav, 'down')
+    const marks = [first, nav.presses]
+    for (const at of order) navRefused(nav, marks[at]!)
+    expect(navPress(nav, 'down')).toEqual({ to: 'r1' })
+  })
+}
+
+test('a screen report that comes while a jump is pending outlives its refusal', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null]])
+  expect(navPress(nav, 'down')).toEqual({ to: 'r1' })
+  const mark = nav.presses
+  noteSeen(nav, 'p1', textKey('first prompt'), { first: 2, last: 3, of: 4 }, true)
+  navRefused(nav, mark)
+  expect(navPress(nav, 'up')).toEqual({ to: 'p1' })
+})
+
+test('a confirmed jump stays when a later one is refused', () => {
+  const nav = navOf(SESSION, [['p1', textKey('first prompt'), top], ['r1', textKey('reply one'), null], ['r2', textKey('reply two'), null]])
+  navPress(nav, 'down')
+  navConfirmed(nav, nav.presses)
+  navPress(nav, 'down')
+  navRefused(nav, nav.presses)
+  expect(navPress(nav, 'down')).toEqual({ to: 'r2' })
 })
 
 test('a refusal that comes after a newer press is ignored', () => {
