@@ -28,7 +28,7 @@ import { pivotOf } from './pivot-table'
 import { testReport } from './test-report'
 import type { PrismToken } from './vendor/prism.js'
 import { languages, tokenize } from './vendor/prism.js'
-import { DEFAULT_COLUMNS, DESKTOP_ROOM, breaksBetweenLetters, cells, clusters, columnWidths, graphemes, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
+import { DEFAULT_COLUMNS, DESKTOP_ROOM, breaksBetweenLetters, cells, clusters, columnWidths, graphemeJoins, graphemes, longestWord, mostLines, textRows, widestLine, width, wrapRanges } from './layout'
 
 const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
   const out: Inline[] = []
@@ -2507,42 +2507,61 @@ const solid = (unit: string): boolean => kindAt(unit, 0) !== SPACE
 
 type Span = [number, number]
 
-type WordLine = { text: string; cut: Uint8Array | null }
+type WordLine = { text: string; cut: Uint8Array | null; join: Uint8Array | null }
 
 const cutAtPos = (cut: Uint8Array | null, at: number): number => (cut ? cut[at]! : at === 0 ? 1 : 0)
 
+const clusterEnd = (join: Uint8Array | null, at: number, limit: number): number => {
+  let end = at + 1
+  if (join) while (end < limit && join[end]) end++
+  return end
+}
+
+const clusterStart = (join: Uint8Array | null, at: number): number => {
+  while (at > 0 && join?.[at]) at--
+  return at
+}
+
 const wordLine = (segs: Segment[], knownText?: string): WordLine => {
   const text = knownText ?? segs.map(s => s.text).join('')
-  if (segs.length <= 1) return { text, cut: null }
+  const join = graphemeJoins(text)
+  if (segs.length <= 1) return { text, cut: null, join }
   let cut: Uint8Array | null = null
   let at = 0
   for (const s of segs) {
-    if (at > 0 && splits(text, at)) {
+    if (at > 0 && splits(text, at, join)) {
       if (!cut) cut = new Uint8Array(text.length + 1)
       cut[at] = 1
     }
     at += s.text.length
   }
-  return { text, cut }
+  return { text, cut, join }
 }
 
-const unitEnd = ({ text, cut }: WordLine, at: number, limit: number): number => {
-  const kind = kindAt(text, at)
-  let end = at + 1
-  if (kind) while (end < limit && !(cut && cut[end]) && kindAt(text, end) === kind) end++
+const unitEnd = ({ text, cut, join }: WordLine, at: number, limit: number): number => {
+  const kind = kindAt(text, clusterStart(join, at))
+  let end = clusterEnd(join, at, limit)
+  if (kind) while (end < limit && !(cut && cut[end]) && kindAt(text, end) === kind) end = clusterEnd(join, end, limit)
   return end
 }
 
-const unitStart = ({ text, cut }: WordLine, end: number): number => {
-  const kind = kindAt(text, end - 1)
-  let at = end - 1
-  if (kind) while (at > 0 && !(cut && cut[at]) && kindAt(text, at - 1) === kind) at--
+const unitStart = ({ text, cut, join }: WordLine, end: number): number => {
+  let at = clusterStart(join, end - 1)
+  const kind = kindAt(text, at)
+  if (kind) {
+    while (at > 0 && !(cut && cut[at])) {
+      const prev = clusterStart(join, at - 1)
+      if (kindAt(text, prev) !== kind) break
+      at = prev
+    }
+  }
   return at
 }
 
-const splits = (text: string, at: number): boolean => at > 0 && kindAt(text, at) !== 0 && kindAt(text, at) === kindAt(text, at - 1)
+const splits = (text: string, at: number, join: Uint8Array | null): boolean =>
+  at > 0 && !(join && join[at]) && kindAt(text, at) !== 0 && kindAt(text, at) === kindAt(text, clusterStart(join, at - 1))
 
-const sameCut = (a: WordLine, b: WordLine, at: number, to: number): boolean => cutAtPos(a.cut, at) === cutAtPos(b.cut, to) || !splits(a.text, at)
+const sameCut = (a: WordLine, b: WordLine, at: number, to: number): boolean => cutAtPos(a.cut, at) === cutAtPos(b.cut, to) || !splits(a.text, at, a.join)
 
 const CHUNK = 256
 

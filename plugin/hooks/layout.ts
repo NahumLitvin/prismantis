@@ -9,6 +9,19 @@ export const DESKTOP_ROOM = 0.84
 
 export const graphemes = (s: string): string[] => [...segmenter.segment(s)].map(g => g.segment)
 
+const ASCII_UNITS = /^[ -~\t\n]*$/
+
+export const graphemeJoins = (text: string): Uint8Array | null => {
+  if (ASCII_UNITS.test(text)) return null
+  let join: Uint8Array | null = null
+  for (const { index, segment } of segmenter.segment(text)) {
+    if (segment.length <= 1) continue
+    join ??= new Uint8Array(text.length)
+    for (let i = index + 1; i < index + segment.length; i++) join[i] = 1
+  }
+  return join
+}
+
 const CLUSTER_UNITS = 32
 
 export const clusters = (s: string, count: number): string => {

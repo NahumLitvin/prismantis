@@ -10,7 +10,7 @@ import { RANDOM_THEMES, pickTheme, resolveStyle } from '../hooks/theme'
 import { ISSUE_HINT, KEY_POINT_HINT, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, setupParts, setupSteps, setupText } from '../hooks/help'
 import type { Theme } from '../hooks/theme'
 import { BAND_STEP, BUBBLE_STEP, EDIT_NOTES, PRISM_COLORS, bashEdits, bubbleFill, replyFill, contrast, describeShell, diffLines, diffTint, fullHue, movesTree, onTint, pathLanguage, previewBand, renderDiffCard, tint, wordTint, errorReason, formatDuration, groupSummary, oklch, isReadOnlyCall, programsOf, refusalReason, rememberCall, shortTarget, shortenPaths, withoutBashEdits } from '../hooks/render'
-import { columnWidths } from '../hooks/layout'
+import { columnWidths, graphemes } from '../hooks/layout'
 import { startSession } from './clipboard-env'
 import { claudeAt } from './claude-version'
 
@@ -3100,6 +3100,64 @@ test('a patch line that holds a line break keeps the word marks it had', async (
   const ui = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/a.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-let a = 1\nlet b = 2', '+let a = 9\nlet b = 2'] }] }))
   expect((await litOf(ui)).map(l => l[0])).toEqual(['1\nlet b = 2', '9'])
   await ui.unmount()
+})
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/
+const LEADING_MARK = /^\p{M}/u
+
+test('word marks snap to whole emoji, ZWJ, flag, skin-tone and combining clusters and keep tabs aligned', async ($, on) => {
+  engine(on)
+  const cases = [
+    ['-😀\thello world', '+😁\thello world', ['😀', '😁'], '😀      hello world'],
+    ['-👨‍👩‍👧\thello world again today', '+👨‍👩‍👦\thello world again today', ['👨‍👩‍👧', '👨‍👩‍👦'], '👨‍👩‍👧      hello world again today'],
+    ['-👍🏻 ok fine now', '+👍🏽 ok fine now', ['👍🏻', '👍🏽'], '👍🏻 ok fine now'],
+    ['-🇺🇸 ok fine now', '+🇬🇧 ok fine now', ['🇺🇸', '🇬🇧'], '🇺🇸 ok fine now'],
+    ['-cafe\u0301 is open', '+cafe\u0300 is open', ['cafe\u0301', 'cafe\u0300'], 'cafe\u0301 is open'],
+    ['-e\u0301 is a vowel', '+e is a vowel', ['e\u0301', 'e'], 'e\u0301 is a vowel'],
+  ] as const
+  for (const [minus, plus, marked, expectedRow] of cases) {
+    const ui = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/NOTES.md', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [minus, plus] }] }))
+    expect((await litOf(ui)).map(l => l[0])).toEqual([...marked])
+    const texts = (await ui.findAll({ type: 'Text' })).map(n => n.text ?? '')
+    expect(texts.some(s => LONE_SURROGATE.test(s) || LEADING_MARK.test(s))).toBe(false)
+    expect(texts.some(s => s.includes(expectedRow))).toBe(true)
+    await ui.unmount()
+  }
+  const pad = 'word '.repeat(45)
+  const uiLong = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/NOTES.md', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-${pad}😀 ${pad}`, `+${pad}😁 ${pad}`] }] }))
+  expect((await litOf(uiLong)).map(l => l[0])).toEqual(['😀', '😁'])
+  await uiLong.unmount()
+  const spaceMark = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/NOTES.md', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-hello  world', '+hello \u0301 world'] }] }))
+  const spaceTexts = (await spaceMark.findAll({ type: 'Text' })).map(n => n.text ?? '')
+  expect(spaceTexts.some(s => LONE_SURROGATE.test(s) || LEADING_MARK.test(s))).toBe(false)
+  await spaceMark.unmount()
+})
+
+test('word marks never split any grapheme cluster across generated emoji and combining-mark line pairs', async ($, on) => {
+  engine(on)
+  const tokens = ['alpha', 'beta', '😀', '😁', '👨‍👩‍👧', '👨‍👩‍👦', '👍🏻', '👍🏽', '🇺🇸', '🇬🇧', 'cafe\u0301', 'cafe\u0300', '漢', '字', '\t', ' ']
+  let seed = 1337
+  const next = (n: number) => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n)
+  for (let i = 0; i < 36; i++) {
+    const parts = Array.from({ length: 8 }, () => tokens[next(tokens.length)]!)
+    const line = parts.join('')
+    const swap = tokens[next(tokens.length)]!
+    const at = next(parts.length)
+    const edited = [...parts.slice(0, at), swap, ...parts.slice(at)].join('')
+    const ui = await $.ui.mount(editResult('terminal', 'Edit', { filePath: '/tmp/a.ts', structuredPatch: [{ oldStart: 1, newStart: 1, lines: [`-${line}`, `+${edited}`] }] }))
+    const nodes = await ui.findAll({ type: 'Text' })
+    for (const n of nodes) {
+      expect(LONE_SURROGATE.test(n.text ?? '')).toBe(false)
+      expect(LEADING_MARK.test(n.text ?? '')).toBe(false)
+    }
+    const rows = nodes.filter(n => typeof n.props.backgroundColor === 'undefined' && Array.isArray(n.children) && n.children.length > 1)
+    for (const r of rows) {
+      const leafStrings = (r.children ?? []).map((c: unknown) => (typeof c === 'string' ? c : (c as { text?: string })?.text ?? ''))
+      const joined = leafStrings.join('')
+      expect(leafStrings.reduce((sum, s) => sum + graphemes(s).length, 0)).toBe(graphemes(joined).length)
+    }
+    await ui.unmount()
+  }
 })
 
 test('added or removed lines with no partner, and rewritten lines, get no word marks', async ($, on) => {
