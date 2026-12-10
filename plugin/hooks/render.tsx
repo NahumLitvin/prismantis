@@ -25,6 +25,7 @@ import type { Heat } from './heat-table'
 import { treeLook, treeOf, treeRows } from './tree-table'
 import type { Tree } from './tree-table'
 import { pivotOf } from './pivot-table'
+import { proseHeight, renderProse } from './prose'
 import { testReport } from './test-report'
 import type { PrismToken } from './vendor/prism.js'
 import { languages, tokenize } from './vendor/prism.js'
@@ -495,7 +496,7 @@ const blockHeight = (block: Block, w: number, style: Style): number => {
     case 'heading':
       return 2 * textRows(displayText(block.inline), w - 4) + 2
     case 'paragraph':
-      return textRows(displayText(block.inline), w)
+      return style.proseStyle === 'off' ? textRows(displayText(block.inline), w) : proseHeight(block.inline, w, style.proseStyle)
     case 'list':
       return block.items.reduce((sum, item) => {
         const pad = item.depth * 2 + item.marker.length + 4
@@ -1500,7 +1501,7 @@ const renderParagraph = (el: ElementTable, style: Style, block: Extract<Block, {
   if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style))}</Box>
   const inline = rtl ? rtl.lines[0]! : block.inline
   const look = { ...(style.narration ? { bold: true } : {}), ...prose(style) }
-  return ruledParagraph(el, style, inline, columns, key, tip) ?? pressInline(el, style, inline, columns, key, tip, look) ?? cjkFlow(el, style, inline, columns, key, look) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
+  return ruledParagraph(el, style, inline, columns, key, tip) ?? pressInline(el, style, inline, columns, key, tip, look) ?? cjkFlow(el, style, inline, columns, key, look) ?? renderProse(el, style, inline, key, look, (ns, k) => renderInline(el, style, ns, k)) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
 }
 
 const leadInline = (blocks: Block[]): Inline[] => {
@@ -1585,7 +1586,7 @@ const leftItem = (el: ElementTable, style: Style, depth: number, lead: string, c
   return (
     <Box key={k} flexDirection="row" paddingLeft={depth * 2} {...laidRow(style)}>
       {laidMarker(el, style, <Text color={color}>{lead}</Text>)}
-      {pressInline(el, style, inline, room, `${k}.i`, tip, look) ?? cjkFlow(el, style, inline, room, `${k}.i`, look) ?? <Text {...look}>{renderInline(el, style, inline, k)}</Text>}
+      {pressInline(el, style, inline, room, `${k}.i`, tip, look) ?? cjkFlow(el, style, inline, room, `${k}.i`, look) ?? renderProse(el, style, inline, `${k}.i`, look, (ns, nk) => renderInline(el, style, ns, nk)) ?? <Text {...look}>{renderInline(el, style, inline, k)}</Text>}
     </Box>
   )
 }

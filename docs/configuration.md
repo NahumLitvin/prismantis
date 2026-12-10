@@ -49,6 +49,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `pivotTable` | `transpose` (rows and columns swapped, periods down the side and metrics across), `off` (the default) | `off` |
 | `taskStyle` | `checks` (`[ ]` `[✓]`, done struck through), `ticks` (`○` `✓`), `box` (`□` `✓`), `progress` (ticks with a done-count bar) | `checks` |
 | `listMarker` | `dots` (`•` then `◦` nested), `dash` (`-` at every level, pastes as a markdown list) | `dots` |
+| `proseStyle` | `off` (the default, keeps prose as written), `shaped` (splits long sentences on explicit joiners with `│` indent guides, dims `(parenthetical asides)`, and colors semantic tokens), `clauses` (clause splitting and dimmed asides without extra word colors), `highlight` (semantic prose token colors without splitting clauses) | `off` |
 | `promptStyle` | `bubble`, `framed`, `wide`, `bar`, `chevron`, `off` | `bubble` |
 | `promptAlign` | `right`, `left` (the side of a `bubble` or `framed` prompt; other styles ignore it) | `right` |
 | `replyStyle` | `auto` (`bubble` while `promptStyle` is `bubble`, else `off`), `bubble`, `solid`, `framed`, `off` | `auto` |

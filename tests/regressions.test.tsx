@@ -468,6 +468,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('green for a pass, red for a failure, amber for a warning, gray for a wait')
   expect(showcaseText(Object.keys(PRESETS))).toContain('| Propagation | 88 | failed |')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`listMarker` to dash in')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('### Prose style')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`proseStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('### Plans')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`planStyle`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('In Code Mode each script Claude runs draws as a code card')
