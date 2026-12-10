@@ -952,19 +952,20 @@ const readSession = ($: EngineInterface, nav: Nav, read: { busy: boolean }) => {
   $.clock.after(NAV_READ_MS, () => void $.session.messages().then(entries => void (nav.spots = spotsOf(entries)), () => undefined).finally(() => (read.busy = false)))
 }
 
-const scrollNav = ($: EngineInterface, nav: Nav, way: NavWay) => {
+const scrollNav = ($: EngineInterface, nav: Nav, read: { busy: boolean }, way: NavWay) => {
   const step = navPress(nav, way)
-  if (step) void $.ui.scroll('to' in step ? { to: { requestId: step.to }, block: 'start' } : { to: { requestId: step.reveal }, block: step.block }).catch(() => undefined)
+  if (!step) return readSession($, nav, read)
+  void $.ui.scroll('to' in step ? { to: { requestId: step.to }, block: 'start' } : { to: { requestId: step.reveal }, block: step.block }).catch(() => undefined)
 }
 
-const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, nav: Nav, below: RenderElement): RenderElement => {
+const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, nav: Nav, read: { busy: boolean }, below: RenderElement): RenderElement => {
   const { Box, Button } = $.ui.resolve(e)
   return (
     <Box flexDirection="column">
       {below.type === 'engine' ? null : below}
       <Box justifyContent="flex-end" columnGap={1}>
-        <Button key="nav-up" label="▲" hotkey="k" onPress={() => scrollNav($, nav, 'up')} />
-        <Button key="nav-down" label="▼" hotkey="j" onPress={() => scrollNav($, nav, 'down')} />
+        <Button key="nav-up" label="▲" hotkey="k" onPress={() => scrollNav($, nav, read, 'up')} />
+        <Button key="nav-down" label="▼" hotkey="j" onPress={() => scrollNav($, nav, read, 'down')} />
       </Box>
     </Box>
   )
@@ -1015,7 +1016,7 @@ export const register: Register = (on, options) => {
       return next(e)
     })
     on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) =>
-      e.props.hasSurvey || e.viewport?.isFullscreen !== true || e.props.view.agentId !== undefined ? next(e) : navBand($, e, nav, await next(e)))
+      e.props.hasSurvey || e.viewport?.isFullscreen !== true || e.props.view.agentId !== undefined ? next(e) : navBand($, e, nav, read, await next(e)))
   }
   if (style.planStyle !== 'off') on('ui.render', { component: 'ToolResult', ...here }, async ($, e, next) => (await planRow($, e, style, { probes, latex, pathChecks, surfaced: forSurface })) ?? next(e))
   let firstEdit: string | undefined
