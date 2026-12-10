@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.54.0] - 2026-12-10
+
+Message navigation, diff cards for `git diff`, Slack app links and named file links.
+
+### Added
+
+- `messageNav`, off by default: in fullscreen, `▲` and `▼` at the right end of the band above the prompt scroll to the message before or after the one at the top of the screen, yours or Claude's. ctrl+x tab focuses them, and `k` and `j` press them. Thanks @bentzy ([#682](https://github.com/NahumLitvin/prismantis/pull/682)).
+- With `highlightOutput` on, `git diff` and `git show` output in a Bash result draws as diff cards, the same cards an Edit draws, with line numbers and the changed words marked. Output the cards can't place keeps the colored diff text, and a very large diff stops at a node budget with `… +N more files`. Thanks @samhvw8 ([#662](https://github.com/NahumLitvin/prismantis/pull/662)).
+- `slackTeams` takes `host=id` pairs, and a Slack message link to one of those hosts opens the message, or its thread, in the Slack app. The text and the copied link stay the web link. Thanks @tomerbr1 ([#664](https://github.com/NahumLitvin/prismantis/pull/664)).
+- `namedFileLinks`, off by default: a link to a file under your home folder shows only its name and still opens the file. A link outside home, or a label that names another file, still shows its target ([#664](https://github.com/NahumLitvin/prismantis/pull/664)).
+
+### Fixed
+
+- In the desktop app, a table cell of long Chinese or Japanese text with no spaces wraps inside its column instead of running over the next one and off the edge. Thanks @Boring206 for the report ([#686](https://github.com/NahumLitvin/prismantis/pull/686)).
+
 ## [0.53.1] - 2026-12-10
 
 Flowchart edge fixes.

@@ -9,7 +9,7 @@
       "name": "prismantis",
       "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
       "source": { "source": "archive", "url": "https://github.com/NahumLitvin/prismantis/releases/download/v0.53.1/prismantis-plugin.zip", "sha256": "d79a179f60e657294f32a8b5f472047b24c1df5d153ca759b06b9cd6f0435052" },
-      "version": "0.53.1",
+      "version": "0.54.0",
       "category": "appearance",
       "tags": [
         "mod",
