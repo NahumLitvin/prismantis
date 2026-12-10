@@ -4421,7 +4421,7 @@ const chatWidth = (lines: readonly string[], room: number, stamp: number, pasted
   pasted ? room : Math.min(room, Math.max(...lines.map(width)) + stamp + 4)
 
 const chatSize = (style: Style, hebrew: boolean, lines: readonly string[], columns: number, time: string | undefined, pasted: boolean): number | '100%' =>
-  style.promptWidth === 'full' || (hebrew && mirrored(style)) ? '100%' : chatWidth(lines, promptRoom(style, columns), time === undefined ? 0 : time.length + 1, pasted)
+  hebrew && mirrored(style) ? '100%' : chatWidth(lines, promptRoom(style, columns), time === undefined ? 0 : time.length + 1, pasted)
 
 const hugsText = (style: Style, size: number | '100%'): boolean => style.gridFace === true && size !== '100%'
 
@@ -4429,14 +4429,15 @@ const chatRoom = (style: Style, size: number | '100%') => (hugsText(style, size)
 
 const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%'): RenderElement => {
   const color = youColor(style.theme)
+  const width = style.promptWidth === 'full' ? '100%' : size
   const side = style.promptAlign === 'left' ? ('flex-start' as const) : ('flex-end' as const)
   const bubble = (
-    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, size)}>{content}</el.Box>
+    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, width)}>{content}</el.Box>
   )
   return (
-    <el.Box flexDirection="column" width="100%" {...(size === '100%' && style.promptWidth !== 'full' ? {} : { alignItems: side })}>
+    <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
       {style.bubbleLabels === 'off' ? null : <el.Text color={color} bold>{youHead(style)}</el.Text>}
-      {hugsText(style, size) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
+      {hugsText(style, width) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
     </el.Box>
   )
 }

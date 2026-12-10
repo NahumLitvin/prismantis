@@ -1546,6 +1546,26 @@ for (const promptStyle of ['bubble', 'framed'] as const) {
   })
 }
 
+test('promptWidth full with promptAlign left keeps the label on the left', { options: { promptWidth: 'full', promptAlign: 'left' } }, async $ => {
+  const ui = await $.ui.mount(prompt('short prompt', 'sdk'))
+  const boxes = await ui.findAll({ type: 'Box' })
+  expect(boxes.find(b => b.props.borderStyle === 'round')?.props.width).toBe('100%')
+  expect(boxes.some(b => b.props.flexDirection === 'column' && b.props.width === '100%' && b.props.alignItems === 'flex-start')).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^⬤ {2}You$/ }))?.props.bold).toBe(true)
+  await ui.unmount()
+})
+
+for (const promptWidth of ['fit', 'full'] as const) {
+  test(`a Hebrew prompt in a mirroring terminal fills the width with its label unaligned, under promptWidth ${promptWidth}`, { options: { rtl: 'iterm', promptWidth } }, async $ => {
+    const ui = await $.ui.mount(prompt('כמה פשיטות היו השבוע?', 'sdk'))
+    const boxes = await ui.findAll({ type: 'Box' })
+    expect(boxes.find(b => b.props.borderStyle === 'round')?.props.width).toBe('100%')
+    const column = boxes.find(b => b.props.flexDirection === 'column' && b.props.width === '100%')
+    expect(column?.props.alignItems).toBeUndefined()
+    await ui.unmount()
+  })
+}
+
 test('promptAlign left with small bubble labels puts the dot before You', { options: { promptAlign: 'left', bubbleLabels: 'small' } }, async $ => {
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount(prompt('hi', 'sdk', surface))
