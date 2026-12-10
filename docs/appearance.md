@@ -61,6 +61,10 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|---|
 | ![You and Claude labels with the large dot over the prompt and reply bubbles](prompts/bubble.png) | ![You and Claude labels with a small dot over the prompt and reply bubbles](prompts/labels-small.png) | ![the prompt and reply bubbles with no labels over them](prompts/labels-off.png) |
 
+`messageNav` draws `▲` and `▼` at the right end of the band above the prompt in fullscreen. `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, or to the start of that one when its top is scrolled off, and `▼` scrolls on to the next. Tool rows are passed over. When that message is further away than Claude Code has drawn yet, the press pages toward it and the next press lands on it. Quick clicks count as a double-click, which Claude Code turns into a text selection, so for fast steps press ctrl+x tab to focus the band, then `k` for `▲` and `j` for `▼`, and Esc to go back to the prompt. The buttons stay out of the classic main-screen renderer, where your terminal does the scrolling, and out of an agent's transcript. Off by default.
+
+![the transcript scrolled back to Claude's previous reply, with the up and down buttons at the right end of the band above the prompt](prompts/message-nav.png)
+
 ## Code
 
 ![Code: plain Claude Code on the left, prismantis on the right](compare/code.png)
