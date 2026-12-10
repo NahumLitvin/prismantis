@@ -106,3 +106,11 @@ test('a desktop app that does not draw the theme is skipped silently', { options
   const result = await $.command.run(command('theme nord'))
   expect(result.text).toBe('Theme set to nord.')
 })
+
+test('turning desktopColors off through the /config row of a marketplace install clears the desktop theme', { options: { desktopColors: 'match' } }, async ($, on) => {
+  const calls = recordTheme(on)
+  on('config.set', (_, e) => ({ value: e.value }))
+  await startSession($, on)
+  await $.config.set({ key: 'prismantis@prismantis.desktopColors', value: 'off', previous: 'match', provider: { plugin: 'prismantis@prismantis', tier: 'user' }, origin: { kind: 'composer' } })
+  expect(calls.filter(c => c === 'clear')).toHaveLength(1)
+})

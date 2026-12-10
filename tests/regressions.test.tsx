@@ -4209,3 +4209,33 @@ test('a quiet shell result keeps the colors the command printed', { options: { t
   expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}ok done$/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('a fenced diff block draws added and removed lines in the theme diff colors', { options: { theme: 'nord' } }, async $ => {
+  const t = PRESETS.nord
+  const ui = await $.ui.mount(mount('```diff\n const a = 1\n-const b = 2\n+const b = 3\n```'))
+  const inked = async (color?: string) => (await ui.findAll({ type: 'Text' })).filter(n => n.props.color === color).map(drawn).join('|')
+  expect(await inked(t.diffAdded)).toContain('const b = 3')
+  expect(await inked(t.diffRemoved)).toContain('const b = 2')
+  expect(await inked(t.diffAdded)).not.toContain('const a = 1')
+  await ui.unmount()
+})
+
+test('a fenced diff block in a theme with no diff colors keeps the number and flag colors', { options: { theme: 'mono', numberColor: '#00aa00', codeFlagColor: '#aa0000' } }, async $ => {
+  const ui = await $.ui.mount(mount('```diff\n-const b = 2\n+const b = 3\n```'))
+  const inked = async (color: string) => (await ui.findAll({ type: 'Text' })).filter(n => n.props.color === color).map(drawn).join('|')
+  expect(await inked('#00aa00')).toContain('const b = 3')
+  expect(await inked('#aa0000')).toContain('const b = 2')
+  await ui.unmount()
+})
+
+test('/prismantis setup saves to the /config row the engine names for this plugin', async ($, on) => {
+  const writes: string[] = []
+  on('config.list', () => ({ value: [{ key: 'prismantis@prismantis.tableLayout', label: 'Table layout', kind: 'choice' as const, value: 'classic', options: ['classic', 'auto'], provider: { plugin: 'prismantis@prismantis', tier: 'user' as const }, isLocked: false }] }))
+  on('config.set', (_, e) => {
+    writes.push(e.key)
+    return { value: e.value }
+  })
+  const result = await $.command.run({ command: 'prismantis', args: 'setup table-layout auto', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+  expect(writes).toEqual(['prismantis@prismantis.tableLayout'])
+  expect(result.text?.split('\n')[0]).toBe('Table layout set to auto.')
+})

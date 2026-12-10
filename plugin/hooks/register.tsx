@@ -605,7 +605,12 @@ type Picked = { theme: string; options: PluginOptions; latex: LatexSession }
 
 const expandedRow = (props: object): boolean => 'isExpanded' in props && props.isExpanded === true
 
-const setOption = ($: EngineInterface, key: SetupStep['key'], value: string) => $.config.set({ key: `prismantis.${key}`, value })
+const ownRow = (name: string, row: string, key: string): boolean => row.endsWith(`.${key}`) && /^[^.]+$/.test(row.slice(0, -key.length - 1)) && (row.startsWith(`${name}.`) || row.startsWith(`${name}@`))
+
+const rowKey = async ($: EngineInterface, key: string): Promise<string> =>
+  (await $.config.list().catch(() => [])).find(row => ownRow($.plugin.name, row.key, key))?.key ?? `${$.plugin.name}.${key}`
+
+const setOption = async ($: EngineInterface, key: SetupStep['key'], value: string) => $.config.set({ key: await rowKey($, key), value })
 
 const saveOption = ($: EngineInterface, key: SetupStep['key'], value: string): Promise<string | undefined> =>
   setOption($, key, value).then(
@@ -1140,7 +1145,8 @@ export const register: Register = (on, options) => {
     return started
   })
 
-  on('config.set', { key: 'prismantis.desktopColors' }, async ($, e, next) => {
+  on('config.set', async ($, e, next) => {
+    if (!ownRow($.plugin.name, e.key, 'desktopColors')) return next(e)
     const written = await next(e)
     if ('value' in written && options.desktopColors === 'match' && written.value !== 'match') await clearDesktop($)
     return written

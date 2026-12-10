@@ -708,8 +708,8 @@ const pressInline = (el: ElementTable, style: Style, nodes: Inline[], columns: n
 export const PRISM_COLORS: Record<string, keyof Theme> = {
   comment: 'codeComment', prolog: 'codeComment', doctype: 'codeComment', cdata: 'codeComment',
   string: 'codeString', char: 'codeString', 'template-string': 'codeString', 'attr-value': 'codeString', url: 'codeString',
-  number: 'number', boolean: 'number', constant: 'number', symbol: 'number', inserted: 'number',
-  keyword: 'codeFlag', important: 'codeFlag', atrule: 'codeFlag', rule: 'codeFlag', deleted: 'codeFlag',
+  number: 'number', boolean: 'number', constant: 'number', symbol: 'number', inserted: 'diffAdded',
+  keyword: 'codeFlag', important: 'codeFlag', atrule: 'codeFlag', rule: 'codeFlag', deleted: 'diffRemoved',
   function: 'codeCommand', 'class-name': 'codeCommand', builtin: 'codeCommand', key: 'codeCommand', selector: 'codeCommand',
   property: 'link', tag: 'link', 'attr-name': 'emphasis', variable: 'emphasis', regex: 'path',
 }
@@ -758,10 +758,13 @@ const pushText = (out: Segment[][], text: string, color: string | undefined, ita
   return false
 }
 
+const inkOf = (theme: Theme, slot: keyof Theme): string | undefined =>
+  theme[slot] ?? (slot === 'diffAdded' ? theme.number : slot === 'diffRemoved' ? theme.codeFlag : undefined)
+
 const walkToken = (out: Segment[][], token: PrismToken, style: Style, color: string | undefined, italic: boolean, shown: number, room?: number): boolean => {
   if (typeof token === 'string') return pushText(out, token, color, italic, style, shown, room)
   const slot = slotOf(token)
-  const nextColor = slot ? style.theme[slot] : color
+  const nextColor = slot ? inkOf(style.theme, slot) : color
   const nextItalic = italic || token.type === 'comment'
   const content = token.content
   if (typeof content === 'string') {
@@ -862,7 +865,7 @@ const walkFlat = (row: Segment[], tokens: PrismToken[], theme: Theme, color: str
       continue
     }
     const slot = PRISM_COLORS[token.type] ?? (token.alias ? slotOf(token) : undefined)
-    const nextColor = slot ? theme[slot] : color
+    const nextColor = slot ? inkOf(theme, slot) : color
     const nextItalic = italic || token.type === 'comment'
     const content = token.content
     if (typeof content === 'string') appendSeg(row, content, nextColor, nextItalic)
