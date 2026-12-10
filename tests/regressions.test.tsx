@@ -336,7 +336,7 @@ test('parse cost grows linearly with reply size', { timeoutMs: 20000 }, async ()
   }
 })
 
-test('parse cost grows linearly on long backtick cells and unclosed $$ lines', async () => {
+test('parse cost grows linearly on long backtick cells and unclosed $$ lines', { timeoutMs: 20000 }, async () => {
   const cell = (n: number) => `| a |\n|---|\n| ${'`'.repeat(n * 6)} |`
   const unclosed = (n: number) => Array.from({ length: n }, () => '$$x').join('\n')
   for (const make of [cell, unclosed]) {

@@ -44,6 +44,10 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 
 `promptWidth: full` draws a `bubble` or `framed` prompt across the whole width, with the same fill, frame color and label, so each prompt marks where a turn starts when you scroll back. `fit`, the default, keeps it as wide as its longest line.
 
+| `full` with `bubble` | `full` with `framed` |
+|---|---|
+| ![your prompt in a green bubble across the whole width under You on the right, above Claude's reply](prompts/full-bubble.png) | ![a prompt in a green frame with no fill across the whole width under You on the right, above Claude's reply](prompts/full-framed.png) |
+
 `clock` adds the time: each prompt shows when you sent it, and the line that closes each turn when it finished (`✻ Baked for 1m 55s · 14:32`). It reads `24h` or `12h`, and a time from another day gets its date. With `promptStyle: off` the time goes in front of Claude Code's own prompt row. Off by default.
 
 | `clock` | on a prompt | and on a turn's last line |
