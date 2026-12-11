@@ -481,6 +481,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(helpText([])).toContain('bubble labels')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`promptWidth` set to `full`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`promptTextAlign` set to `right`')
+  expect(helpText([])).toContain('width and text side')
   expect(helpText([])).toContain('prompt side')
   expect(showcaseText([])).toContain('⧉ html')
   expect(showcaseText([])).toContain('`▣ png`')
