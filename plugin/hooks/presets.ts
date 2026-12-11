@@ -145,6 +145,14 @@ export const PRESETS = {
     diffAdded: '#b7d6a6', diffRemoved: '#e3968f',
     alertNote: '#a1b5d8', alertTip: '#b7d6a6', alertImportant: '#c4b7dc', alertWarning: '#ebc98e', alertCaution: '#e3968f',
   },
+  'bailu-light': {
+    accent: '#b5432f', heading: '#8f3322', tableHeader: '#8a6414', strong: '#22201c', emphasis: '#6b4a6e',
+    inlineCode: '#2f5d7c', codeText: '#22201c', codeCommand: '#2f5d7c', codeFlag: '#a3263a', codeString: '#4f6b2a',
+    codeComment: '#8f897d', link: '#2f5d7c', path: '#4f6b2a', number: '#8a6414', quote: '#6b665c',
+    rule: '#ddd3c2', tableRule: '#8f897d', bullet: '#b5432f', diagram: '#2f5d7c', diagramText: '#22201c',
+    diffAdded: '#4f6b2a', diffRemoved: '#a3263a',
+    alertNote: '#2f5d7c', alertTip: '#4f6b2a', alertImportant: '#6b4a6e', alertWarning: '#8a6414', alertCaution: '#a3263a',
+  },
   mono: {} as Theme,
 } satisfies Record<string, Theme>
 
@@ -170,4 +178,5 @@ export const PRESET_BACKGROUNDS: Partial<Record<PresetName, string>> = {
   neon: '#0b0e1a',
   'kanagawa-wave': '#1f1f28',
   'morning-haze': '#252a34',
+  'bailu-light': '#f6f1e7',
 }
