@@ -8,7 +8,7 @@ import { resolveStyle } from '../hooks/theme'
 import type { Theme } from '../hooks/theme'
 import { startSession } from './clipboard-env'
 
-const LIGHT = ['catppuccin-latte', 'gruvbox-light', 'rose-pine-dawn', 'github-light', 'solarized-light']
+const LIGHT = ['catppuccin-latte', 'gruvbox-light', 'rose-pine-dawn', 'github-light', 'solarized-light', 'bailu-light']
 
 const recordTheme = (on: On) => {
   mock.env(on, {})
