@@ -198,6 +198,13 @@
       "default": "fit",
       "options": ["fit", "full"]
     },
+    "promptTextAlign": {
+      "type": "string",
+      "title": "Your prompt text side",
+      "description": "Which side each line of your prompt lines up on inside a bubble or framed prompt. left: every line starts at the left edge, as Claude Code writes it. right: every line ends at the right edge, so a short line under a long one sits against the side the prompt is on. Hebrew and other right-to-left prompts always line up on the right. The other prompt styles ignore it.",
+      "default": "left",
+      "options": ["left", "right"]
+    },
     "replyStyle": {
       "type": "string",
       "title": "Claude's reply style",

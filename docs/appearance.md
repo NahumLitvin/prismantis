@@ -48,6 +48,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|
 | ![your prompt in a green bubble across the whole width under You on the right, above Claude's reply](prompts/full-bubble.png) | ![a prompt in a green frame with no fill across the whole width under You on the right, above Claude's reply](prompts/full-framed.png) |
 
+`promptTextAlign: right` lines up each line of a `bubble` or `framed` prompt on its right edge, so a short line under a long one sits against the side the prompt is on. It shows most when `promptBorderColor` matches the background and the frame disappears: with `left`, the default, a short line then seems to float in the middle of the screen. Right-to-left prompts always line up on the right, and the other styles ignore it.
+
+| `right` with `bubble` | `right` with `framed` |
+|---|---|
+| ![a two-line prompt in a green bubble on the right, its short second line flush with the right edge of the first](prompts/text-right-bubble.png) | ![a two-line prompt in a green frame with no fill on the right, its short second line flush with the right edge of the first](prompts/text-right-framed.png) |
+
 `clock` adds the time: each prompt shows when you sent it, and the line that closes each turn when it finished (`✻ Baked for 1m 55s · 14:32`). It reads `24h` or `12h`, and a time from another day gets its date. With `promptStyle: off` the time goes in front of Claude Code's own prompt row. Off by default.
 
 | `clock` | on a prompt | and on a turn's last line |

@@ -794,6 +794,9 @@ const clockSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: St
 const promptSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, value: string, id: string, columns: number): RenderElement[] =>
   [value === 'off' ? <el.Text key={id} dimColor>{'> fix the failing test'}</el.Text> : <el.Box key={id}>{renderUserPrompt(el, style, 'fix the failing test', columns)}</el.Box>]
 
+const promptLinesSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] =>
+  [<el.Box key={id}>{renderUserPrompt(el, style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, 'fix the failing test in parse.ts\nthen push', columns)}</el.Box>]
+
 const SETUP_REPLY = 'The failing test passes now: `retries` was read before the config loaded.'
 
 const replySample = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] => {
@@ -880,6 +883,7 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
     bubbleLabels: chatSample,
     promptAlign: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),
     promptWidth: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),
+    promptTextAlign: (style, _, id) => promptLinesSample(el, style, id, columns),
     scriptStyle: (style, _, id) => [<el.Box key={id}>{scriptCard($, el, style, SCRIPT_SAMPLE, [], columns, false)}</el.Box>],
   }
   const sample = (style: Style, value: string, id: string): RenderElement[] => samples[key]?.(style, value, id) ?? []

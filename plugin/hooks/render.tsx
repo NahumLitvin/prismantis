@@ -4430,12 +4430,14 @@ const hugsText = (style: Style, size: number | '100%'): boolean => style.gridFac
 
 const chatRoom = (style: Style, size: number | '100%') => (hugsText(style, size) ? { flexShrink: 1 } : { width: size, flexShrink: 0 })
 
+const textSide = (style: Style, size: number | '100%') => (style.promptTextAlign === 'right' && size !== '100%' ? { justifyContent: 'flex-end' as const } : {})
+
 const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%'): RenderElement => {
   const color = youColor(style.theme)
   const width = style.promptWidth === 'full' ? '100%' : size
   const side = style.promptAlign === 'left' ? ('flex-start' as const) : ('flex-end' as const)
   const bubble = (
-    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, width)}>{content}</el.Box>
+    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, width)} {...textSide(style, size)}>{content}</el.Box>
   )
   return (
     <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
@@ -4449,6 +4451,8 @@ const promptMark = (el: ElementTable, style: Style, rtl: boolean, tall: number):
   const glyph = style.promptStyle === 'bar' ? (rtl ? ' ▐' : '▌ ') : rtl ? ' ‹' : '› '
   return style.promptStyle === 'bar' && tall > 1 ? quoteBar(el, glyph, style.theme.accent, tall) : <el.Text color={style.theme.accent} bold>{glyph}</el.Text>
 }
+
+const linesEnd = (style: Style, hebrew: boolean, rtl: boolean): boolean => (hebrew ? rtl : isChatPrompt(style) && style.promptTextAlign === 'right')
 
 export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, columns: number, time?: string, paste?: DrawPaste): RenderElement => {
   const { Box, Text } = el
@@ -4464,7 +4468,7 @@ export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, 
   const hebrew = lines.some(l => l?.base === 'R')
   const rtl = hebrew && !mirrored(style)
   const body = (
-    <Box flexDirection="column" {...(rtl ? { alignItems: 'flex-end' as const } : {})}>
+    <Box flexDirection="column" {...(linesEnd(style, hebrew, rtl) ? { alignItems: 'flex-end' as const } : {})}>
       {rows.map((line, i) => {
         const pasted = own(line)
         if (pasted !== undefined) return paste!(pasted, `paste${i}`)
