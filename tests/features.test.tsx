@@ -1806,6 +1806,15 @@ test('toolStyle tree-dim keeps a long tool row inside the window so it ends in a
   await ui.unmount()
 })
 
+test('toolStyle tree-dim with toolOutput rows keeps a long grouped tool row inside the window', { options: { toolStyle: 'tree-dim', toolOutput: 'rows' } }, async $ => {
+  const long = (n: number) => call('Bash', { command: `python3 -c "print(${n})"`, description: `Save the rendering config note number ${n} into the wiki and check it` }, `g${n}`)
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [long(1), long(2), long(3), long(4)], isActive: false, isExpanded: false }, viewport: { columns: 60, rows: 10 } })
+  const boxes = await ui.findAll({ type: 'Box' })
+  const holds = (b: (typeof boxes)[number]) => b.children?.some(c => typeof c === 'object' && c !== null && (c as { props?: { wrap?: string } }).props?.wrap === 'truncate-end')
+  expect(boxes.find(holds)?.props).toMatchObject({ flexShrink: 1, minWidth: 0 })
+  await ui.unmount()
+})
+
 test('toolStyle classic is the original look', { options: { toolStyle: 'classic' } }, async $ => {
   const ui = await $.ui.mount(readRow)
   expect(await ui.find({ type: 'Text', text: /⎿/ })).toBeUndefined()
