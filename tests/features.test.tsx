@@ -1797,6 +1797,15 @@ test('toolStyle tree-dim tucks tool rows under the sentence', { options: { toolS
   await ui.unmount()
 })
 
+test('toolStyle tree-dim keeps a long tool row inside the window so it ends in an ellipsis', { options: { toolStyle: 'tree-dim' } }, async $ => {
+  const ui = await $.ui.mount(readRow)
+  const boxes = await ui.findAll({ type: 'Box' })
+  const holds = (b: (typeof boxes)[number]) => b.children?.some(c => typeof c === 'object' && c !== null && (c as { props?: { wrap?: string } }).props?.wrap === 'truncate-end')
+  expect(boxes.find(holds)?.props).toMatchObject({ flexShrink: 1, minWidth: 0 })
+  expect(boxes.some(b => b.props.flexDirection === 'row' && b.props.width === '100%')).toBe(true)
+  await ui.unmount()
+})
+
 test('toolStyle classic is the original look', { options: { toolStyle: 'classic' } }, async $ => {
   const ui = await $.ui.mount(readRow)
   expect(await ui.find({ type: 'Text', text: /⎿/ })).toBeUndefined()
