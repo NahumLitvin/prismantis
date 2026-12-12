@@ -1813,6 +1813,17 @@ test('toolStyle tree-bold draws one-line narration in bold', { options: { toolSt
   await long.unmount()
 })
 
+for (const toolStyle of ['tree-dim', 'tree-bold'] as const) {
+  test(`toolStyle ${toolStyle} bounds tool row width to the viewport so truncate-end applies`, { options: { toolStyle } }, async $ => {
+    const longPath = `/tmp/${'a'.repeat(120)}`
+    const ui = await $.ui.mount({ plugin: 'prismantis', component: 'ToolUse', props: call('Read', { file_path: longPath }, 'ts-overflow'), viewport: { columns: 60, rows: 10 }, surface: 'terminal' })
+    const boxes = await ui.findAll({ type: 'Box' })
+    expect(boxes.some(b => b.props.flexDirection === 'row' && b.props.width === 60)).toBe(true)
+    expect((await ui.findAll({ type: 'Text' })).find(t => t.props.wrap === 'truncate-end')).toBeDefined()
+    await ui.unmount()
+  })
+}
+
 test('slash command output with terminal escape codes is left to the engine', async ($, on) => {
   engine(on)
   const colored = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'CommandOutput', props: { command: 'context', args: '', text: '\u001b[1mContext Usage\u001b[22m\n\u001b[38;5;246m⛁ 3.8k tokens\u001b[39m', isErrored: false } })
