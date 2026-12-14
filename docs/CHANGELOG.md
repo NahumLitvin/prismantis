@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.55.0] - 2026-12-10
+
+Full-width prompts, diff colors in fenced blocks, and `/prismantis setup` saving again.
+
+### Added
+
+- `promptWidth`, `fit` by default: `full` draws a `bubble` or `framed` prompt across the whole width, with the same fill, frame color and `You ⬤` label, so each prompt marks where a turn starts when you scroll back. A long right-to-left prompt wraps at that full width too. It has a step in `/prismantis setup`. Thanks @pyrrej97 for the idea and the sketch ([#697](https://github.com/NahumLitvin/prismantis/pull/697)).
+
+### Fixed
+
+- A fenced `diff` block draws added and removed lines in the theme's diff green and red, the colors tool diffs use, instead of its number and flag colors. A theme with no diff colors keeps the old ones. Thanks @dorshinar for the report and the cause ([#696](https://github.com/NahumLitvin/prismantis/pull/696)).
+- `/prismantis setup` and `/prismantis theme` save to the `/config` row Claude Code names for prismantis, so they no longer fail with `no /config row with key prismantis.…` when two copies of prismantis load in one session. Thanks @inphic for the report ([#696](https://github.com/NahumLitvin/prismantis/pull/696)).
+
 ## [0.54.0] - 2026-12-10
 
 Message navigation, diff cards for `git diff`, Slack app links and named file links.

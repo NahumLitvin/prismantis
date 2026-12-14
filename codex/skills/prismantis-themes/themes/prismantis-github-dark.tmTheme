@@ -19,12 +19,12 @@
 		<dict><key>scope</key><string>constant.language</string><key>settings</key><dict><key>foreground</key><string>#79c0ff</string></dict></dict>
 		<dict><key>scope</key><string>constant, variable.other.constant</string><key>settings</key><dict><key>foreground</key><string>#79c0ff</string></dict></dict>
 		<dict><key>scope</key><string>constant.other.symbol</string><key>settings</key><dict><key>foreground</key><string>#79c0ff</string></dict></dict>
-		<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#79c0ff</string></dict></dict>
+		<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#3fb950</string></dict></dict>
 		<dict><key>scope</key><string>keyword, storage, storage.type, storage.modifier</string><key>settings</key><dict><key>foreground</key><string>#ff7b72</string></dict></dict>
 		<dict><key>scope</key><string>keyword.other.important</string><key>settings</key><dict><key>foreground</key><string>#ff7b72</string></dict></dict>
 		<dict><key>scope</key><string>keyword.control.at-rule</string><key>settings</key><dict><key>foreground</key><string>#ff7b72</string></dict></dict>
 		<dict><key>scope</key><string>keyword.other.rule</string><key>settings</key><dict><key>foreground</key><string>#ff7b72</string></dict></dict>
-		<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#ff7b72</string></dict></dict>
+		<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#f85149</string></dict></dict>
 		<dict><key>scope</key><string>entity.name.function, support.function</string><key>settings</key><dict><key>foreground</key><string>#d2a8ff</string></dict></dict>
 		<dict><key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class</string><key>settings</key><dict><key>foreground</key><string>#d2a8ff</string></dict></dict>
 		<dict><key>scope</key><string>support.function.builtin</string><key>settings</key><dict><key>foreground</key><string>#d2a8ff</string></dict></dict>
