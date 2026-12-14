@@ -47,9 +47,12 @@ const runs = (line: readonly Glyph[]): Glyph[][] =>
 const text = (run: readonly Glyph[], row: number, foreground: readonly number[]) =>
   `<text x="${run.map(glyph => px(PAD + glyph.at * CELL)).join(' ')}" y="${px(PAD + row * LINE + SIZE)}" ${look(run[0]!, foreground)}>${escapeHtml(run.map(glyph => glyph.text).join(''))}</text>`
 
-export const artSvg = ({ lines, columns, foreground, background }: ArtPicture): string => {
+export const SVG_FILL_WIDTH = 1600
+
+export const artSvg = ({ lines, columns, foreground, background }: ArtPicture, fill = 0): string => {
   const width = columns * CELL + 2 * PAD
   const height = lines.length * LINE + 2 * PAD
+  const pixels = Math.max(PIXELS, fill / width)
   const marks = [...merged(lines.flatMap((line, row) => fills(line, row, foreground))).map(rect), ...lines.flatMap((line, row) => runs(line).map(run => text(run, row, foreground)))]
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px(width * PIXELS)}" height="${px(height * PIXELS)}" viewBox="0 0 ${width} ${height}" font-family="${FACE}" font-size="${SIZE}" shape-rendering="crispEdges"><rect width="100%" height="100%" rx="6" fill="${hex(...background)}"/>${marks.join('')}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px(width * pixels)}" height="${px(height * pixels)}" viewBox="0 0 ${width} ${height}" font-family="${FACE}" font-size="${SIZE}" shape-rendering="crispEdges"><rect width="100%" height="100%" rx="6" fill="${hex(...background)}"/>${marks.join('')}</svg>`
 }

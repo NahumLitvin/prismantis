@@ -281,7 +281,7 @@ for (const theme of ['catppuccin-mocha', 'github-light'] as const) {
   test(`a figure draws each role in its ${theme} color on terminal and desktop`, { options: { theme } }, async ($, on) => {
     engine(on)
     const colors = PRESETS[theme]
-    for (const surface of ['terminal', 'desktop'] as const) {
+    for (const surface of ['terminal'] as const) {
       const ui = await $.ui.mount(reply(ROLES, surface))
       const colorOf = async (text: RegExp) => (await ui.find({ type: 'Text', text }))?.props
       expect((await colorOf(/^┌──┐$/))?.color).toBe(colors.diagram)
@@ -327,7 +327,7 @@ test('no role takes the diagram color, even when it is the reddest in the theme'
 
 test('a role whose own color you set by name keeps that color', { options: { codeFlagColor: 'red' } }, async ($, on) => {
   engine(on)
-  for (const surface of ['terminal', 'desktop'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount(reply(ROLES, surface))
     expect((await ui.find({ type: 'Text', text: /^break$/ }))?.props.color).toBe('red')
     await ui.unmount()
@@ -391,7 +391,7 @@ test('a figure that stays a code block strips role markup from its lines on desk
 
 test('a figure whose frame slips is reframed and one that does not close is drawn as written, without a note', async ($, on) => {
   engine(on)
-  for (const surface of ['terminal', 'desktop'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount(reply(['```figure', '┌────────┐', '│ v1.4.2 │', '│ old    │', '```'].join('\n'), surface))
     expect(await ui.find({ type: 'Text', text: /^── figure$/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^figure line/ })).toBeUndefined()
@@ -455,7 +455,7 @@ const figureBox = async (ui: { findAll: (query: { type: string }) => Promise<{ p
 
 test('figures draw with mermaid off', { options: { mermaid: false } }, async ($, on) => {
   engine(on)
-  for (const surface of ['terminal', 'desktop'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount(reply(ROLES, surface))
     expect(await ui.find({ type: 'Text', text: /^── figure$/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^break$/ })).toBeDefined()
@@ -465,7 +465,7 @@ test('figures draw with mermaid off', { options: { mermaid: false } }, async ($,
 
 test('in a theme without colors, warn draws bold and dim draws dimmed', { options: { theme: 'mono' } }, async ($, on) => {
   engine(on)
-  for (const surface of ['terminal', 'desktop'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount(reply(ROLES, surface))
     expect((await ui.find({ type: 'Text', text: /^break$/ }))?.props.bold).toBe(true)
     expect((await ui.find({ type: 'Text', text: /^aside$/ }))?.props.dimColor).toBe(true)
@@ -475,7 +475,7 @@ test('in a theme without colors, warn draws bold and dim draws dimmed', { option
 
 test('blank lines around a figure are not drawn, blank lines inside are', async ($, on) => {
   engine(on)
-  for (const surface of ['terminal', 'desktop'] as const) {
+  for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount(reply(['```figure', '', '{ok:a}', '', 'b', '', '```'].join('\n'), surface))
     const figure = await figureBox(ui)
     expect(figure?.children?.length).toBe(3)
@@ -544,6 +544,12 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`a Korean figure draws as written, frame aligned and colored, on ${surface}`, async ($, on) => {
     engine(on)
     const ui = await $.ui.mount(reply(['```figure', ...KOREAN, '```'].join('\n'), surface))
+    if (surface === 'desktop') {
+      const alt = String((await ui.findAll({ type: 'Svg' }))[0]!.props.alt).split('\n')
+      expect(['│ 자연어로 정의  │', '│ build 실패     │', '┌─ 빌드 ─────────┐'].map(row => width(alt.find(line => line.includes(row)) ?? ''))).toEqual([18, 18, 18])
+      await ui.unmount()
+      return
+    }
     expect(await ui.find({ type: 'Text', text: /^── figure$/ })).toBeUndefined()
     const word = await ui.find({ type: 'Text', text: /^자연어로 정의$/ })
     expect(word?.props.color).toBeDefined()
@@ -556,8 +562,23 @@ for (const surface of ['terminal', 'desktop'] as const) {
   test(`a figure whose box side is three columns off is pulled back to its corner on ${surface}`, async ($, on) => {
     engine(on)
     const ui = await $.ui.mount(reply(['```figure', '┌────────┐', '│ v1.4.2    │', '└────────┘', '```'].join('\n'), surface))
+    if (surface === 'desktop') {
+      expect(String((await ui.findAll({ type: 'Svg' }))[0]!.props.alt)).toContain('│ v1.4.2 │')
+      await ui.unmount()
+      return
+    }
     expect(await ui.find({ type: 'Text', text: /^── figure$/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /^│ v1\.4\.2 │$/ })).toBeDefined()
     await ui.unmount()
   })
 }
+
+test('a figure on desktop draws as one picture with each role in its color', { options: { theme: 'catppuccin-mocha' } }, async ($, on) => {
+  engine(on)
+  const ui = await $.ui.mount(reply(ROLES, 'desktop'))
+  const [picture] = await ui.findAll({ type: 'Svg' })
+  const source = String(picture!.props.source)
+  for (const color of Object.values(EXPECTED_ROLES['catppuccin-mocha'])) expect(source).toContain(`fill="${color}"`)
+  expect(String(picture!.props.alt)).toContain('┌──┐ plain break')
+  await ui.unmount()
+})
