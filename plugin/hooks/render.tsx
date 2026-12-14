@@ -2090,7 +2090,7 @@ const toolGutter = ({ Box, Text }: ElementTable, style: Style, color: string | u
 
 const toolLayout = (el: ElementTable, style: Style, columns: number, label: string, color: string | undefined, running: boolean, text: RenderElement) => {
   const { Box, Text } = el
-  if (style.toolStyle !== "chat") return <Box flexDirection="row">{toolGutter(el, style, color, running)}{text}</Box>
+  if (style.toolStyle !== "chat") return <Box flexDirection="row" width="100%">{toolGutter(el, style, color, running)}<Box flexShrink={1} minWidth={0}>{text}</Box></Box>
   const w = Math.min(width(label) + 2, Math.max(20, Math.floor(columns * 0.6)))
   return (
     <Box flexDirection="row" justifyContent="flex-end" width="100%">
