@@ -24,7 +24,7 @@
 		<dict><key>scope</key><string>keyword.other.important</string><key>settings</key><dict><key>foreground</key><string>#dcc0d2</string></dict></dict>
 		<dict><key>scope</key><string>keyword.control.at-rule</string><key>settings</key><dict><key>foreground</key><string>#dcc0d2</string></dict></dict>
 		<dict><key>scope</key><string>keyword.other.rule</string><key>settings</key><dict><key>foreground</key><string>#dcc0d2</string></dict></dict>
-		<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#dcc0d2</string></dict></dict>
+		<dict><key>scope</key><string>markup.deleted</string><key>settings</key><dict><key>foreground</key><string>#e3968f</string></dict></dict>
 		<dict><key>scope</key><string>entity.name.function, support.function</string><key>settings</key><dict><key>foreground</key><string>#a8c98c</string></dict></dict>
 		<dict><key>scope</key><string>entity.name.type, entity.name.class, support.type, support.class</string><key>settings</key><dict><key>foreground</key><string>#a8c98c</string></dict></dict>
 		<dict><key>scope</key><string>support.function.builtin</string><key>settings</key><dict><key>foreground</key><string>#a8c98c</string></dict></dict>
