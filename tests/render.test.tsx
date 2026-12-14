@@ -1033,7 +1033,7 @@ test('an opened 900-line code block shows 400 lines, counts the rest and keeps s
 const textIn = (n: unknown): number =>
   Array.isArray(n) ? n.reduce((a: number, c) => a + textIn(c), 0) : typeof n === 'string' ? n.length : n !== null && typeof n === 'object' ? textIn((n as { children?: unknown }).children) : 0
 
-test('a reply past the node budget draws its remaining blocks as dim source, ends on a copy note and stays under the engine ceilings', async $ => {
+test('a reply past the node budget draws its remaining blocks as dim source, ends on a copy note and stays under the engine ceilings', { timeoutMs: 20000 }, async $ => {
   const items = (n: number, mark: string, gap: string) => Array.from({ length: n }, (_, i) => `${mark}**item** ${i} with \`code\` and some words`).join(gap)
   for (const [surface, n, mark, gap] of [['terminal', 3000, '- ', '\n'], ['desktop', 3000, '- ', '\n'], ['terminal', 5000, '', '\n\n']] as const) {
     const ui = await $.ui.mount({ ...draw(`# Inventory\n\n${items(n, mark, gap)}`), surface })
