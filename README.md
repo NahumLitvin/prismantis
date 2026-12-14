@@ -19,7 +19,7 @@
   <a href="docs/CHANGELOG.md">Changelog</a>
 </p>
 
-Claude Code prints mermaid as source, tables as pipes and tool calls as walls of text. **prismantis draws them**: real charts and flowcharts, colored tables and code, chat bubbles and quiet tool rows, in 18 themes. Built for Claude Code, and it also runs in OpenCode, Codex and Antigravity.
+Claude Code prints mermaid as source, tables as pipes and tool calls as walls of text. **prismantis draws them**: real charts and flowcharts, colored tables and code, chat bubbles and quiet tool rows, in 19 themes. Built for Claude Code, and it also runs in OpenCode, Codex and Antigravity.
 
 ![The same Claude Code reply, first as plain markdown with mermaid source, then drawn by prismantis: a line chart, a colored table, a flowchart and a figure](docs/tour.gif)
 
@@ -52,7 +52,7 @@ Then `/prismantis setup` picks a theme and the five main styles from drawn sampl
 ![Tool rows: plain Claude Code on the left, prismantis on the right](docs/compare/tools.png)
 
 <details>
-<summary><strong>All 18 themes</strong>, thirteen dark and five light</summary>
+<summary><strong>All 19 themes</strong>, thirteen dark and six light</summary>
 
 ![The same reply in all 18 color themes, thirteen dark and five light: a tip box, a task list, a flowchart and a bar chart](docs/themes.png)
 
@@ -76,7 +76,7 @@ Side by side: [docs/compatibility.md](docs/compatibility.md).
 
 | Option | Default | What it does |
 |---|---|---|
-| `theme` | `catppuccin-mocha` | one of 18 palettes, `mono` or `random`; `/prismantis theme nord` switches on the spot |
+| `theme` | `catppuccin-mocha` | one of 19 palettes, `mono` or `random`; `/prismantis theme nord` switches on the spot |
 | `promptStyle` | `bubble` | your prompts on the right like a chat app; also `framed`, `wide`, `bar`, `chevron` or `off` |
 | `tableStyle` | `box` | `box`, `rules`, `grid` or `minimal` |
 | `toolOutput` | `full` | `quiet` hides what reads and searches returned; `rows` also hides the output of calls that worked. Both keep edit diffs and errors |
