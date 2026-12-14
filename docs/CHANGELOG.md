@@ -10,7 +10,7 @@ Tree-style tool rows stay inside the window.
 
 - With `toolStyle` set to `tree-dim` or `tree-bold`, a long tool row, or a group of calls drawn as one row, ends in `…` at the window edge instead of running past it. Thanks @hllqkb for the report, the cause and the fix ([#699](https://github.com/NahumLitvin/prismantis/pull/699)).
 
-## [0.55.0] - 2026-12-14
+## [0.55.0] - 2026-12-10
 
 Full-width prompts, diff colors in fenced blocks, and `/prismantis setup` saving again.
 
