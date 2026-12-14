@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.55.1] - 2026-12-14
+
+Tree-style tool rows stay inside the window.
+
+### Fixed
+
+- With `toolStyle` set to `tree-dim` or `tree-bold`, a long tool row, or a group of calls drawn as one row, ends in `…` at the window edge instead of running past it. Thanks @hllqkb for the report, the cause and the fix ([#699](https://github.com/NahumLitvin/prismantis/pull/699)).
+
 ## [0.55.0] - 2026-12-10
 
 Full-width prompts, diff colors in fenced blocks, and `/prismantis setup` saving again.
