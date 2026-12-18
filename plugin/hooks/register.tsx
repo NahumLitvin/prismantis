@@ -166,7 +166,7 @@ const showsImages = async ($: EngineInterface): Promise<boolean> => {
   if (await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')) return true
   if (await $.env.get('TMUX')) return false
   const terminal = await detectTerminal($)
-  return terminal === 'kitty' || terminal === 'ghostty'
+  return terminal === 'kitty' || terminal === 'ghostty' || terminal === 'iterm'
 }
 
 type Latex = { command: string; dir: string }

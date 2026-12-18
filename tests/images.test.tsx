@@ -35,8 +35,11 @@ const files = (on: On, found: Record<string, string> = {}, kinds: Record<string,
   return reads
 }
 
-test('a local PNG on its own line draws as an image in kitty', async ($, on) => {
-  mock.env(on, KITTY)
+for (const [name, env] of [
+  ['kitty', KITTY],
+  ['iTerm2', { TERM_PROGRAM: 'iTerm.app', HOME: '/home/me' }],
+] as const) test(`a local PNG on its own line draws as an image in ${name}`, async ($, on) => {
+  mock.env(on, env)
   const reads = files(on, { '/home/me/shot.png': PNG_160x80 })
 
   const ui = await $.ui.mount(reply('Here:\n\n![the screenshot](~/shot.png)'))
