@@ -167,6 +167,8 @@ const inlineOf = (m: RegExpExecArray, hl: Highlight): Inline[] => {
   return url === undefined ? [] : [{ kind: 'link', text: url, href: url }]
 }
 
+export const DIRECTION = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/
+
 export const parseInline = (text: string, hl: Highlight): Inline[] => {
   if (text.length > MAX_INLINE) return [{ kind: 'text', text: dropTints(text) }]
   const out: Inline[] = []
