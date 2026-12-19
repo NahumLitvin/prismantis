@@ -248,16 +248,31 @@ const hidesFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: str
 const FILE_NAMED = /\.[a-z0-9]{1,10}$/i
 const PATH_SHAPED = /[/\\\u2044\u2215\u2571\u29f8\ufe68\uff0f\uff3c]|^(~|file:)/i
 
-const namesHomeFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
+const WINDOWS_TOP = /^(?:[a-z]:|[\\/]{2}[^\\/]+[\\/][^\\/]+)(?=[\\/]|$)/i
+
+const windowsPath = (path: string): string => `${/^[a-z]:/i.test(path) ? '/' : ''}${path.replace(/\\/g, '/')}`
+
+const ownFolder = (folder: string): string | undefined => {
+  const top = WINDOWS_TOP.exec(folder)?.[0]
+  const path = withoutSlash(top === undefined ? folder : windowsPath(folder))
+  const root = top === undefined ? '/' : windowsPath(top)
+  return path && path.startsWith('/') && path !== root && !/^\/mnt(\/[a-z])?$/i.test(path) ? path : undefined
+}
+
+const driveLower = (path: string): string => path.replace(/^\/[A-Z]:/, drive => drive.toLowerCase())
+
+const isUnder = (path: string, folder: string): boolean => driveLower(path).startsWith(`${driveLower(folder)}/`)
+
+const namesOwnFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
   const root = reach.fileLinks ?? 'file://'
-  const home = withoutSlash(reach.home.replace(/\\/g, '/').replace(/^(?=[a-z]:)/i, '/'))
+  const owned = [reach.home, reach.cwd].flatMap(folder => ownFolder(folder) ?? [])
   const path = withoutSlash(linkPath(root, href))
-  if (!reach.namedFileLinks || !reach.hyperlinks || !home || home === '/' || path === undefined) return false
+  if (!reach.namedFileLinks || !reach.hyperlinks || owned.length === 0 || path === undefined || n.href.includes('\\')) return false
   const label = n.text.trim()
   if (label.replace(ZERO_WIDTH, '') !== label || PATH_SHAPED.test(label) || labelPath(reach, root, label) !== undefined) return false
   const name = label.replace(/[.,;:!?]+$/, '')
   if (FILE_NAMED.test(name) && label !== path.slice(path.lastIndexOf('/') + 1)) return false
-  return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && path.startsWith(`${home}/`)
+  return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && owned.some(folder => isUnder(path, folder))
 }
 
 const ZERO_WIDTH = /[\p{Cf}\u034f\u180e]/gu
@@ -288,7 +303,7 @@ const spoofs = (label: string, href: string): boolean => {
 
 const drawnLink = (n: Extract<Inline, { kind: 'link' }>, reach: Reach): Inline => {
   const href = reach.fileLinks !== null && /^file:/i.test(n.href) ? fileHref(reach.fileLinks, n.href) : n.href
-  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesHomeFile(reach, n, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
+  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesOwnFile(reach, n, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
   if (!reach.hyperlinks && /^file:/i.test(n.href)) return { kind: 'path', text: n.text }
   const slack = slackHref(reach, href)
   const target = slack !== undefined && encodedLength(slack) <= LINK_MAX ? slack : href
@@ -507,7 +522,7 @@ const hyperlinked = new WeakMap<Block, Record<string, Block>>()
 const drawable = (block: Block, reach: Reach): Block => {
   const cached = hyperlinked.get(block) ?? {}
   hyperlinked.set(block, cached)
-  const key = `${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${+reach.namedFileLinks}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
+  const key = `${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${reach.namedFileLinks ? `1${reach.home}\0${reach.cwd}\0` : '0'}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
   return (cached[key] ??= hyperlinkBlock(block, reach))
 }
 

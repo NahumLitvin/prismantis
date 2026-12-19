@@ -368,7 +368,11 @@ const readLinkReach = async ($: EngineInterface, style: Style): Promise<LinkReac
   return { http, editor: takesEditorLinks(base), marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
 }
 
-const linkReach = ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => (probes.links ??= readLinkReach($, style))
+const linkReach = async ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => {
+  const reach = await (probes.links ??= readLinkReach($, style))
+  if (style.namedFileLinks) style.cwd = await $.session.root().catch(() => '')
+  return reach
+}
 
 type PathChecks = { asked: Set<string>; batch: string[]; list?: readonly string[]; found: ReadonlySet<string> }
 
