@@ -1073,10 +1073,10 @@ const pathColored = async (ui: { findAll: (query: { type: 'Text'; text: RegExp }
   return true
 }
 
-const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}) => {
+const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}, root: string | (() => string) = '/work/app') => {
   if (base) claudeAt(on, base)
   mock.env(on, { FORCE_HYPERLINK: '1', HOME: '/home/me', ...env })
-  on('session.root', () => ({ value: '/work/app' }))
+  on('session.root', () => ({ value: typeof root === 'string' ? root : root() }))
 }
 
 const folders = (on: On, dirs: string[]) => {
@@ -1701,6 +1701,122 @@ test('with namedFileLinks, a Windows home written with backslashes still names i
   await clock.settle()
   expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///C:/Users/me/drafts/x.txt'])
   expect(await ui.find({ type: 'Text', text: /a sibling \(file:\/\/\/C:\/Users\/meow\/x\.txt\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a file:// link under the session folder draws as its name alone too', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me', '/work/app'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///work/app/docs/plan.md), [a neighbour](file:///work/apple/x.md), [climbs out](file:///work/app/../secrets.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/app/docs/plan.md'])
+  for (const shown of ['a neighbour (file:///work/apple/x.md)', 'climbs out (file:///work/app/../secrets.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows drive letter in either case names files under home and the session folder', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\dev\\site')
+  const clock = folders(on, ['/Users/me', '/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the shot](file:///d:/dev/site/drafts/x.png), [the note](file:///c:/Users/me/a.txt), [another drive](file:///E:/dev/site/x.png)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/dev/site/drafts/x.png', 'file:///c:/Users/me/a.txt'])
+  expect(await ui.find({ type: 'Text', text: /another drive \(file:\/\/\/E:\/dev\/site\/x\.png\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a reply after /cd names files under the new session folder and no longer under the old one', { options: { namedFileLinks: true } }, async ($, on) => {
+  let root = '/work/one'
+  filesAt(on, '2.1.289', {}, () => root)
+  const clock = folders(on, ['/home/me', '/work/one', '/work/two'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const first = await $.ui.mount(mount('[old plan](file:///work/one/plan.md)'))
+  await clock.settle()
+  expect((await first.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/one/plan.md'])
+  await first.unmount()
+  root = '/work/two'
+  const second = await $.ui.mount(mount('[old plan](file:///work/one/plan.md), [new plan](file:///work/two/plan.md)'))
+  await clock.settle()
+  expect((await second.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/two/plan.md'])
+  expect(await second.find({ type: 'Text', text: /old plan \(file:\/\/\/work\/one\/plan\.md\)/ })).toBeDefined()
+  await second.unmount()
+})
+
+test('with namedFileLinks, a backslash in a POSIX session folder name stays part of the name', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/work/foo\\bar')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[inside](file:///work/foo%5Cbar/notes.txt), [elsewhere](file:///work/foo/bar/notes.txt), [raw](file:///work/foo\\bar/notes.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/foo%5Cbar/notes.txt'])
+  for (const shown of ['elsewhere (file:///work/foo/bar/notes.txt)', 'raw (file:///work/foo\\bar/notes.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows folder name matches only in its own case, since a folder can be case-sensitive', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\work\\Site')
+  const clock = folders(on, ['/Users/me', '/work/Site'])
+  if (!(await linksHttp($.ui.mount(mount('[same](file:///d:/work/Site/notes.md)'))))) return
+  const ui = await $.ui.mount(mount('[same](file:///d:/work/Site/notes.md), [sibling](file:///D:/work/site/notes.md), [kelvin](file:///D:/wor%E2%84%AA/Site/notes.md)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/work/Site/notes.md'])
+  for (const shown of ['sibling (file:///D:/work/site/notes.md)', 'kelvin (file:///D:/wor%E2%84%AA/Site/notes.md)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+for (const mount_ of ['/mnt/c', '/mnt/c/', '/mnt', '/mnt/']) {
+  test(`with namedFileLinks, a session at the WSL drive mount ${mount_} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', {}, mount_)
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[notes](file:///mnt/c/Windows/win.ini), [other drive](file:///mnt/d/x.txt), [mine](file:///home/me/a.txt)', 400))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/a.txt'])
+    expect(await ui.find({ type: 'Text', text: /notes \(file:\/\/\/mnt\/c\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('with namedFileLinks, a project under a WSL drive mount still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/mnt/c/dev/site')
+  const clock = folders(on, ['/home/me', '/mnt/c/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///mnt/c/dev/site/plan.md)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///mnt/c/dev/site/plan.md'])
+  await ui.unmount()
+})
+
+for (const root of ['C:\\', 'c:/', 'C:']) {
+  test(`with namedFileLinks, a session at the drive root ${root} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, root)
+    const clock = folders(on, ['/Users/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[the notes](file:///C:/Windows/win.ini), [lower notes](file:///c:/windows/win.ini)', 400))
+    await clock.settle()
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the notes \(file:\/\/\/C:\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const share of ['\\\\server\\share', '//server/share/']) test(`with namedFileLinks, a UNC home names files under it and not on a sibling share, another server or in another case, with the session at ${share}`, { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: '\\\\server\\share\\me' }, share)
+  const clock = folders(on, [])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[mine](file://server/share/me/x.txt), [shouting](file://SERVER/Share/me/y.txt), [sibling](file://server/share/other/x.txt), [elsewhere](file://other/share/me/x.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file://server/share/me/x.txt'])
+  for (const shown of ['shouting (file://SERVER/Share/me/y.txt)', 'sibling (file://server/share/other/x.txt)', 'elsewhere (file://other/share/me/x.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
   await ui.unmount()
 })
 
