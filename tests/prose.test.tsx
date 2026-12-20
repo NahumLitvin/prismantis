@@ -128,6 +128,26 @@ test('Vietnamese and English tokenization handles diacritics, joiners, flippers,
   expect(enKinds.get('must')).toBe('flipper')
 })
 
+test('words inside a file path keep the plain color', async () => {
+  for (const path of ['C:\\Users\\Ada\\Tools\\Sync.ps1', '/home/Ada/Projects/Notes.md']) {
+    expect(tokenizeProse(path, 'shaped', 0, true).spans).toEqual([{ kind: 'plain', text: path }])
+    const sentence = `Open ${path} because Ada moved it.`
+    const spans = tokenizeProse(sentence, 'shaped', 0, true).spans
+    expect(spans.map(s => s.text).join('')).toBe(sentence)
+    const start = sentence.indexOf(path)
+    const end = start + path.length
+    let at = 0
+    const colored = spans.flatMap(s => {
+      const from = at
+      at += s.text.length
+      return s.kind === 'plain' ? [] : [{ text: s.text.trim(), kind: s.kind, inPath: from < end && at > start }]
+    })
+    expect(colored.filter(s => s.inPath)).toEqual([])
+    expect(colored.some(s => s.text === 'because' && s.kind === 'joiner' && !s.inPath)).toBe(true)
+    expect(colored.some(s => s.text === 'Ada' && s.kind === 'name' && !s.inPath)).toBe(true)
+  }
+})
+
 test('consecutive unstyled words merge into single runs to keep node count low', async () => {
   const plainSentence = 'The quick brown fox jumps over the lazy dog near the quiet river bank every single morning.'
   const { spans } = tokenizeProse(plainSentence, 'shaped', 0, true)
