@@ -567,6 +567,20 @@ test('Windows Terminal keeps a vowel point that follows a direction mark', async
   expect(engine([{ kind: 'text', text: 'מילה ' }, { kind: 'code', text: 'ק\u200F\u05B8' }, { kind: 'text', text: ' סוף' }])).toContain('ק\u05B8')
 })
 
+test('iTerm drops the direction marks a reply carries, so none shows as a tag', async () => {
+  const line = inlineText(flow([{ kind: 'text', text: 'תו לפני קוד: \u200F' }, { kind: 'code', text: 'dpmpp_2m' }, { kind: 'text', text: ' סוף.' }], 100, measure, TERMINALS.iterm)!.lines[0]!)
+  expect(line).not.toMatch(DIRECTION)
+  expect(line).toContain('dpmpp_2m')
+})
+
+test('iTerm drops an RLM at the start of a bold list item that opens in English', { options: { rtl: 'iterm' } }, async $ => {
+  const ui = await $.ui.mount(mount('- **\u200Fcentra-stream-factory** 🔴 שלושה sinks נכשלים'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('centra-stream-factory')
+  expect(texts).not.toMatch(DIRECTION)
+  await ui.unmount()
+})
+
 test('a terminal that lays out bidi itself keeps the direction marks a reply carries', { options: { rtl: 'gnome' } }, async $ => {
   const ui = await $.ui.mount(mount('יתרה \u2066-5\u2069 ש"ח'))
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
