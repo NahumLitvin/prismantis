@@ -68,7 +68,6 @@ const flatten = (nodes: Inline[], wrap: Fmt['wrap'] = []): Unit[] =>
 
 const DIRECTIONS = new RegExp(DIRECTION.source, 'g')
 
-// Shapes whose terminal draws a reply's own RLM/LRM as a visible tag: Windows Terminal (engine) and iTerm (mirror).
 export const dropsMarks = (shape: Shape) => shape === 'engine' || shape === 'mirror'
 
 export const undirected = (nodes: Inline[]): Inline[] =>
