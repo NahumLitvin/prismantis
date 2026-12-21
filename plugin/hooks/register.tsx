@@ -291,7 +291,7 @@ const pictureOf = async ($: EngineInterface, src: string, home: string): Promise
   if (!file) return null
   const stat = 'path' in file ? await $.fs.stat(file.path).catch(() => null) : null
   if ('path' in file && (stat?.kind !== 'file' || stat.size > MAX_IMAGE_BYTES)) return null
-  const png = 'png' in file ? file.png : await $.fs.read(file.path, { as: 'bytes' }).then(r => r.base64, () => '')
+  const png = 'png' in file ? file.png : (await $.fs.read(file.path, { as: 'bytes' })).base64
   const size = png ? pngSize(png) : null
   return size && size.width > 0 && size.height > 0 && fitsImage(png) ? { png, ...size } : null
 }
@@ -309,7 +309,13 @@ const loadPicture = async ($: EngineInterface, src: string, home: string) => {
   const key = await pictureKey($, src, home)
   if (!key) return null
   return remember(loaded, key, () => {
-    const entry = { picture: pictureOf($, src, home), bytes: 0 }
+    const entry = {
+      picture: pictureOf($, src, home).catch(() => {
+        loaded.delete(key)
+        return null
+      }),
+      bytes: 0,
+    }
     void entry.picture.then(picture => {
       entry.bytes = key.length + (picture ? (picture.png.length * 3) / 4 : 0)
       for (const old of oldestOver(loaded, (_, e) => e.bytes)) loaded.delete(old)

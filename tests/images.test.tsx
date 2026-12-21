@@ -275,6 +275,31 @@ test('an image file written again at the same path draws its new picture', async
   expect(reads).toHaveLength(2)
 })
 
+test('a local image whose read failed is read again on the next render, but a file that is no PNG is not', async ($, on) => {
+  mock.env(on, KITTY)
+  const reads: string[] = []
+  let readable = false
+  on('fs.stat', () => ({ value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }))
+  on('fs.read', (_, e) => {
+    reads.push(e.path)
+    if (e.path.endsWith('broken.png')) return { value: { base64: 'bm90IGEgcG5n' } }
+    return readable ? { value: { base64: PNG_160x80 } } : { deny: 'busy' }
+  })
+  const drawn = async (path: string) => {
+    const ui = await $.ui.mount(reply(`![shot](${path})`))
+    const image = await ui.find({ type: 'Image' })
+    await ui.unmount()
+    return image !== undefined
+  }
+
+  expect(await drawn('/home/me/shot.png')).toBe(false)
+  readable = true
+  expect(await drawn('/home/me/shot.png')).toBe(true)
+  expect(await drawn('/home/me/broken.png')).toBe(false)
+  expect(await drawn('/home/me/broken.png')).toBe(false)
+  expect(reads).toEqual(['/home/me/shot.png', '/home/me/shot.png', '/home/me/broken.png'])
+})
+
 test('the image cache keeps about 32 MB of pictures and reads an evicted one again', async ($, on) => {
   mock.env(on, KITTY)
   const head = PNG_160x80.replace(/=+$/, '')
