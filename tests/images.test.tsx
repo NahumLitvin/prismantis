@@ -20,9 +20,10 @@ const reply = (text: string) => ({
   surface: 'terminal' as const,
 })
 
+const unix = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
 const files = (on: On, found: Record<string, string> = {}, kinds: Record<string, 'file' | 'other'> = {}) => {
   const reads: string[] = []
-  const unix = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
   on('fs.stat', (_, e) => {
     const path = unix(e.path)
     return path in found || path in kinds ? { value: { kind: kinds[path] ?? 'file', size: ((found[path] ?? '').length * 3) / 4, mtimeMs: 0, isLink: false } } : { deny: `no such file ${path}` }
@@ -281,7 +282,7 @@ test('a local image whose read failed is read again on the next render, but a fi
   let readable = false
   on('fs.stat', () => ({ value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }))
   on('fs.read', (_, e) => {
-    reads.push(e.path)
+    reads.push(unix(e.path))
     if (e.path.endsWith('broken.png')) return { value: { base64: 'bm90IGEgcG5n' } }
     return readable ? { value: { base64: PNG_160x80 } } : { deny: 'busy' }
   })
@@ -305,7 +306,7 @@ test('a local image that vanishes after its stat is read again once it is back',
   const stats: string[] = []
   let there = false
   on('fs.stat', (_, e) => {
-    stats.push(e.path)
+    stats.push(unix(e.path))
     return { value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }
   })
   on('fs.read', () => (there ? { value: { base64: PNG_160x80 } } : { deny: 'no such file' }))
