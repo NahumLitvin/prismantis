@@ -82,7 +82,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `mermaidAscii` | `true`, `false` | `false` |
 | `codeStyle` | `plain` (no frame), `framed` (a rounded box), `filled` (a background, or the box in a theme with no colors), `card` (a rounded box on a background) | `plain` |
 | `planStyle` | `off` (Claude Code's own plain plan), `bare` (an approved plan drawn like a reply, with a `copy plan` button), `card` (the same in a rounded frame); see [Plans](tool-output.md#plans) | `off` |
-| `thinkingStyle` | `off` (leave thinking display to Claude Code), `summary` (one collapsible `∴` line per thinking block with its first sentence and duration above the following tool group, tool row or reply), `label` (a collapsible `∴ Thought` line with duration and no preview text), `open` (expanded by default); each thinking block keeps its own live duration from `turn.step` | `off` |
+| `thinkingStyle` | `off` (leave thinking display to Claude Code), `summary` (one collapsible `∴` line per thinking block with its first sentence and duration above the following tool group, tool row or reply), `label` (a collapsible `∴ Thought` line with duration and no preview text), `open` (expanded by default); each thinking block keeps its own live duration from `turn.step`; see [preview](thinking/thinking-styles.png) | `off` |
 | `pieStyle` | `round` (a circle with a legend), `bars` (one bar per slice) | `round` |
 | `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty and Ghostty, never wider than the terminal | `small` |
 | `latex` | `true`, `false` | `false` |
