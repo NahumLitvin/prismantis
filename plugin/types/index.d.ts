@@ -25,7 +25,6 @@ declare module 'claude-code' {
       foundPaths: string[]
       awaiting: { key: string; at: number }[]
       blink: boolean
-      thinkingRev: number
       drawn: StateFamily<number>
     }
   }

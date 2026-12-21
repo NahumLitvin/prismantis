@@ -684,13 +684,6 @@
       "title": "Named links to your own files",
       "description": "Draw a file:// link to a file under your home folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside home, ones with .. in the path, ones whose text is itself a path, launchers and terminals that draw no hyperlinks always show the target.",
       "default": false
-    },
-    "thinkingStyle": {
-      "type": "string",
-      "title": "Thinking blocks",
-      "description": "Show the model's thinking blocks above the tool row, tool group or reply block that follows them, keeping each block's own duration. off: leave thinking display to Claude Code. summary: show one collapsible line with the first sentence and duration. label: show a collapsible Thought label and duration without previewing the text. open: show each thinking block expanded by default.",
-      "default": "off",
-      "options": ["off", "summary", "label", "open"]
     }
   }
 }

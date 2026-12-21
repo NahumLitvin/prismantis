@@ -247,10 +247,6 @@ In Code Mode each script Claude runs draws as a code card above the tool calls i
 
 A file Write creates shows its first 10 lines as numbered code in the theme's colors with no diff marks, and a click on it or on \`+K more lines\` opens the rest. A file an Edit or a shell command creates shows its first 10 lines as added lines under \`Created\`. A file a shell command removes is one \`Deleted\` line that opens to its removed lines on a click, and a file moved unchanged is one \`Renamed old → new\` line.
 
-### Thinking blocks
-
-Set \`thinkingStyle\` in \`/config\` to \`summary\`, \`label\` or \`open\` to show each thinking block with its own duration above the tool group, tool row or reply block that follows it. \`off\` leaves thinking display to Claude Code.
-
 ### Plans
 
 Set \`planStyle\` in \`/config\` to \`bare\` or \`card\` and a plan you approve in plan mode draws like a reply under Claude Code's own header, tables, code and diagrams included, with a \`copy plan\` button. \`card\` frames it. A \`plan\` block in a reply draws the same way, and stays code with \`planStyle: off\`:
@@ -691,7 +687,7 @@ flowchart LR
 
 export const languageShowcase = (lang: string): string => (/^ko/i.test(lang) ? KOREAN_SHOWCASE : '')
 
-export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'thinkingStyle' | 'pieStyle' | 'desktopColors' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
+export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
 
 export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'theme', key: 'theme', title: 'Theme', note: 'Each theme draws the same line. `random` picks a new dark one each time the mod loads.', options: themes, sample: '**Bold**, `inline code`, 250ms and ~/src/app.ts.' },
@@ -728,7 +724,6 @@ export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'scripts', key: 'scriptStyle', title: 'Code Mode scripts', note: 'How a Code Mode script draws above the tool calls it makes. `frame` puts it in a rounded box with `Code · N lines` in the top border and the copy button at the top right. `rail` draws a colored `▌` before every line on a background. `bar` heads it with a filled strip that says whether it is running, done or failed. `chip` folds it to one line with its first line of code, which opens on a click. Needs `toolRows` on.', options: ['frame', 'rail', 'bar', 'chip'], sample: '' },
   { name: 'shell-edits', key: 'shellEdits', title: 'Shell command edits', note: 'How the files a shell command changed (`sed -i`, a script, `git merge`) draw under its row. `list` draws one line per file, like Claude Code\'s own summary of a big change: `Updated <path> +N −M`, `Created`, `Deleted` or `Renamed`, then up to 3 more changed paths. `diffs` draws a diff card per file, as an edit draws. Needs `toolRows` on.', options: ['list', 'diffs'], sample: '' },
   { name: 'prose', key: 'proseStyle', title: 'Prose style', note: 'How paragraphs and list prose draw. `off` keeps prose as written. `shaped` splits long sentences on explicit joiners with `│` indent guides, dims `(parenthetical asides)`, and colors semantic tokens. `clauses` splits clauses and dims asides without extra word colors. `highlight` colors semantic prose tokens without splitting clauses.', options: ['off', 'shaped', 'clauses', 'highlight'], sample: '**Verdict:** Keep the cache in memory because disk reads add 40ms of latency (measured on Vercel), so retries **never** stall unless the worker restarts.' },
-  { name: 'thinking', key: 'thinkingStyle', title: 'Thinking blocks', note: 'Show each thinking block with its own duration above the following tool group, tool row or reply block. `off` leaves thinking display to Claude Code. `summary` shows one collapsible `∴` line with the first sentence and duration. `label` shows a collapsible `∴ Thought` line without previewing the text. `open` expands each thinking block by default.', options: ['off', 'summary', 'label', 'open'], sample: '' },
 ]
 
 export const ESSENTIAL_STEPS = 6
