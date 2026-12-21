@@ -87,7 +87,7 @@ const versionOf = (value = ''): number[] => {
   return short ? [0, Number(short[1])] : value.split('.').map(n => Number.parseInt(n, 10))
 }
 
-const atLeast = (value: string | undefined, major: number, minor: number): boolean => {
+export const atLeast = (value: string | undefined, major: number, minor: number): boolean => {
   const [a = Number.NaN, b = Number.NaN] = versionOf(value)
   return a > major || (a === major && b >= minor)
 }

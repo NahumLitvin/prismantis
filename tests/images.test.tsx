@@ -37,7 +37,7 @@ const files = (on: On, found: Record<string, string> = {}, kinds: Record<string,
 
 for (const [name, env] of [
   ['kitty', KITTY],
-  ['iTerm2', { TERM_PROGRAM: 'iTerm.app', HOME: '/home/me' }],
+  ['iTerm2', { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.5.0', HOME: '/home/me' }],
 ] as const) test(`a local PNG on its own line draws as an image in ${name}`, async ($, on) => {
   mock.env(on, env)
   const reads = files(on, { '/home/me/shot.png': PNG_160x80 })
@@ -76,8 +76,12 @@ test('a web image is never fetched and stays a link with its alt text', async ($
   await ui.unmount()
 })
 
-test('other terminals show the alt text instead of the markdown', async ($, on) => {
-  mock.env(on, { TERM: 'xterm-256color', HOME: '/home/me' })
+for (const [name, env] of [
+  ['other terminals show', { TERM: 'xterm-256color', HOME: '/home/me' }],
+  ['iTerm2 before 3.5 shows', { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.4.23', HOME: '/home/me' }],
+  ['iTerm2 of unknown version shows', { TERM_PROGRAM: 'iTerm.app', HOME: '/home/me' }],
+] as const) test(`${name} the alt text instead of the markdown`, async ($, on) => {
+  mock.env(on, env)
   const reads = files(on, { '/home/me/shot.png': PNG_160x80 })
 
   const ui = await $.ui.mount(reply('![the screenshot](~/shot.png)'))
