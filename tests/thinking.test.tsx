@@ -193,6 +193,15 @@ test('ToolGroup leaves groups with isCallsOnly false to Claude Code while drawin
   })
   expect(await pure.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
   await pure.unmount()
+
+  const empty = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true } as never,
+  })
+  expect(await empty.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+  await empty.unmount()
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {

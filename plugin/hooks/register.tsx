@@ -1200,6 +1200,7 @@ export const register: Register = (on, options) => {
   const runs: Runs = { watch: { running: new Set(), done: new Set(), dropped: new Set() }, blinker, checks: pathChecks, style }
   const toolRowsOn = options.toolRows !== false
   on('ui.render', { component: 'ToolGroup', ...here }, async ($, e, next) => {
+    if (e.props.calls.length === 0) return next(e)
     watchRuns($, runs, e.props.calls.map(call => ({ ...call, isRunning: e.props.isActive && call.isRunning })))
     if (!toolRowsOn) return wrapGroupThinking($, $.ui.resolve(e), thinking, e.props.calls, e.requestId, e.viewport?.columns, await next(e))
     await locate($, style)
