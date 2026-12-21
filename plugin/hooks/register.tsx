@@ -24,6 +24,8 @@ import { RANDOM_THEMES, pickTheme, resolveStyle } from './theme'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
+import type { ThinkingEntry } from './thinking'
+import { createThinkingStore, flushStepThinking, indexHistoryMessages, recordStepChunk, renderThinking, resetThinkingStore, startStepThinking, thinkingForText, thinkingForToolGroup, thinkingForToolUse } from './thinking'
 
 const HINTED_ORIGINS = ['composer', 'bridge', 'plugin'] as const satisfies readonly PromptOrigin['kind'][]
 
@@ -81,6 +83,7 @@ const setupLand = atom({ plugin: 'prismantis', key: 'setupLand' } as const, '')
 const foundPaths = atom({ plugin: 'prismantis', key: 'foundPaths' } as const, [])
 const awaiting = atom({ plugin: 'prismantis', key: 'awaiting' } as const, [] as { key: string; at: number }[])
 const blink = atom({ plugin: 'prismantis', key: 'blink' } as const, false)
+const thinkingRev = atom({ plugin: 'prismantis', key: 'thinkingRev' } as const, 0)
 const BLINK_MS = 500
 const HELD_TURNS = 2
 type Blinker = { timer?: ReturnType<EngineInterface['clock']['every']>; tools: number; ready: Set<string>; held: Map<string, number> }
@@ -881,6 +884,10 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
     promptAlign: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),
     promptWidth: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),
     scriptStyle: (style, _, id) => [<el.Box key={id}>{scriptCard($, el, style, SCRIPT_SAMPLE, [], columns, false)}</el.Box>],
+    thinkingStyle: (style, _, id) => {
+      const node = renderThinking(el, style, [{ id: 'sample', text: 'Checking config first.\nThen running the targeted test.', durationMs: 1200 }], `${id}t`, columns)
+      return node ? [node] : []
+    },
   }
   const sample = (style: Style, value: string, id: string): RenderElement[] => samples[key]?.(style, value, id) ?? []
   const picks = found.parts.options.map(({ value, text }, i) => {
@@ -996,6 +1003,120 @@ const ownPrompt = (props: RenderPropsOf['UserMessage']): boolean => {
 }
 
 const NAV_READ_MS = 100
+const THINKING_READ_MS = 50
+const THINKING_COOLDOWN_MS = 1500
+
+type ThinkingRead = { busy: boolean; lastAt: number }
+
+type ThinkingCtx = { on: boolean; style: Style; probes: Probes; store: ReturnType<typeof createThinkingStore>; read: ThinkingRead }
+
+const scheduleThinkingRead = async ($: EngineInterface, ctx: ThinkingCtx): Promise<void> => {
+  if (ctx.read.busy) return
+  const now = await $.clock.now()
+  if (now - ctx.read.lastAt < THINKING_COOLDOWN_MS) return
+  ctx.read.busy = true
+  ctx.read.lastAt = now
+  $.clock.after(THINKING_READ_MS, () => {
+    void $.session
+      .messages({ as: 'api' })
+      .then(messages => {
+        if (Array.isArray(messages) && indexHistoryMessages(ctx.store, messages)) {
+          return update($, thinkingRev, n => n + 1).catch(() => undefined)
+        }
+        return undefined
+      }, () => undefined)
+      .finally(() => {
+        ctx.read.busy = false
+      })
+  })
+}
+
+const withThinking = async (
+  $: EngineInterface,
+  el: ReturnType<EngineInterface['ui']['resolve']>,
+  ctx: ThinkingCtx,
+  entries: readonly ThinkingEntry[],
+  scopeId: string,
+  columns: number,
+  body: RenderElement,
+): Promise<RenderElement> => {
+  if (!ctx.on) return body
+  if (entries.length === 0) {
+    await scheduleThinkingRead($, ctx)
+    return body
+  }
+  const open = await read($, unfolded)
+  const reach = await linkReach($, ctx.probes, ctx.style)
+  const head = renderThinking(el, ctx.style, entries, scopeId, columns, folder($, el, open, reach.marks, ctx.style.thinkingStyle === 'open'))
+  return head ? <el.Box flexDirection="column">{head}{body}</el.Box> : body
+}
+
+const wrapGroupThinking = async (
+  $: EngineInterface,
+  el: ReturnType<EngineInterface['ui']['resolve']>,
+  ctx: ThinkingCtx,
+  calls: readonly { tool_use_id?: string }[],
+  scopeId: string,
+  columns: number | undefined,
+  body: RenderElement,
+): Promise<RenderElement> => {
+  if (!ctx.on) return body
+  await read($, thinkingRev)
+  return withThinking($, el, ctx, thinkingForToolGroup(ctx.store, calls), scopeId, columns ?? DEFAULT_COLUMNS, body)
+}
+
+const wrapToolThinking = async (
+  $: EngineInterface,
+  el: ReturnType<EngineInterface['ui']['resolve']>,
+  ctx: ThinkingCtx,
+  toolUseId: string,
+  scopeId: string,
+  columns: number | undefined,
+  body: RenderElement,
+): Promise<RenderElement> => {
+  if (!ctx.on) return body
+  await read($, thinkingRev)
+  return withThinking($, el, ctx, thinkingForToolUse(ctx.store, toolUseId), scopeId, columns ?? DEFAULT_COLUMNS, body)
+}
+
+const wrapTextThinking = async (
+  $: EngineInterface,
+  el: ReturnType<EngineInterface['ui']['resolve']>,
+  ctx: ThinkingCtx,
+  text: string,
+  scopeId: string,
+  columns: number,
+  body: RenderElement,
+): Promise<RenderElement> => {
+  if (!ctx.on) return body
+  await read($, thinkingRev)
+  return withThinking($, el, ctx, thinkingForText(ctx.store, text), scopeId, columns, body)
+}
+
+const stepChunk = async (
+  $: EngineInterface,
+  ctx: ThinkingCtx,
+  step: { key: string; state: ReturnType<typeof startStepThinking> } | undefined,
+  chunk: { kind: string; index?: number; text?: string; id?: string },
+): Promise<void> => {
+  if (!step) return
+  const now = chunk.kind === 'thinking' ? await $.clock.now() : undefined
+  recordStepChunk(ctx.store, step.state, step.key, chunk, now)
+}
+
+const beginStep = (ctx: ThinkingCtx, e: { agentId?: string; turnId: string; index: number }) => {
+  if (!ctx.on || e.agentId !== undefined) return undefined
+  const key = `${e.turnId}:${e.index}`
+  return { key, state: startStepThinking(ctx.store, key) }
+}
+
+const endStep = (ctx: ThinkingCtx, step: { key: string; state: ReturnType<typeof startStepThinking> } | undefined) => {
+  if (step) flushStepThinking(ctx.store, step.state, step.key)
+}
+
+const rememberGroupExpanded = (calls: readonly { tool_use_id?: string }[], expandedCalls: Set<string>) => {
+  for (const call of calls) if (call.tool_use_id) rememberCall(expandedCalls, call.tool_use_id, 500)
+}
 
 const readSession = ($: EngineInterface, nav: Nav, read: { busy: boolean }) => {
   if (read.busy) return
@@ -1043,6 +1164,7 @@ export const register: Register = (on, options) => {
   const picked: Picked = { theme: firstTheme, options, latex }
   const probes: Probes = {}
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
+  const thinking: ThinkingCtx = { on: style.thinkingStyle !== 'off', style, probes, store: createThinkingStore(), read: { busy: false, lastAt: -Infinity } }
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
     const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, editorLinks: links.editor, obsidianLinks: links.editor && viewport?.isFullscreen === false, fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode' }
     return (surface === 'mobile' || surface === 'vscode') && drawn.copyButtonStyle === 'hover' ? { ...drawn, copyButtonStyle: 'inline' } : drawn
@@ -1079,24 +1201,29 @@ export const register: Register = (on, options) => {
   const toolRowsOn = options.toolRows !== false
   on('ui.render', { component: 'ToolGroup', ...here }, async ($, e, next) => {
     watchRuns($, runs, e.props.calls.map(call => ({ ...call, isRunning: e.props.isActive && call.isRunning })))
-    if (!toolRowsOn) return next(e)
+    if (!toolRowsOn) return wrapGroupThinking($, $.ui.resolve(e), thinking, e.props.calls, e.requestId, e.viewport?.columns, await next(e))
     await locate($, style)
     for (const call of e.props.calls) noteCommand(call.tool_use_id, call.tool, call.input)
     if (quiet) for (const call of e.props.calls) if (call.tool_use_id && isReadOnlyCall(call.tool, call.input)) rememberCall(readOnlyCalls, call.tool_use_id)
     if (e.props.isExpanded) {
-      for (const call of e.props.calls) if (call.tool_use_id) rememberCall(expandedCalls, call.tool_use_id, 500)
+      rememberGroupExpanded(e.props.calls, expandedCalls)
       return next(e)
     }
+    if (e.props.isCallsOnly === false) return wrapGroupThinking($, $.ui.resolve(e), thinking, e.props.calls, e.requestId, e.viewport?.columns, await next(e))
     const dotDark = await darkDot($, style, groupRunning(e.props))
     const drawn = forSurface(style, e, await linkReach($, probes, style))
-    return renderToolGroup($.ui.resolve(e), { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    const el = $.ui.resolve(e)
+    const row = renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    return wrapGroupThinking($, el, thinking, e.props.calls, e.requestId, e.viewport?.columns, row)
   })
   on('ui.render', { component: 'ToolUse', ...here }, async ($, e, next) => {
     watchRuns($, runs, [e.props])
-    if (!toolRowsOn) return next(e)
+    if (!toolRowsOn) return wrapToolThinking($, $.ui.resolve(e), thinking, e.props.tool_use_id, e.requestId, e.viewport?.columns, await next(e))
     if (e.props.tool === SCRIPT_TOOL) {
       const reach = await linkReach($, probes, style)
-      return scriptRow($, $.ui.resolve(e), e.viewport, forSurface(style, e, reach), e.props, reach.marks, () => next(e))
+      const el = $.ui.resolve(e)
+      const body = await scriptRow($, el, e.viewport, forSurface(style, e, reach), e.props, reach.marks, () => next(e))
+      return wrapToolThinking($, el, thinking, e.props.tool_use_id, e.requestId, e.viewport?.columns, body)
     }
     await locate($, style)
     noteCommand(e.props.tool_use_id, e.props.tool, e.props.input)
@@ -1104,8 +1231,13 @@ export const register: Register = (on, options) => {
     const dotDark = await darkDot($, style, e.props.isRunning)
     const drawn = forSurface(style, e, await linkReach($, probes, style))
     const grouped = expandedCalls.has(e.props.tool_use_id)
-    if (!grouped && !expandedRow(e.props)) return renderToolRow($.ui.resolve(e), { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, [e.props.input]))), dotDark }, e.props, e.viewport?.columns)
-    return (await groupedDiff($, e, grouped, dotDark, { style, probes, surfaced: forSurface })) ?? renderExpandedCall($.ui.resolve(e), { ...style, dotDark }, e.props, grouped, e.viewport?.columns) ?? next(e)
+    const el = $.ui.resolve(e)
+    if (!grouped && !expandedRow(e.props)) {
+      const row = renderToolRow(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, [e.props.input]))), dotDark }, e.props, e.viewport?.columns)
+      return wrapToolThinking($, el, thinking, e.props.tool_use_id, e.requestId, e.viewport?.columns, row)
+    }
+    const expanded = (await groupedDiff($, e, grouped, dotDark, { style, probes, surfaced: forSurface })) ?? renderExpandedCall(el, { ...style, dotDark }, e.props, grouped, e.viewport?.columns) ?? await next(e)
+    return wrapToolThinking($, el, thinking, e.props.tool_use_id, e.requestId, e.viewport?.columns, expanded)
   })
   if (toolRowsOn) {
     on('ui.render', { component: 'ToolResult', ...here }, async ($, e, next) => {
@@ -1204,21 +1336,32 @@ export const register: Register = (on, options) => {
   })
   on('turn.step', async function* ($, e, next) {
     let asked = style.unreadPrompts && e.agentId === undefined ? [...blinker.ready] : undefined
-    for await (const chunk of next(e)) {
-      if (asked) await markRead($, asked, blinker)
-      asked = undefined
-      yield chunk
+    const step = beginStep(thinking, e)
+    try {
+      for await (const chunk of next(e)) {
+        if (asked) await markRead($, asked, blinker)
+        asked = undefined
+        await stepChunk($, thinking, step, chunk as never)
+        yield chunk
+      }
+    } finally {
+      endStep(thinking, step)
     }
   })
 
   on('session.compact', async (_, e, next) => {
     const result = await next(e)
-    if (e.agentId === undefined && e.trigger !== 'precompute' && !('skip' in (result ?? {}))) hintSession = {}
+    if (e.agentId === undefined && e.trigger !== 'precompute' && !('skip' in (result ?? {}))) {
+      hintSession = {}
+      thinking.read.lastAt = -Infinity
+    }
     return result
   })
 
   on('session.end', async (_, e, next) => {
     hintSession = {}
+    resetThinkingStore(thinking.store)
+    thinking.read.lastAt = -Infinity
     return next(e)
   })
 
@@ -1338,7 +1481,8 @@ export const register: Register = (on, options) => {
     const columns = columnsOf(e.viewport, surfaceStyle)
     const framed = replyStyleFor(surfaceStyle, e.props.text)
     const drawn = drawMarkdown($, el, narration ? { ...framed, narration } : framed, blocks, columns - replyRoom(framed), math, pictures, reply, open, { id: e.requestId, press: reach.marks })
-    return renderReply(el, framed, drawn, e.props.isFirstOfReply === true, columns, corner)
+    const body = renderReply(el, framed, drawn, e.props.isFirstOfReply === true, columns, corner)
+    return wrapTextThinking($, el, thinking, e.props.text, e.requestId, columns, body)
   })
 
   on('prismantis.markdown', here, async ($, e, next) => {
