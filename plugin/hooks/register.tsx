@@ -298,14 +298,25 @@ const pictureOf = async ($: EngineInterface, src: string, home: string): Promise
 
 const loaded = new Map<string, { picture: Promise<Omit<Picture, 'alt'> | null>; bytes: number }>()
 
-const loadPicture = ($: EngineInterface, src: string, home: string) => remember(loaded, src, () => {
-  const entry = { picture: pictureOf($, src, home), bytes: 0 }
-  void entry.picture.then(picture => {
-    entry.bytes = src.length + (picture ? (picture.png.length * 3) / 4 : 0)
-    for (const old of oldestOver(loaded, (_, e) => e.bytes)) loaded.delete(old)
-  })
-  return entry
-}, Infinity).picture
+const pictureKey = async ($: EngineInterface, src: string, home: string): Promise<string | null> => {
+  const file = imageFile(src, home)
+  if (!file || !('path' in file)) return file ? src : null
+  const stat = await $.fs.stat(file.path).catch(() => null)
+  return stat?.kind === 'file' && stat.size <= MAX_IMAGE_BYTES ? `${src}\n${stat.mtimeMs}:${stat.size}` : null
+}
+
+const loadPicture = async ($: EngineInterface, src: string, home: string) => {
+  const key = await pictureKey($, src, home)
+  if (!key) return null
+  return remember(loaded, key, () => {
+    const entry = { picture: pictureOf($, src, home), bytes: 0 }
+    void entry.picture.then(picture => {
+      entry.bytes = key.length + (picture ? (picture.png.length * 3) / 4 : 0)
+      for (const old of oldestOver(loaded, (_, e) => e.bytes)) loaded.delete(old)
+    })
+    return entry
+  }, Infinity).picture
+}
 
 const imagesOn = async ($: EngineInterface, probes: Probes, surface: RenderSurface): Promise<boolean> => surface === 'terminal' && (await (probes.images ??= showsImages($).catch(() => false)))
 
