@@ -571,6 +571,17 @@ test('mermaid boxes stay closed around wide labels', async () => {
   }
 })
 
+test('mermaid boxes and lifelines stay aligned around Thai combining marks', async () => {
+  const flow = mermaidText('flowchart LR\n  A[ลูกค้านัดหมาย] --> B[ส่งของ]', false, 100)
+  expect(flow).toContain('ลูกค้านัดหมาย')
+  expect(new Set(flow!.split('\n').map(width)).size).toBe(1)
+  const seq = mermaidText('sequenceDiagram\n  participant H as hub\n  participant S as ร้าน\n  H->>S: ส่งยอดขายวันนี้', false, 100)!.split('\n')
+  expect(seq.join('\n')).toContain('ส่งยอดขายวันนี้')
+  expect(width(seq[1]!)).toBe(width(seq[0]!))
+  const label = seq.findIndex(l => l.includes('ส่งยอดขายวันนี้'))
+  expect(width(seq[label]!)).toBe(width(seq[label + 1]!))
+})
+
 test('flowchart edges written without spaces draw the same as with spaces', async () => {
   for (const [compact, spaced] of [
     ['flowchart LR\n  A-->B-->C', 'flowchart LR\n  A --> B --> C'],

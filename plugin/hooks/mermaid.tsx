@@ -34,7 +34,27 @@ const chartSize = (columns: number, source = '') => {
   return { width, height: Math.max(8, Math.min(20, Math.round(width * 0.3))) }
 }
 
-const padWide = (source: string) => (/^[\x00-\x7F]*$/.test(source) ? source : graphemes(source).map(g => (g.length === 1 && width(g) === 2 ? g + PAD : g)).join(''))
+const STAND_IN = /[\ue000-\uf8ff]/g
+const ASCII_ONLY = /^[\x00-\x7F]*$/
+type Padded = { text: string; restore: (art: string) => string }
+
+const padWide = (source: string): Padded => {
+  if (ASCII_ONLY.test(source)) return { text: source, restore: art => art }
+  const held = new Map<string, string>()
+  const kept = new Map<string, string>()
+  let next = 0xf200
+  const standIn = (g: string): string => {
+    while (next <= 0xf8ff && source.includes(String.fromCharCode(next))) next++
+    if (next > 0xf8ff) return g
+    const c = String.fromCharCode(next++)
+    held.set(g, c)
+    kept.set(c, g)
+    return c
+  }
+  const cell = (g: string) => (g.length === 1 || g.charCodeAt(0) < 0x80 ? g : (held.get(g) ?? standIn(g)))
+  const text = graphemes(source).map(g => (width(g) === 2 ? cell(g) + PAD : cell(g))).join('')
+  return { text, restore: art => (kept.size === 0 ? art : art.replace(STAND_IN, c => kept.get(c) ?? c)) }
+}
 
 const unquoteCategories = (source: string) =>
   source.replace(/^(\s*x-axis\b[^[\n]*\[)([^\]\n]*)\]/m, (_, head: string, items: string) => `${head}${items.replace(/"([^"]*)"/g, (_q, s: string) => s.replaceAll(',', ' '))}]`)
@@ -168,7 +188,7 @@ const seriesCache = new Map<string, number[][] | null>()
 
 const chartSeries = (source: string, ascii: boolean, columns: number): number[][] | undefined => {
   if (!/^\s*xychart/.test(source) || (source.match(/^\s*(bar|line)\b/gm) ?? []).length < 2) return undefined
-  const padded = padWide(source)
+  const padded = padWide(source).text
   const size = chartSize(columns, padded)
   return remember(seriesCache, `${ascii}:${size.width}:${source}`, () => {
     try {
@@ -182,14 +202,14 @@ const chartSeries = (source: string, ascii: boolean, columns: number): number[][
 
 const draw = (source: string, ascii: boolean, columns: number, gap = 3): string | null => {
   const isChart = /^\s*xychart/.test(source)
-  const padded = padWide(source)
+  const { text: padded, restore } = padWide(source)
   const size = chartSize(columns, isChart ? padded : '')
   const key = `${ascii}:${isChart ? size.width : 0}:${gap}:${source}`
   return remember(textCache, key, () => {
     try {
       if (isChart) setChartSize(size.width, size.height)
       const art = renderMermaidAscii(prepared(padded), { useAscii: ascii, colorMode: 'none', paddingX: gap, paddingY: rowsBetween(padded) }).replace(/[ \t]+$/gm, '').trimEnd().replace(/▶/g, '►').replace(/◀/g, '◄')
-      return unshield((isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n')).replaceAll(PAD, ''))
+      return restore(unshield((isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n')).replaceAll(PAD, '')))
     } catch {
       return null
     }
