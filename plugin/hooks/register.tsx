@@ -289,8 +289,6 @@ type Picture = { png: string; width: number; height: number; alt: string }
 const pictureOf = async ($: EngineInterface, src: string, home: string): Promise<Omit<Picture, 'alt'> | null> => {
   const file = imageFile(src, home)
   if (!file) return null
-  const stat = 'path' in file ? await $.fs.stat(file.path).catch(() => null) : null
-  if ('path' in file && (stat?.kind !== 'file' || stat.size > MAX_IMAGE_BYTES)) return null
   const png = 'png' in file ? file.png : (await $.fs.read(file.path, { as: 'bytes' })).base64
   const size = png ? pngSize(png) : null
   return size && size.width > 0 && size.height > 0 && fitsImage(png) ? { png, ...size } : null

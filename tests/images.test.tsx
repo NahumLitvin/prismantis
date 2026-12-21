@@ -300,6 +300,28 @@ test('a local image whose read failed is read again on the next render, but a fi
   expect(reads).toEqual(['/home/me/shot.png', '/home/me/shot.png', '/home/me/broken.png'])
 })
 
+test('a local image that vanishes after its stat is read again once it is back', async ($, on) => {
+  mock.env(on, KITTY)
+  const stats: string[] = []
+  let there = false
+  on('fs.stat', (_, e) => {
+    stats.push(e.path)
+    return { value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }
+  })
+  on('fs.read', () => (there ? { value: { base64: PNG_160x80 } } : { deny: 'no such file' }))
+  const drawn = async () => {
+    const ui = await $.ui.mount(reply('![shot](/home/me/shot.png)'))
+    const image = await ui.find({ type: 'Image' })
+    await ui.unmount()
+    return image !== undefined
+  }
+
+  expect(await drawn()).toBe(false)
+  there = true
+  expect(await drawn()).toBe(true)
+  expect(stats).toEqual(['/home/me/shot.png', '/home/me/shot.png'])
+})
+
 test('the image cache keeps about 32 MB of pictures and reads an evicted one again', async ($, on) => {
   mock.env(on, KITTY)
   const head = PNG_160x80.replace(/=+$/, '')
