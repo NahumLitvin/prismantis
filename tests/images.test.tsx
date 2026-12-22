@@ -20,9 +20,10 @@ const reply = (text: string) => ({
   surface: 'terminal' as const,
 })
 
+const unix = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
+
 const files = (on: On, found: Record<string, string> = {}, kinds: Record<string, 'file' | 'other'> = {}) => {
   const reads: string[] = []
-  const unix = (path: string) => path.replace(/\\/g, '/').replace(/^[A-Za-z]:/, '')
   on('fs.stat', (_, e) => {
     const path = unix(e.path)
     return path in found || path in kinds ? { value: { kind: kinds[path] ?? 'file', size: ((found[path] ?? '').length * 3) / 4, mtimeMs: 0, isLink: false } } : { deny: `no such file ${path}` }
@@ -233,6 +234,93 @@ test('pie pixels take their slice color, fade at the rim and stay clear outside 
   expect(at(0, 0)).toEqual([0, 0, 0, 0])
   const alphas = Array.from({ length: side * side }, (_, i) => px[i * 4 + 3]!)
   expect(alphas.some(a => a > 0 && a < 255)).toBe(true)
+})
+
+test('an image whose file appears after a reply draws on the next render', async ($, on) => {
+  mock.env(on, KITTY)
+  const found: Record<string, string> = {}
+  const reads = files(on, found)
+
+  const before = await $.ui.mount(reply('![later](/home/me/later.png)'))
+  expect(await before.find({ type: 'Image' })).toBeUndefined()
+  await before.unmount()
+
+  found['/home/me/later.png'] = PNG_160x80
+  const after = await $.ui.mount(reply('![later](/home/me/later.png)'))
+  expect((await after.find({ type: 'Image' }))?.props.source).toEqual({ png: PNG_160x80 })
+  expect(reads).toEqual(['/home/me/later.png'])
+  await after.unmount()
+})
+
+test('an image file written again at the same path draws its new picture', async ($, on) => {
+  mock.env(on, KITTY)
+  const wide = 'iVBORw0KGgoAAAANSUhEUgAAAMgAAABQAQAAAAB0FgcdAAAAGElEQVR4nGNgGAWjYBSMglEwCkbBKEAFAAggAAGm0bC9AAAAAElFTkSuQmCC'
+  let file = { png: PNG_160x80, mtimeMs: 1 }
+  const reads: string[] = []
+  on('fs.stat', () => ({ value: { kind: 'file', size: (file.png.length * 3) / 4, mtimeMs: file.mtimeMs, isLink: false } }))
+  on('fs.read', (_, e) => {
+    reads.push(e.path)
+    return { value: { base64: file.png } }
+  })
+  const source = async () => {
+    const ui = await $.ui.mount(reply('![shot](/home/me/shot.png)'))
+    const png = (await ui.find({ type: 'Image' }))?.props.source
+    await ui.unmount()
+    return png
+  }
+
+  expect(await source()).toEqual({ png: PNG_160x80 })
+  expect(await source()).toEqual({ png: PNG_160x80 })
+  file = { png: wide, mtimeMs: 2 }
+  expect(await source()).toEqual({ png: wide })
+  expect(reads).toHaveLength(2)
+})
+
+test('a local image whose read failed is read again on the next render, but a file that is no PNG is not', async ($, on) => {
+  mock.env(on, KITTY)
+  const reads: string[] = []
+  let readable = false
+  on('fs.stat', () => ({ value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }))
+  on('fs.read', (_, e) => {
+    reads.push(unix(e.path))
+    if (e.path.endsWith('broken.png')) return { value: { base64: 'bm90IGEgcG5n' } }
+    return readable ? { value: { base64: PNG_160x80 } } : { deny: 'busy' }
+  })
+  const drawn = async (path: string) => {
+    const ui = await $.ui.mount(reply(`![shot](${path})`))
+    const image = await ui.find({ type: 'Image' })
+    await ui.unmount()
+    return image !== undefined
+  }
+
+  expect(await drawn('/home/me/shot.png')).toBe(false)
+  readable = true
+  expect(await drawn('/home/me/shot.png')).toBe(true)
+  expect(await drawn('/home/me/broken.png')).toBe(false)
+  expect(await drawn('/home/me/broken.png')).toBe(false)
+  expect(reads).toEqual(['/home/me/shot.png', '/home/me/shot.png', '/home/me/broken.png'])
+})
+
+test('a local image that vanishes after its stat is read again once it is back', async ($, on) => {
+  mock.env(on, KITTY)
+  const stats: string[] = []
+  let there = false
+  on('fs.stat', (_, e) => {
+    stats.push(unix(e.path))
+    return { value: { kind: 'file', size: 100, mtimeMs: 1, isLink: false } }
+  })
+  on('fs.read', () => (there ? { value: { base64: PNG_160x80 } } : { deny: 'no such file' }))
+  const drawn = async () => {
+    const ui = await $.ui.mount(reply('![shot](/home/me/shot.png)'))
+    const image = await ui.find({ type: 'Image' })
+    await ui.unmount()
+    return image !== undefined
+  }
+
+  expect(await drawn()).toBe(false)
+  there = true
+  expect(await drawn()).toBe(true)
+  expect(stats).toEqual(['/home/me/shot.png', '/home/me/shot.png'])
 })
 
 test('the image cache keeps about 32 MB of pictures and reads an evicted one again', async ($, on) => {
