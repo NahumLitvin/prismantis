@@ -52,6 +52,20 @@ for (const [name, env] of [
   await ui.unmount()
 })
 
+test('iTerm2 outside fullscreen, where Claude Code draws no picture, keeps the link', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.5.0', HOME: '/home/me' })
+  files(on, { '/home/me/shot.png': PNG_160x80 })
+  const mounted = (isFullscreen: boolean) => ({ ...reply('![the screenshot](~/shot.png)'), viewport: { columns: 120, rows: 40, isFullscreen } })
+
+  const classic = await $.ui.mount(mounted(false))
+  expect(await classic.find({ type: 'Image' })).toBeUndefined()
+  expect((await classic.findAll({ type: 'Text', text: /^the screenshot$/ })).map(n => n.props.color)).toContain(PRESETS['catppuccin-mocha'].link)
+  await classic.unmount()
+  const fullscreen = await $.ui.mount(mounted(true))
+  expect(await fullscreen.find({ type: 'Image' })).toBeDefined()
+  await fullscreen.unmount()
+})
+
 test('a PNG data URL draws without reading a file', async ($, on) => {
   mock.env(on, KITTY)
   const reads = files(on)

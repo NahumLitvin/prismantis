@@ -162,11 +162,13 @@ const firstDrawn = async ($: EngineInterface, id: string): Promise<number> => {
 
 type Typeset = Exclude<Formula, { error: true }> & { tex: string }
 
-const showsImages = async ($: EngineInterface): Promise<boolean> => {
+type ImageSupport = boolean | 'fullscreen'
+
+const showsImages = async ($: EngineInterface): Promise<ImageSupport> => {
   if (await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')) return true
   if (await $.env.get('TMUX')) return false
   const terminal = await detectTerminal($)
-  if (terminal === 'iterm') return atLeast(await $.env.get('TERM_PROGRAM_VERSION'), 3, 5)
+  if (terminal === 'iterm') return atLeast(await $.env.get('TERM_PROGRAM_VERSION'), 3, 5) && 'fullscreen'
   return terminal === 'kitty' || terminal === 'ghostty'
 }
 
@@ -255,12 +257,12 @@ const typesetLater = async ($: EngineInterface, latex: LatexSession, texs: strin
   for (const tex of texs) latex.pending.delete(formulaKey(color, tex))
 }
 
-const mathOfBlocks = async ($: EngineInterface, latex: LatexSession, surface: string, blocks: Block[]): Promise<Map<number, Typeset>> => {
+const mathOfBlocks = async ($: EngineInterface, latex: LatexSession, probes: Probes, drawing: Drawing, blocks: Block[]): Promise<Map<number, Typeset>> => {
   const maths = [...blocks.entries()].flatMap(([i, block]) => {
     const tex = mathOf(block)
     return tex === null ? [] : [{ i, tex, key: formulaKey(latex.color, tex) }]
   })
-  if (surface !== 'terminal' || maths.length === 0) return new Map()
+  if (maths.length === 0 || !(await imagesOn($, probes, drawing))) return new Map()
   void latexEngine($, latex)
   if (!latex.ready) return new Map()
   for (const { key } of maths) latex.wanted.add(key)
@@ -308,14 +310,20 @@ const loadPicture = ($: EngineInterface, src: string, home: string) => remember(
   return entry
 }, Infinity).picture
 
-const imagesOn = async ($: EngineInterface, probes: Probes, surface: RenderSurface): Promise<boolean> => surface === 'terminal' && (await (probes.images ??= showsImages($).catch(() => false)))
+type Drawing = { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }
 
-const picturesOf = async ($: EngineInterface, style: Style, probes: Probes, surface: RenderSurface, blocks: Block[]): Promise<Map<number, Picture>> => {
+const imagesOn = async ($: EngineInterface, probes: Probes, { surface, viewport }: Drawing): Promise<boolean> => {
+  if (surface !== 'terminal') return false
+  const support = await (probes.images ??= showsImages($).catch(() => false))
+  return support === 'fullscreen' ? viewport?.isFullscreen !== false : support
+}
+
+const picturesOf = async ($: EngineInterface, style: Style, probes: Probes, drawing: Drawing, blocks: Block[]): Promise<Map<number, Picture>> => {
   const images = [...blocks.entries()].flatMap(([i, block]) => {
     const image = imageOf(block)
     return image ? [{ i, ...image }] : []
   })
-  if (images.length === 0 || !(await imagesOn($, probes, surface))) return new Map()
+  if (images.length === 0 || !(await imagesOn($, probes, drawing))) return new Map()
   await locate($, style)
   const found = await Promise.all(images.map(async ({ i, alt, src }) => {
     const picture = await loadPicture($, src, style.home)
@@ -339,7 +347,7 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
 
 type LinkReach = { http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean }
 
-type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<boolean> }
+type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
 const terminalEnv = async ($: EngineInterface): Promise<TerminalEnv> => ({
   FORCE_HYPERLINK: await $.env.get('FORCE_HYPERLINK'),
@@ -934,7 +942,7 @@ const planRow = async ($: EngineInterface, e: RenderInput<'ToolResult'>, style: 
   const reach = await linkReach($, ctx.probes, style)
   const inner = parse(found.plan, { numbers: style.highlightNumbers, paths: style.highlightPaths })
   const drawn = await withFoundPaths($, ctx.pathChecks, ctx.surfaced(style, e, reach), inner)
-  const math = await mathOfBlocks($, ctx.latex, e.surface, inner)
+  const math = await mathOfBlocks($, ctx.latex, ctx.probes, e, inner)
   const body = drawMarkdown($, el, drawn, [planBlock(found.plan)], columnsOf(e.viewport, drawn), undefined, undefined, undefined, await read($, unfolded), { id: e.props.tool_use_id, press: reach.marks }, math)
   return <el.Box flexDirection="column" rowGap={1}>{renderPlanHead(el, drawn, found.filePath)}{body}</el.Box>
 }
@@ -1270,7 +1278,7 @@ export const register: Register = (on, options) => {
       landing = land
       if (land) landSetupFocus($, land)
     }
-    const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e.surface) }
+    const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
     const view: SetupView = { el: $.ui.resolve(e), base, options, at, step, current: currentOf(step), columns: e.props.bodyColumns, rows: e.props.scroll.bodyRows, pick: value => void pickInPane($, picked, at, value, currentOf).catch(() => undefined) }
     return setupKeyboardPane($, view, await read($, setupFocus), picked.theme)
   })
@@ -1284,7 +1292,7 @@ export const register: Register = (on, options) => {
     const found = e.props.command === 'prismantis' ? findSetup(PRESET_NAMES, e.props.text) : undefined
     if (found) {
       const el = $.ui.resolve(e)
-      const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e.surface) }
+      const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
       return <el.Box flexDirection="column" rowGap={1}>{drawSetup($, el, base, options, found, columnsOf(e.viewport, base))}</el.Box>
     }
     const blocks = parseCached(e.props.text)
@@ -1292,10 +1300,10 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve(e)
     const { Box } = el
     const reach = await linkReach($, probes, style)
-    const math = await mathOfBlocks($, latex, e.surface, blocks)
-    const pictures = await picturesOf($, style, probes, e.surface, blocks)
+    const math = await mathOfBlocks($, latex, probes, e, blocks)
+    const pictures = await picturesOf($, style, probes, e, blocks)
     const open = await read($, unfolded)
-    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e.surface) }
+    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e) }
     return <Box flexDirection="column" rowGap={1} {...fullWidth(e.props.text)}>{drawMarkdown($, el, surfaceStyle, blocks, columnsOf(e.viewport, surfaceStyle), math, pictures, undefined, open, { id: e.requestId, press: reach.marks })}</Box>
   })
 
@@ -1330,9 +1338,9 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve(e)
     const narration = style.toolStyle === 'tree-bold' && blocks.length === 1 && blocks[0]!.kind === 'paragraph'
     const reach = await linkReach($, probes, style)
-    const math = await mathOfBlocks($, latex, e.surface, blocks)
-    const pictures = await picturesOf($, style, probes, e.surface, blocks)
-    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e.surface) }
+    const math = await mathOfBlocks($, latex, probes, e, blocks)
+    const pictures = await picturesOf($, style, probes, e, blocks)
+    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e) }
     const open = await read($, unfolded)
     const reply = blocks.length > 1 || hasRtl(e.props.text) ? e.props.text : undefined
     const corner = reply !== undefined && markerRoom(surfaceStyle) > 0
