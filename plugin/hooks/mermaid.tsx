@@ -18,7 +18,7 @@ import { journeyText } from './journey'
 import { kanbanText } from './kanban'
 import { mindmapText } from './mindmap'
 import { quadrantText } from './quadrant'
-import { FIGURE_PIXELS, SVG_CELL_ASPECT, artSvg } from './svg'
+import { FIGURE_PIXELS, SVG_CELL_ASPECT, artSvg, diagramPage } from './svg'
 import { ARROW_HUE, BAD_HUE, GOOD_HUE, LINE_HUE, oneLine } from './textart'
 import { renderMermaidAscii, setChartSize } from './vendor/mermaid-text.js'
 
@@ -136,10 +136,12 @@ const artWidth = (art: string) => remember(artWidths, art, () => Math.max(...art
 
 export const mermaidText = (source: string, ascii: boolean, columns: number, pieColors = 0): string | null => mermaidArt(source, ascii, columns, pieColors)?.text ?? null
 
+const tooLong = (source: string): boolean => source.length > MAX_CHARS || source.split('\n').length > MAX_LINES
+
 const mermaidArt = (source: string, ascii: boolean, columns: number, pieColors: number, aspect = 2): ChartArt | null =>
   remember(fitted, `${ascii}:${columns}:${pieColors}:${aspect}:${source}`, () => {
     source = source.replace(INLINE_TAG, '')
-    if (source.length > MAX_CHARS || source.split('\n').length > MAX_LINES) return null
+    if (tooLong(source)) return null
     const own = OWN[kindOf(source).toLowerCase()]
     if (own) return own(labelEntities(source, false), ascii, columns, pieColors, aspect)
     const fits = (art: string | null) => art === null || artWidth(art) <= columns - 2
@@ -453,6 +455,20 @@ const capNote = (source: string) => {
   return lines > MAX_LINES ? `diagram too long to render (${lines} lines, max ${MAX_LINES})` : source.length > MAX_CHARS ? `diagram too long to render (${source.length} characters, max ${MAX_CHARS})` : 'diagram failed to render'
 }
 
+const OPEN_COLUMNS = 1000
+
+const openPage = (style: Style, source: string, pieColors: number): (() => string) | undefined => tooLong(source) ? undefined : () => {
+  const art = mermaidArt(source, style.mermaidAscii, OPEN_COLUMNS, pieColors, SVG_CELL_ASPECT)
+  return art ? diagramPage(artPicture(art.text, artColors(style), chartHues(painting(style.theme, art.text, art.slices, art.series))), `prismantis · ${kindOf(source) || 'mermaid'}`) : ''
+}
+
+const undrawn = (style: Style, source: string, narrowest: number, columns: number, pieColors: number): { note: string; open?: () => string } => {
+  const kind = unsupportedKind(source)
+  if (kind) return { note: `${kind} diagrams draw as source for now` }
+  if (narrowest === Infinity) return { note: capNote(source) }
+  return { note: `diagram too wide to render (${narrowest} cols, ${columns - 2} fit)`, open: openPage(style, source, pieColors) }
+}
+
 const drawnArt = (el: ElementTable, style: Style, blocks: Block[], columns: number): Drawn => {
   const drawn: Drawn = new Map()
   const pieColors = pieColorsOf(style)
@@ -466,13 +482,10 @@ const drawnArt = (el: ElementTable, style: Style, blocks: Block[], columns: numb
         const wide = art === null ? Infinity : artWidth(art.text)
         narrowest = Math.min(narrowest, wide)
         if (art === null || wide > columns - 2) continue
-        drawn.set(i, { element: chartElement(el, style, art, block, `b${i}`), art: art.text, hues: () => chartHues(painting(style.theme, art.text, art.slices, art.series)) })
+        drawn.set(i, { element: chartElement(el, style, art, block, `b${i}`), art: art.text, hues: () => chartHues(painting(style.theme, art.text, art.slices, art.series)), open: openPage(style, source, pieColors) })
         break
       }
-      if (!drawn.has(i) && !block.isOpen) {
-        const kind = unsupportedKind(source)
-        drawn.set(i, { note: kind ? `${kind} diagrams draw as source for now` : narrowest === Infinity ? capNote(source) : `diagram too wide to render (${narrowest} cols, ${columns - 2} fit)` })
-      }
+      if (!drawn.has(i) && !block.isOpen) drawn.set(i, undrawn(style, source, narrowest, columns, pieColors))
     }
   }
   for (const [i, block] of blocks.entries()) {

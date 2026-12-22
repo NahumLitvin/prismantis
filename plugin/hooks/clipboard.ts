@@ -234,6 +234,8 @@ export const clipboardCommand = (backend: ClipboardBackend, html: string, text: 
 
 export const drawsImages = (backend: ClipboardBackend | null): boolean => backend === 'macos' || backend === 'windows'
 
+export const opensPages = (backend: ClipboardBackend | null): boolean => backend === 'macos'
+
 const rgbOf = (color: string | undefined, fallback: number[]): number[] => {
   const hex = color === undefined ? '' : longHex(ratexColor(color))
   return /^#[0-9a-f]{6}$/i.test(hex) ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) : fallback

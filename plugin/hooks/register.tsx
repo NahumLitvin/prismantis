@@ -7,7 +7,7 @@ import { LATEX_DPR, LATEX_FONT_PX, MAX_IMAGE_BYTES, fitImage, fitsImage, imageFi
 import type { Block } from './markdown'
 import { nestedBlocks, parse } from './markdown'
 import type { ClipboardBackend, HelperCommand } from './clipboard'
-import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipboard'
+import { artColors, clipboardCommand, drawsImages, imageCommand, opensPages } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
 import type { Gate } from './gate'
@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -570,7 +570,7 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
 
 type LinkReach = { pictures: boolean; http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
-type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
+type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; freshFiles?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
 const terminalEnv = async ($: EngineInterface): Promise<TerminalEnv> => ({
   FORCE_HYPERLINK: await $.env.get('FORCE_HYPERLINK'),
@@ -699,6 +699,7 @@ const probe = async ($: EngineInterface, style: Style, probes: Probes): Promise<
   const terminal = await probes.terminal
   probes.htmlCopy ??= htmlBackend($)
   probes.multiplexed ??= multiplexed($).catch(() => false)
+  if (style.diagramOpen) style.diagramOpen = await (probes.freshFiles ??= $.session.version().then(v => createsFreshFiles(v.base), () => false))
   const { htmlCopy, smallDot } = style
   style.htmlCopy = await probes.htmlCopy
   style.smallDot = await probes.multiplexed
@@ -719,7 +720,7 @@ const richCommand = (style: Style, backend: ClipboardBackend, content: string, r
   ? imageCommand(backend, content, artColors(style), systemRoot, hues)
   : clipboardCommand(backend, rich(), content, systemRoot)
 
-const offers = (style: Style, rich?: (() => string) | 'png'): boolean => !rich || (rich === 'png' ? drawsImages(style.htmlCopy) : !!style.htmlCopy)
+const offers = (style: Style, rich?: (() => string) | 'png' | 'open'): boolean => !rich || (rich === 'png' ? drawsImages(style.htmlCopy) : rich === 'open' ? style.diagramOpen && opensPages(style.htmlCopy) : !!style.htmlCopy)
 
 const folder = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, open?: string[], faces = false, startOpen = false): Fold => (id, hidden, key, look) => {
   if (!open) return null
@@ -751,11 +752,39 @@ const copyNow = async ($: EngineInterface, style: Style, content: string, surfac
   return failure ? `Copied as plain text (${failure})` : 'Copied'
 }
 
-const copyButton = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style) => (text: string | (() => string), key: string, label = '⧉ copy', rich?: (() => string) | 'png', hues?: () => Hues) => {
-  const copied = (surface: RenderSurface) => lastCopy(() => copyNow($, style, typeof text === 'function' ? text() : text, surface, rich, hues?.()))
+const runOpener = async ($: EngineInterface, path: string): Promise<string | null> => {
+  const opener = $.process.spawn({ argv: ['/usr/bin/open', path] })
+  let said = ''
+  for await (const { stream, text } of opener) if (stream === 'stderr') said += text
+  const { code, signal } = await opener.result
+  return code === 0 ? null : said.trim() || `open exited ${code ?? signal}`
+}
+
+const opens = { queue: Promise.resolve() as Promise<unknown> }
+
+const openInTurn = (run: () => Promise<string>): Promise<string> => {
+  const done = opens.queue.then(run)
+  opens.queue = done.catch(() => null)
+  return done
+}
+
+const openNow = async ($: EngineInterface, page: string): Promise<string> => {
+  if (!page) return 'Diagram failed to render'
+  const tmp = ((await $.env.get('TMPDIR')) ?? '/tmp').replace(/[\\/]+$/, '')
+  const path = `${tmp}/prismantis-diagram-${instanceKey(page)}.html`
+  await $.fs.remove(path).catch(() => undefined)
+  const { isSet } = await $.fs.write(path, page, { ifVersion: 0 })
+  if (!isSet) return `Open failed: ${path} is in use`
+  const failure = await runOpener($, path)
+  return failure === null ? 'Opened diagram' : `Open failed: ${failure}`
+}
+
+const copyButton = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style) => (text: string | (() => string), key: string, label = '⧉ copy', rich?: (() => string) | 'png' | 'open', hues?: () => Hues) => {
+  const content = () => (typeof text === 'function' ? text() : text)
+  const copied = (surface: RenderSurface) => (rich === 'open' ? openInTurn(() => openNow($, content())) : lastCopy(() => copyNow($, style, content(), surface, rich, hues?.())))
   if (!style.copyButtons || !offers(style, rich)) return null
   const onPress = async (press: { surface: RenderSurface }) => {
-    const said = await copied(press.surface).catch(() => 'Copy failed')
+    const said = await copied(press.surface).catch((error: Error) => (rich === 'open' ? `Open failed: ${error.message}` : 'Copy failed'))
     if (said) $.ui.toast(said)
   }
   const look = style.copyButtonStyle === 'dim' && !drawsOwnFill(style) ? { plain: true as const, dimColor: true } : { variant: 'primary' as const }

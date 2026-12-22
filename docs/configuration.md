@@ -78,6 +78,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `textCopyButtons` | `true`, `false` | `true` |
 | `sectionCopyButtons` | `true`, `false` | `false` |
 | `promptCopyButtons` | `true`, `false` | `false` |
+| `diagramOpen` | `true` (on macOS with Claude Code 2.1.333+, a `⤢ open` button on mermaid diagrams opens them in the browser, see [Diagrams](diagrams.md#open-a-diagram-in-the-browser)), `false` | `false` |
 | `diagramHints` | `true`, `false` | `true` |
 | `diagramHintsWhen` | `every` (each prompt), `once` (static hints first and after compaction or `/clear`, pane and LaTeX hints when they change) | `every` |
 | `issueHint` | `true`, `false` | `true` |

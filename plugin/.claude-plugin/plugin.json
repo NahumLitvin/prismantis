@@ -705,6 +705,12 @@
       "description": "Put a ⧉ copy under each of your prompts that copies it as you typed it, pasted text included. Needs copyButtons on.",
       "default": false
     },
+    "diagramOpen": {
+      "type": "boolean",
+      "title": "Open diagrams in the browser",
+      "description": "Put a ⤢ open button on mermaid diagrams, also on ones too wide to draw, that opens the whole diagram as a page in your default browser. In a local macOS terminal only, with Claude Code 2.1.333 or later. A press writes the page to $TMPDIR and runs /usr/bin/open. Needs copyButtons on.",
+      "default": false
+    },
     "issueHint": {
       "type": "boolean",
       "title": "Issue hint",
