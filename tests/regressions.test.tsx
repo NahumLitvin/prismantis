@@ -571,6 +571,40 @@ test('mermaid boxes stay closed around wide labels', async () => {
   }
 })
 
+test('mermaid boxes and lifelines stay aligned around Thai combining marks', async () => {
+  const flow = mermaidText('flowchart LR\n  A[ลูกค้านัดหมาย] --> B[ส่งของ]', false, 100)
+  expect(flow).toContain('ลูกค้านัดหมาย')
+  expect(new Set(flow!.split('\n').map(width)).size).toBe(1)
+  const seq = mermaidText('sequenceDiagram\n  participant H as hub\n  participant S as ร้าน\n  H->>S: ส่งยอดขายวันนี้', false, 100)!.split('\n')
+  expect(seq.join('\n')).toContain('ส่งยอดขายวันนี้')
+  expect(width(seq[1]!)).toBe(width(seq[0]!))
+  const label = seq.findIndex(l => l.includes('ส่งยอดขายวันนี้'))
+  expect(width(seq[label]!)).toBe(width(seq[label + 1]!))
+})
+
+test('a character written as an entity keeps its place beside a folded Thai label', async () => {
+  const art = mermaidText('flowchart LR\n  A["นั"] --> B["#61952;"] --> C["#13312;"]', false, 100)!
+  expect(art.match(/นั/g)).toHaveLength(1)
+  expect(art).toContain('\uf200')
+  expect(art).toContain('\u3400')
+})
+
+test('state diagrams keep states named in letters the layout folds or pads', async () => {
+  for (const name of ['𠀀', 'ร้าน', '开始']) {
+    const art = mermaidText(`stateDiagram-v2\n  ${name} --> Done\n  Done --> [*]`, false, 100)!
+    expect(art).toContain(name)
+    expect(new Set(art.split('\n').filter(l => /[╭│╰]/.test(l)).map(width)).size).toBe(1)
+  }
+})
+
+test('mermaid boxes stay closed around keycaps and letters with a combining accent', async () => {
+  for (const label of ['1\u20e3', '1\ufe0f\u20e3 go', 'cafe\u0301']) {
+    const art = mermaidText(`flowchart LR\n  A[${label}] --> B[end]`, false, 100)!
+    expect(art).toContain(label)
+    expect(new Set(art.split('\n').map(width)).size).toBe(1)
+  }
+})
+
 test('flowchart edges written without spaces draw the same as with spaces', async () => {
   for (const [compact, spaced] of [
     ['flowchart LR\n  A-->B-->C', 'flowchart LR\n  A --> B --> C'],
