@@ -32,7 +32,7 @@ The Claude Code themes come from `plugin/hooks/presets.ts`. Codex gets one synta
 
 `npm --prefix scripts run compat:check`, also a step in CI, reads the folders the build writes and fails when:
 
-- a version or an install pin disagrees across the Claude Code manifest, `.codex-plugin`, `.agents`, `opencode` and `antigravity`;
+- a version or an install pin disagrees across the Claude Code manifest, `.agents`, `opencode` and `antigravity`, or the version in `codex` is newer than theirs;
 - a port points at a file it does not ship;
 - an OpenCode theme has no Codex twin, or the two disagree on the code color;
 - the theme count in a port's manifest, skill or README does not match its folder;

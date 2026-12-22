@@ -1,5 +1,5 @@
 import { build } from 'esbuild'
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,7 +27,7 @@ const cc = await import(`data:text/javascript;base64,${Buffer.from(bundled.outpu
 const CODEX = [
   'This session runs in OpenAI Codex, not Claude Code. The notes after this paragraph are what prismantis tells Claude in Claude Code; follow them with these Codex differences.',
   'Codex draws markdown tables, headings, lists, links and fenced code itself, and mermaid only for flowchart, sequenceDiagram, stateDiagram-v2, classDiagram and erDiagram. Any other mermaid kind prints as source, so draw it as a figure instead.',
-  'Codex also prints a diagram as source when it is wider than the terminal or a label, message or note holds ; or quotes or HTML: use flowchart TD past 4 steps, at most 4 nodes side by side, labels under 20 characters, and sequence diagrams with at most 4 one-word participants and messages under 16 characters.',
+  'Codex also prints a diagram as source when it is wider than the terminal or uses syntax Codex does not draw. In a flowchart use only [box], {decision} and ([stadium]) nodes, at most 16, with no classDef, class, style or click, no subgraph inside a subgraph and no HTML but <br>; in a sequence diagram put no ; in a message. Use flowchart TD past 4 steps, at most 4 nodes side by side, labels under 20 characters, and sequence diagrams with at most 4 one-word participants and messages under 16 characters.',
   'A figure block prints as written in a plain code block, so leave out the {role:text} color markup. There are no copy buttons and GitHub alerts draw as plain quotes.',
 ].join(' ')
 
@@ -70,6 +70,9 @@ ${rules.join('\n')}
 
 const skill = (name, description, body) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}`
 
+const bundle = () => readdirSync(out, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => join(f.parentPath, f.name)).sort().map(f => [f, readFileSync(f, 'utf8')]).join('\0')
+const before = bundle()
+const { version: shipped } = JSON.parse(readFileSync(join(out, '.codex-plugin/plugin.json'), 'utf8'))
 rmSync(out, { recursive: true, force: true })
 const write = (path, text) => {
   mkdirSync(dirname(join(out, path)), { recursive: true })
@@ -77,8 +80,8 @@ const write = (path, text) => {
 }
 
 write('hint.md', `${CODEX}\n\n${cc.HINT}\n\n${cc.FIGURE_HINT}\n`)
-write('hooks.json', `${JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'cat "$PLUGIN_ROOT/codex/hint.md"', commandWindows: 'type "%PLUGIN_ROOT%\\codex\\hint.md"' }] }] } }, null, 2)}\n`)
-const DEMO_NOTE = '> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, prose colors, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.'
+write('hooks.json', `${JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'cat "$PLUGIN_ROOT/hint.md"', commandWindows: 'type "%PLUGIN_ROOT%\\hint.md"' }] }] } }, null, 2)}\n`)
+const DEMO_NOTE = '> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.'
 write('skills/prismantis/SKILL.md', skill('prismantis', 'Show the prismantis demo. Use when the user runs $prismantis or asks what prismantis is or does.',
   `Reply with exactly the markdown between the START and END lines, nothing before or after it.\n\nSTART\n${DEMO_NOTE}\n${cc.showcaseText(cc.PRESET_NAMES)}END\n`))
 for (const name of cc.PRESET_NAMES) write(`skills/prismantis-themes/themes/prismantis-${name}.tmTheme`, tmTheme(`prismantis-${name}`, cc.PRESETS[name]))
@@ -100,7 +103,9 @@ write('README.md', [
   'codex plugin marketplace add NahumLitvin/prismantis && codex plugin add prismantis@prismantis',
   '```',
   '',
-  'Trust its hook once in `/hooks`, run `$prismantis-themes` to install the themes, and pick one with `/theme`. `$prismantis` prints the demo.',
+  'Start Codex and trust the prismantis hook when Codex asks, or in `/hooks`. The hook sends the session note. Then run `$prismantis-themes` to install the themes, and pick one with `/theme`. `$prismantis` prints the demo.',
+  '',
+  'Codex asks again when an update changes the files of this plugin. Trust the hook again then: until you do, replies come without the session note, in `codex exec` too.',
   '',
   '## What works',
   '',
@@ -121,14 +126,14 @@ write('README.md', [
 ].join('\n'))
 
 const manifest = JSON.parse(readFileSync(join(root, 'plugin/.claude-plugin/plugin.json'), 'utf8'))
-mkdirSync(join(root, '.codex-plugin'), { recursive: true })
-writeFileSync(join(root, '.codex-plugin/plugin.json'), `${JSON.stringify({ name: manifest.name, version: manifest.version, description: `Themeable Codex replies: ${cc.PRESET_NAMES.length} prismantis syntax themes for code, inline code, table headers and mermaid, and a session note that gets tables, diagrams and figures into replies.`, hooks: './codex/hooks.json', skills: './codex/skills' }, null, 2)}\n`)
+const writeManifest = version => write('.codex-plugin/plugin.json', `${JSON.stringify({ name: manifest.name, version, description: `Themeable Codex replies: ${cc.PRESET_NAMES.length} prismantis syntax themes for code, inline code, table headers and mermaid, and a session note that gets tables, diagrams and figures into replies.`, hooks: './hooks.json', skills: './skills' }, null, 2)}\n`)
+writeManifest(shipped)
+if (bundle() !== before) writeManifest(manifest.version)
 
 const market = JSON.parse(readFileSync(join(root, '.claude-plugin/marketplace.json'), 'utf8'))
 mkdirSync(join(root, '.agents/plugins'), { recursive: true })
 const pinned = JSON.parse(readFileSync(join(root, '.agents/plugins/marketplace.json'), 'utf8')).plugins
-const codexSource = p => (p.source.source === 'archive' ? pinned.find(c => c.name === p.name).source : { ...p.source, source: 'url', path: undefined })
-const codexMarket = { ...market, plugins: market.plugins.map(p => ({ ...p, source: codexSource(p) })) }
+const codexMarket = { ...market, plugins: market.plugins.map(p => ({ ...p, source: pinned.find(c => c.name === p.name).source })) }
 writeFileSync(join(root, '.agents/plugins/marketplace.json'), `${JSON.stringify(codexMarket, null, 2)}\n`)
 
 const antigravity = join(root, 'antigravity')
