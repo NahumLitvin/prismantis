@@ -6,7 +6,7 @@ description: Show the prismantis demo. Use when the user runs $prismantis or ask
 Reply with exactly the markdown between the START and END lines, nothing before or after it.
 
 START
-> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, prose colors, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.
+> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.
 
 # prismantis
 

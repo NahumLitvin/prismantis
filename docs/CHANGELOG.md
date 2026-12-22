@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.56.2] - 2026-12-22
+
+Picture thumbnails in tool rows, a session note that stays on in Codex, and OpenCode charts that fit beside the sidebar.
+
+### Fixed
+
+- Pictures Claude reads, and screenshots a tool returns, show as thumbnails under the finished tool row again, and a click enlarges one. This works in fullscreen Ghostty, kitty and iTerm2 on Claude Code 2.1.353 or later ([#757](https://github.com/NahumLitvin/prismantis/pull/757)).
+- With `toolOutput` set to `quiet`, a shell command that returns a picture no longer prints its raw bytes ([#757](https://github.com/NahumLitvin/prismantis/pull/757)).
+- In Codex, an update no longer turns off the session note, unless it changes the Codex plugin itself. Codex asks you to trust the hook one more time after this update, and `codex exec` sends no note until you do. The install is about 200 KB instead of the whole repo ([#753](https://github.com/NahumLitvin/prismantis/pull/753)).
+- The Codex session note names the mermaid syntax Codex draws, so fewer diagrams print as source ([#753](https://github.com/NahumLitvin/prismantis/pull/753)).
+- In OpenCode, a chart fits the reply column instead of being cut off by the session sidebar, and draws again when you resize the terminal or open or close the sidebar. One that cannot fit shows its source until there is room ([#752](https://github.com/NahumLitvin/prismantis/pull/752)).
+- The OpenCode README says how to update. Adding a new version keeps the old one, and OpenCode goes on using the old one ([#752](https://github.com/NahumLitvin/prismantis/pull/752)).
+
 ## [0.56.1] - 2026-12-22
 
 Flowcharts with node ids in any script.
