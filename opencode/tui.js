@@ -185,6 +185,7 @@ var EDITOR_LINKS_FROM = [2, 1, 294];
 var CLICKABLE_MARKS_FROM = [2, 1, 295];
 var MONO_TEXT_FROM = [2, 1, 299];
 var TOOL_PICTURES_FROM = [2, 1, 353];
+var FRESH_FILES_FROM = [2, 1, 333];
 var releaseFrom = (from) => (base) => {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(base ?? "");
   if (!m) return false;
@@ -197,6 +198,7 @@ var takesEditorLinks = releaseFrom(EDITOR_LINKS_FROM);
 var takesClickableMarks = releaseFrom(CLICKABLE_MARKS_FROM);
 var takesMonoText = releaseFrom(MONO_TEXT_FROM);
 var drawsToolPictures = releaseFrom(TOOL_PICTURES_FROM);
+var createsFreshFiles = releaseFrom(FRESH_FILES_FROM);
 var LOOSE_PATH = new RegExp(String.raw`(?<![\p{L}\p{N}_/\\.:~@+-])(?:${DRIVE_PATH.source}|${NAME}(?:\/${NAME})*\/(?:${NAME})?|${PART}(?:\.${PART})+)(?![\p{L}\p{N}_/\\@+-]|\.[\p{L}\p{N}])`, "gu");
 var KEPT_CHARS = 1e6;
 var keptTotals = /* @__PURE__ */ new WeakMap();
@@ -4730,9 +4732,10 @@ var INLINE_TAG = /<\/?(?:b|i|u|s|em|strong|del|code|small|sub|sup|span|mark)\b[^
 var fitted = /* @__PURE__ */ new Map();
 var artWidths = /* @__PURE__ */ new Map();
 var artWidth = (art2) => remember(artWidths, art2, () => Math.max(...art2.split("\n").map(width)));
+var tooLong = (source) => source.length > MAX_CHARS || source.split("\n").length > MAX_LINES;
 var mermaidArt = (source, ascii, columns2, pieColors, aspect = 2) => remember(fitted, `${ascii}:${columns2}:${pieColors}:${aspect}:${source}`, () => {
   source = source.replace(INLINE_TAG, "");
-  if (source.length > MAX_CHARS || source.split("\n").length > MAX_LINES) return null;
+  if (tooLong(source)) return null;
   const own = OWN[kindOf(source).toLowerCase()];
   if (own) return own(labelEntities(source, false), ascii, columns2, pieColors, aspect);
   const fits = (art3) => art3 === null || artWidth(art3) <= columns2 - 2;

@@ -627,7 +627,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | \`/prismantis\` | This screen |
 | \`/prismantis theme <name>\` | Switch theme on the spot (\`/prismantis <name>\` works too), \`random\` for a new dark one now and each time the mod loads |
 | \`/prismantis copy\` | Copy the last reply, or \`copy code\` for its last code block |
-| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
 | \`/config\` | Edit any option |
 
 > [!NOTE]
@@ -645,6 +645,12 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 2. Light: ${themes.filter((t) => /latte|light|dawn/.test(t)).join(", ")}
 3. Plain
    - mono
+
+On macOS, set \`themeLight\` to a light theme and it draws while the system is in light mode, with \`theme\` for dark mode:
+
+\`\`\`json
+{ "theme": "catppuccin-mocha", "themeLight": "catppuccin-latte" }
+\`\`\`
 
 In the desktop app, set \`desktopColors\` to \`match\` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+). \`backdrop\` draws a \`still\` gradient, a moving \`grid\` or a drifting \`glow\` behind the conversation there.
 
@@ -821,7 +827,7 @@ Set \`proseStyle\` in \`/config\` to \`shaped\`, \`clauses\` or \`highlight\` to
 
 ### Your prompts
 
-Scroll up: what you typed sits on the right under \`You \u2B24\` and Claude's replies on the left under \`\u2B24 Claude\`, each in a bubble of its own, like a chat app. \`promptStyle\` switches to \`framed\`, \`wide\`, \`bar\`, \`chevron\` or \`off\` in \`/config\`, which also brings back the dot before Claude's replies; \`replyStyle\` picks \`solid\`, \`framed\` or \`off\` for Claude's side, \`promptAlign\` set to \`left\` moves your bubble to the left under \`\u2B24 You\`, \`promptWidth\` set to \`full\` stretches it across the whole width, \`promptTextAlign\` set to \`right\` lines up each line of it on the right, and \`bubbleLabels\` draws both labels with a \`small\` dot or turns them \`off\`. Set \`clock\` to \`24h\` or \`12h\` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set \`messageNav\` in \`/config\` and fullscreen draws \`\u25B2\` and \`\u25BC\` at the right end of the band above the prompt: \`\u25B2\` scrolls back to the message before the one at the top of the screen, yours or Claude's, and \`\u25BC\` on to the next; ctrl+x tab focuses them, and \`k\` and \`j\` press them.
+Scroll up: what you typed sits on the right under \`You \u2B24\` and Claude's replies on the left under \`\u2B24 Claude\`, each in a bubble of its own, like a chat app. \`promptStyle\` switches to \`framed\`, \`wide\`, \`bar\`, \`chevron\` or \`off\` in \`/config\`, which also brings back the dot before Claude's replies; \`replyStyle\` picks \`solid\`, \`framed\` or \`off\` for Claude's side, \`promptAlign\` set to \`left\` moves your bubble to the left under \`\u2B24 You\`, \`promptWidth\` set to \`full\` stretches it across the whole width, \`promptTextAlign\` set to \`right\` lines up each line of it on the right, and \`bubbleLabels\` draws both labels with a \`small\` dot or turns them \`off\`. Set \`clock\` to \`24h\` or \`12h\` and each prompt shows when you sent it, and each turn's last line when it finished; \`clockPosition\` set to \`below\` moves a prompt's time under its bubble. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set \`messageNav\` in \`/config\` and fullscreen draws \`\u25B2\` and \`\u25BC\` at the right end of the band above the prompt: \`\u25B2\` scrolls back to the message before the one at the top of the screen, yours or Claude's, and \`\u25BC\` on to the next; ctrl+x tab focuses them, and \`k\` and \`j\` press them.
 
 ### Tool rows
 
@@ -1073,7 +1079,7 @@ gitGraph
     merge develop id: "release" tag: "v1.1"
 \`\`\`
 
-A diagram wider than the terminal stays source, with a dim line saying why:
+A diagram wider than the terminal stays source, with a dim line saying why. Set \`diagramOpen\` in \`/config\` and on macOS that line and every drawn diagram get a \`\u2922 open\` button that opens the whole diagram in your browser:
 
 \`\`\`mermaid
 flowchart TD
@@ -1156,6 +1162,7 @@ var setupSteps = (themes) => [
   { name: "prompt-width", key: "promptWidth", title: "Prompt width", note: "How wide your prompts draw with `promptStyle: bubble` or `framed`. `fit` keeps them as wide as their longest line, at most three quarters of the window. `full` draws them across the whole width with the same fill, frame and label, so each prompt marks where a turn starts when you scroll back.", options: ["fit", "full"], sample: "" },
   { name: "prompt-text", key: "promptTextAlign", title: "Prompt text side", note: "Which side each line of your prompt lines up on inside a `bubble` or `framed` prompt. `left` starts every line at the left edge, as Claude Code writes it. `right` ends every line at the right edge, so a short line under a long one sits against the side the prompt is on instead of floating in the middle, which shows most with a frame color that matches the background.", options: ["left", "right"], sample: "" },
   { name: "clock", key: "clock", title: "Times", note: "Whether your prompts show when you sent them and the line that closes each turn when it finished. A time from another day gets its date.", options: ["off", "24h", "12h"], sample: "" },
+  { name: "prompt-time", key: "clockPosition", title: "Prompt time position", note: "Where a `bubble` or `framed` prompt shows the time you sent it. `inside` puts it in the bubble, before your text. `below` puts it under the bubble, on the side the prompt sits on, like a chat app, so your text gets the whole bubble. Needs `clock` on.", options: ["inside", "below"], sample: "" },
   { name: "pies", key: "pieStyle", title: "Pie charts", note: "How mermaid `pie` charts draw. `round` draws a smooth picture in kitty and Ghostty and text elsewhere, and falls back to bars in ascii mode, with more slices than the theme has distinct colors (mono always) or in a narrow terminal.", options: ["round", "bars"], sample: '```mermaid\npie title Time per reply stage\n    "Draw" : 9\n    "Paint" : 5\n    "Parse" : 3\n```' },
   { name: "status-matrix", key: "statusMatrix", title: "Status matrix", note: "How the status cells of a table draw: the column whose cells are things like \u2713, passed, failed or pending. `off` keeps tables as written. `color` draws them in theme colors, `summary` adds a count line under the table, and `group` also reorders rows by status and draws a heavy rule where the status changes.", options: ["color", "summary", "group", "off"], sample: "| Suite | Cases | Result |\n|:------|------:|:-------|\n| Unit | 412 | \u2713 |\n| Propagation | 88 | failed |\n| Smoke | 24 | pending |" },
   { name: "test-report", key: "testMatrix", title: "Test report", note: "What a table of test results reports: a status column of things like \u2713 or failed next to durations like 120 ms. `off` keeps tables as written. `report` draws a line under the table with the share of the run that passed, a count of every other kind of result and the time all of it took.", options: ["report", "off"], sample: "| Check | Time | Result |\n|:------|-----:|:-------|\n| parse | 120 ms | \u2713 |\n| draw | 4 s | \u2713 |\n| scan | 130 ms | failed |\n| typeset | 2.6 s | pending |" },
