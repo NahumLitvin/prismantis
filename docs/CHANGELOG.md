@@ -2,6 +2,39 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.56.0] - 2026-12-22
+
+A backdrop for the desktop app, thinking in tool rows, images in iTerm2, a new light theme, and desktop tables that wrap.
+
+### Added
+
+- `backdrop`, `off` by default: draws a backdrop behind the conversation in the desktop and mobile apps. `still` is a gradient in the theme's colors, `grid` a faint grid that moves slowly, and `glow` two soft lights that drift. Motion stops when the system asks for reduced motion. It has a step in `/prismantis setup` ([#740](https://github.com/NahumLitvin/prismantis/pull/740)).
+- `thinkingStyle`, `native` by default: `summary` draws each thought folded into a tool row as one dimmed `∴ <first sentence> · Thought for Ns` line that opens on a click, and `full` draws the whole thought. It needs `toolRows`, and has a step in `/prismantis setup`. Thanks @Nanako0129 ([#735](https://github.com/NahumLitvin/prismantis/pull/735)).
+- Images in iTerm2 3.5 or later in fullscreen: a Markdown image on a line of its own draws as a picture, as in kitty and Ghostty, and so does LaTeX math when `latex` is on. Round pie charts stay text there. Thanks @AndrePersson ([#733](https://github.com/NahumLitvin/prismantis/pull/733)).
+- `bailu-light`, a light theme: dark ink on warm rice paper with a vermilion accent. Thanks @hllqkb ([#701](https://github.com/NahumLitvin/prismantis/pull/701)).
+- `promptTextAlign`, `left` by default: `right` lines up each line of a `bubble` or `framed` prompt on its right edge. It has a step in `/prismantis setup`. Thanks @hllqkb ([#703](https://github.com/NahumLitvin/prismantis/pull/703)).
+
+### Changed
+
+- Bars in an `xychart-beta` chart end in eighths of a row, so 96 and 100 no longer draw at the same height. Bars below zero and ASCII charts keep half steps. Thanks @minh-ht for the report and the worked example ([#743](https://github.com/NahumLitvin/prismantis/pull/743)).
+- In the desktop app a figure draws as one picture in the theme's colors, at one text size for all figures. A figure wider than the reply shrinks to fit ([#693](https://github.com/NahumLitvin/prismantis/pull/693)).
+- A bare link ends at the first Chinese, Japanese or Korean character that follows a word, so `https://example.com/x看看` opens `/x`. A character right after `/`, `=` or `#` stays in the link, as in `https://zh.wikipedia.org/wiki/臺灣`. A mixed part such as `/wiki/ABC公司` needs `<address>` or a named link. Thanks @yebei199 for the report and the analysis ([#742](https://github.com/NahumLitvin/prismantis/pull/742)).
+- With `namedFileLinks` on, a link to a file under the session's folder draws as its name alone, like one under your home folder. Thanks @tomerbr1 ([#724](https://github.com/NahumLitvin/prismantis/pull/724)).
+
+### Fixed
+
+- In the desktop app, a table cell, paragraph or list item made of short Chinese, Japanese or Korean pieces or several `code` pieces wraps instead of running past the edge. Thanks @YuHanChen04, @inphic and @mariaalexissales for the reports ([#741](https://github.com/NahumLitvin/prismantis/pull/741)).
+- A turn with only thinking shows Claude Code's `Thought for Ns` row instead of an empty `●`. Thanks @Nanako0129 ([#735](https://github.com/NahumLitvin/prismantis/pull/735)).
+- Links in uppercase and underlined headings and in every table header are clickable again. Thanks @tomerbr1 for the report ([#737](https://github.com/NahumLitvin/prismantis/pull/737)).
+- On Windows Terminal and iTerm, a Hebrew or Arabic reply no longer shows its direction marks as `<U+200F>` and `<U+200E>` tags. Thanks @tomerbr1 ([#726](https://github.com/NahumLitvin/prismantis/pull/726), [#727](https://github.com/NahumLitvin/prismantis/pull/727)).
+- A flowchart or sequence diagram with Thai labels, joined emoji like `👨‍👩‍👧` or rare CJK letters draws closed boxes and straight lines. Thanks @SL33PiNg ([#730](https://github.com/NahumLitvin/prismantis/pull/730)).
+- With `proseStyle: shaped`, the words inside a file path no longer take the name color. Thanks @Boring206 ([#728](https://github.com/NahumLitvin/prismantis/pull/728)).
+- A local image draws once its file appears, and draws again when the file changes, with no `/reload`. Thanks @AndrePersson ([#734](https://github.com/NahumLitvin/prismantis/pull/734)).
+- With `surfaces: terminal`, prompts carry no drawing hints for the desktop app when none is attached. Thanks @aav-sg for the report ([#738](https://github.com/NahumLitvin/prismantis/pull/738)).
+- A WezTerm multiplexer pane hides the `html` and `png` copy buttons, which wrote to the remote machine's clipboard. `md` and `art` stay. Thanks @guillaumejay for the report ([#739](https://github.com/NahumLitvin/prismantis/pull/739)).
+- Resuming a long session outside fullscreen leaves 1 extra copy of its end in the scrollback, down from as many as 10: messages that draw at the same time now appear together. The troubleshooting page says why 1 stays and how fullscreen avoids it. Thanks @Nanako0129 and @EnDriash for the reports ([#745](https://github.com/NahumLitvin/prismantis/pull/745)).
+- On older Claude Code versions such as 2.1.287, a reply with a link that has characters outside ASCII is drawn by prismantis again. The link is encoded for the click and looks the same ([#746](https://github.com/NahumLitvin/prismantis/pull/746)).
+
 ## [0.55.1] - 2026-12-14
 
 Tree-style tool rows stay inside the window.

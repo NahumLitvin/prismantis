@@ -54,7 +54,7 @@ Then `/prismantis setup` picks a theme and the five main styles from drawn sampl
 <details>
 <summary><strong>All 19 themes</strong>, thirteen dark and six light</summary>
 
-![The same reply in all 18 color themes, thirteen dark and five light: a tip box, a task list, a flowchart and a bar chart](docs/themes.png)
+![The same reply in all 19 color themes, thirteen dark and six light: a tip box, a task list, a flowchart and a bar chart](docs/themes.png)
 
 </details>
 
