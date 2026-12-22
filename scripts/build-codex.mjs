@@ -27,7 +27,7 @@ const cc = await import(`data:text/javascript;base64,${Buffer.from(bundled.outpu
 const CODEX = [
   'This session runs in OpenAI Codex, not Claude Code. The notes after this paragraph are what prismantis tells Claude in Claude Code; follow them with these Codex differences.',
   'Codex draws markdown tables, headings, lists, links and fenced code itself, and mermaid only for flowchart, sequenceDiagram, stateDiagram-v2, classDiagram and erDiagram. Any other mermaid kind prints as source, so draw it as a figure instead.',
-  'Codex also prints a diagram as source when it is wider than the terminal or a label, message or note holds ; or quotes or HTML: use flowchart TD past 4 steps, at most 4 nodes side by side, labels under 20 characters, and sequence diagrams with at most 4 one-word participants and messages under 16 characters.',
+  'Codex also prints a diagram as source when it is wider than the terminal or uses syntax Codex does not draw. In a flowchart use only [box], {decision} and ([stadium]) nodes, at most 16, with no classDef, class, style or click, no subgraph inside a subgraph and no HTML but <br>; in a sequence diagram put no ; in a message. Use flowchart TD past 4 steps, at most 4 nodes side by side, labels under 20 characters, and sequence diagrams with at most 4 one-word participants and messages under 16 characters.',
   'A figure block prints as written in a plain code block, so leave out the {role:text} color markup. There are no copy buttons and GitHub alerts draw as plain quotes.',
 ].join(' ')
 
@@ -81,7 +81,7 @@ const write = (path, text) => {
 
 write('hint.md', `${CODEX}\n\n${cc.HINT}\n\n${cc.FIGURE_HINT}\n`)
 write('hooks.json', `${JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'cat "$PLUGIN_ROOT/hint.md"', commandWindows: 'type "%PLUGIN_ROOT%\\hint.md"' }] }] } }, null, 2)}\n`)
-const DEMO_NOTE = '> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, prose colors, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.'
+const DEMO_NOTE = '> This is the Claude Code demo. In Codex, copy buttons, tool rows, diff cards, alert boxes, heading styles, figures and charts are not drawn yet: see codex/README.md in the prismantis repo.'
 write('skills/prismantis/SKILL.md', skill('prismantis', 'Show the prismantis demo. Use when the user runs $prismantis or asks what prismantis is or does.',
   `Reply with exactly the markdown between the START and END lines, nothing before or after it.\n\nSTART\n${DEMO_NOTE}\n${cc.showcaseText(cc.PRESET_NAMES)}END\n`))
 for (const name of cc.PRESET_NAMES) write(`skills/prismantis-themes/themes/prismantis-${name}.tmTheme`, tmTheme(`prismantis-${name}`, cc.PRESETS[name]))
