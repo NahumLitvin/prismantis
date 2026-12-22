@@ -836,7 +836,7 @@ const withPromptCopy = ($: EngineInterface, el: ReturnType<EngineInterface['ui']
 
 const THEME_ARGS = [...PRESET_NAMES, 'random']
 
-type Picked = { theme: string; light?: string; isLight: boolean; look?: Promise<string | undefined>; options: PluginOptions; latex: LatexSession }
+type Picked = { theme: string; light?: string; isLight: boolean; look?: Promise<string | undefined>; reads: number; options: PluginOptions; latex: LatexSession }
 
 const drawnTheme = (picked: Picked): string => (picked.isLight && picked.light) || picked.theme
 
@@ -907,9 +907,10 @@ const redrawTheme = async ($: EngineInterface, picked: Picked): Promise<void> =>
 const readLook = async ($: EngineInterface, picked: Picked): Promise<string | undefined> => {
   const home = await $.env.get('HOME').catch(() => undefined)
   const file = home ? lookFile(home) : undefined
+  const read = ++picked.reads
   const isDark = file ? await $.fs.read(file).then(isDarkLook, () => undefined) : undefined
   const isLight = isDark === false
-  if (isLight !== picked.isLight) {
+  if (read === picked.reads && isLight !== picked.isLight) {
     picked.isLight = isLight
     await redrawTheme($, picked)
   }
@@ -1345,7 +1346,7 @@ export const register: Register = (on, options) => {
   let pane: number | undefined
   const latex: LatexSession = { style, color: ratexColor(style.theme.diagramText ?? style.theme.codeText ?? '#808080'), pending: new Set(), wanted: new Set(), batch: [], queue: Promise.resolve() }
   const light = pickLightTheme(options.themeLight)
-  const picked: Picked = { theme: firstTheme, ...(light ? { light } : {}), isLight: false, options, latex }
+  const picked: Picked = { theme: firstTheme, ...(light ? { light } : {}), isLight: false, reads: 0, options, latex }
   const probes: Probes = {}
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
   const gate: Gate = { drawing: 0 }
