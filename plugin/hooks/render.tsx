@@ -49,11 +49,13 @@ const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
 const hasLink = (nodes: Inline[]): boolean => nodes.some(n => n.kind === 'link' || ('children' in n && hasLink(n.children)))
 
 const headerRuns = (nodes: Inline[]): Inline[] =>
-  nodes.flatMap(n => (n.kind === 'footnote' ? [n] : 'children' in n ? headerRuns(n.children) : [{ kind: 'text' as const, text: n.text }]))
+  nodes.flatMap(n => (n.kind === 'footnote' || n.kind === 'link' ? [n] : 'children' in n ? headerRuns(n.children) : [{ kind: 'text' as const, text: n.text }]))
     .reduce<Inline[]>((out, n) => {
       const last = out[out.length - 1]
       return n.kind === 'text' && last?.kind === 'text' ? [...out.slice(0, -1), { kind: 'text', text: last.text + n.text }] : [...out, n]
     }, [])
+
+const flatRuns = (el: ElementTable, style: Style, runs: Inline[], key: string) => (hasLink(runs) ? renderInline(el, style, headerRuns(runs), key) : inlineText(runs))
 
 const HTTP_LINKS_FROM = [2, 1, 289]
 const EDITOR_LINKS_FROM = [2, 1, 294]
@@ -1186,9 +1188,9 @@ const stackedTable = (el: ElementTable, style: Style, block: TableBlock, columns
   const t = style.theme
   const { labelW, room } = stackedPlan(block.header, columns)
   const separators = style.tableStyle !== 'minimal' && block.rows.length > 0
-  const label = (labels: Inline[][], i: number): RenderElement => {
-    if (!style.gridFace) return <Text bold color={t.tableHeader}>{labels[i] ? inlineText(padTo(labels[i]!, labelW)) : ' '.repeat(labelW)}</Text>
-    return <Box width={drawnCells(style, labelW)} flexShrink={0}><Text bold color={t.tableHeader}>{labels[i] ? inlineText(labels[i]!) : ''}</Text></Box>
+  const label = (labels: Inline[][], i: number, k: string): RenderElement => {
+    if (!style.gridFace) return <Text bold color={t.tableHeader}>{labels[i] ? flatRuns(el, style, padTo(labels[i]!, labelW), k) : ' '.repeat(labelW)}</Text>
+    return <Box width={drawnCells(style, labelW)} flexShrink={0}><Text bold color={t.tableHeader}>{labels[i] ? flatRuns(el, style, labels[i]!, k) : ''}</Text></Box>
   }
   const separator = (i: number): RenderElement => {
     if (!style.gridFace) return <Text key={`${key}.s${i}`} color={t.tableRule} dimColor={!t.tableRule}>{'─'.repeat(columns)}</Text>
@@ -1200,7 +1202,7 @@ const stackedTable = (el: ElementTable, style: Style, block: TableBlock, columns
   }
   const pairLine = (labels: Inline[][], values: Inline[][], c: number, i: number, k: string): RenderElement => (
     <Box key={`${k}.${c}.${i}`} flexDirection="row">
-      {label(labels, i)}
+      {label(labels, i, `${k}.${c}.h${i}`)}
       <Text>
         {' '}
         {values[i] ? pressInline(el, style, values[i]!, room, `${k}.${c}.v${i}`, tip) ?? renderInline(el, style, values[i]!, `${k}.${c}.v${i}`) : ''}
@@ -1407,7 +1409,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
           <Box key={`${k}.${c}`} {...tableColumn(style, w, shares[c]!, words[c]!)} {...laidCell(style, box)} justifyContent={side}>
             {pressInline(el, style, runs, w, `${k}.${c}.p`, tip, face, { justifyContent: side })
               ?? (isHeader
-                ? <Text bold color={t.tableHeader}>{runs.some(n => n.kind === 'footnote') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
+                ? <Text bold color={t.tableHeader}>{runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
                 : mirror && inlineText(content).trim() === '' ? <Text>{' '.repeat(w)}</Text>
                 : <Text {...face}>{renderInline(el, style, content, `${k}.${c}`, numberFace)}</Text>)}
           </Box>
@@ -1420,7 +1422,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
 
   const wrappedRow = (cells: Inline[][], k: string, isHeader: boolean, at?: number) => {
     if (style.gridFace) return [row(cells, k, isHeader, laidWall(el, style), at)]
-    if (!isHeader && cells.some(hasLink)) return [row(cells, k, isHeader, clipped(Math.max(1, ...widths.map((w, c) => mostLines(shown(cells[c]!), w)))), at)]
+    if (cells.some(hasLink)) return [row(cells, k, isHeader, clipped(Math.max(1, ...widths.map((w, c) => mostLines(shown(cells[c]!), w)))), at)]
     const wrapped = widths.map((w, c) => {
       const content = cells[c]!
       if (natural[c]! <= w && !inlineText(content).includes('\n')) return [content]
@@ -1479,9 +1481,9 @@ const drawHeading = (el: ElementTable, style: Style, block: Extract<Block, { kin
   const label = inlineText(inline)
   switch (style.headingStyle) {
     case 'uppercase':
-      return <Text key={key} bold color={color}>{block.level === 1 ? label.toUpperCase() : label}</Text>
+      return <Text key={key} bold color={color}>{flatRuns(el, style, block.level === 1 ? headerRuns(inline).map(n => ('text' in n ? { ...n, text: n.text.toUpperCase() } : n)) : inline, key)}</Text>
     case 'underline':
-      return <Text key={key} bold underline={block.level <= 2} color={color}>{label}</Text>
+      return <Text key={key} bold underline={block.level <= 2} color={color}>{flatRuns(el, style, inline, key)}</Text>
     case 'banner':
       if (block.level === 1) return <Box key={key} alignSelf="flex-start" borderStyle="bold" borderColor={color} paddingX={1}><Text bold color={color}>{renderInline(el, style, inline, key)}</Text></Box>
       return block.level === 2
