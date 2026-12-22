@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import { claudeAt } from './claude-version'
-import { clipboardEnv, recordToasts, startSession } from './clipboard-env'
+import { clipboardEnv, recordToasts, runResult, startSession } from './clipboard-env'
 
 const mount = {
   plugin: 'prismantis',
@@ -35,11 +35,10 @@ const recordOpens = (on: On, { present = false, isSet = true, code = 0, stderr =
     seen.writes.push({ path: e.path, text: e.text, ifVersion: e.ifVersion })
     return { value: { isSet, version: 1 } }
   })
-  on('process.spawn', async function* (_, e) {
+  on('process.run', (_, e) => {
     seen.steps.push('open')
     seen.argv.push(e.argv)
-    if (stderr) yield { stream: 'stderr' as const, text: stderr }
-    return { value: { code, signal: null } }
+    return runResult(code, stderr)
   })
   return seen
 }
@@ -151,5 +150,34 @@ test('a diagram drawn only with shortened labels, from a source over the size ca
   const ui = await $.ui.mount({ ...mount, props: { text: `\`\`\`mermaid\nflowchart TD\n  A -->|${'long label '.repeat(800)}| B\n\`\`\``, isFirstOfReply: true } })
   expect((await ui.findAll({ type: 'Button' })).map(button => button.props.label)).toContain('⧉ art')
   expect(await openKeys(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('an opener that never exits does not block the next ⤢ open', { options: opening }, async ($, on) => {
+  claudeAt(on, '2.1.333')
+  clipboardEnv(on, 'macos', { TMPDIR: '/private/tmp/x' })
+  const toasts = recordToasts(on)
+  let calls = 0
+  on('fs.remove', () => ({ value: undefined }))
+  on('fs.write', () => ({ value: { isSet: true, version: 1 } }))
+  on('process.spawn', async function* () {
+    if (!calls++) await new Promise(() => undefined)
+    return { value: { code: 0, signal: null } }
+  })
+  on('process.run', () => (calls++ ? runResult(0) : { deny: 'timed out' }))
+  await startSession($, on)
+  const ui = await $.ui.mount({ ...mount, props: { text: wide, isFirstOfReply: true } })
+  void ui.press({ key: 'open0' })
+  await ui.press({ key: 'open0' })
+  expect(toasts.at(-1)).toBe('Opened diagram')
+  await ui.unmount()
+})
+
+test('the button row wraps in a narrow window instead of drawing over the diagram', { options: { ...opening, copyButtonStyle: 'inline' } }, async ($, on) => {
+  claudeAt(on, '2.1.333')
+  clipboardEnv(on, 'macos')
+  await startSession($, on)
+  const ui = await $.ui.mount({ ...mount, viewport: { columns: 40, rows: 40 }, props: { text: figures, isFirstOfReply: true } })
+  expect((await ui.find({ key: 'copies1' }))!.props.flexWrap).toBe('wrap')
   await ui.unmount()
 })

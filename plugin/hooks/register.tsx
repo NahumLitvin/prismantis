@@ -753,11 +753,8 @@ const copyNow = async ($: EngineInterface, style: Style, content: string, surfac
 }
 
 const runOpener = async ($: EngineInterface, path: string): Promise<string | null> => {
-  const opener = $.process.spawn({ argv: ['/usr/bin/open', path] })
-  let said = ''
-  for await (const { stream, text } of opener) if (stream === 'stderr') said += text
-  const { code, signal } = await opener.result
-  return code === 0 ? null : said.trim() || `open exited ${code ?? signal}`
+  const { exitCode, stderr } = await $.process.run(['/usr/bin/open', path])
+  return exitCode === 0 ? null : stderr.trim() || `open exited ${exitCode}`
 }
 
 const opens = { queue: Promise.resolve() as Promise<unknown> }
