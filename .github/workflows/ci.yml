@@ -67,7 +67,7 @@ jobs:
       - name: Codex marketplace pins the same release
         run: test "$(jq -r '.plugins[0].source | .ref // (.url | capture("/download/(?<tag>v[^/]+)/").tag)' .claude-plugin/marketplace.json)" = "$(jq -r '.plugins[0].source.ref' .agents/plugins/marketplace.json)"
       - name: Codex files match their Claude Code source on a release
-        run: git ls-remote --exit-code --tags origin "refs/tags/v$(jq -r .version plugin/.claude-plugin/plugin.json)" >/dev/null || { npm --prefix scripts run build:codex && test -z "$(git status --porcelain codex opencode antigravity .codex-plugin .agents)"; }
+        run: git ls-remote --exit-code --tags origin "refs/tags/v$(jq -r .version plugin/.claude-plugin/plugin.json)" >/dev/null || { npm --prefix scripts run build:codex && test -z "$(git status --porcelain codex opencode antigravity .agents)"; }
       - name: The four surfaces agree
         run: npm --prefix scripts run compat:check
       - name: Render snapshots match
@@ -81,6 +81,16 @@ jobs:
           size=$(cat plugin/hooks/vendor/*.js | wc -c)
           echo "vendor bytes: $size"
           test "$size" -lt 300000
+      - name: The Codex version moves only when its bundle changes
+        run: |
+          release() { jq --arg v "$1" '.version = $v' plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin.json" && cp "$RUNNER_TEMP/plugin.json" plugin/.claude-plugin/plugin.json && npm --prefix scripts run build:codex; }
+          npm --prefix scripts run build:codex
+          cp -R codex "$RUNNER_TEMP/codex"
+          release 998.0.0
+          diff -r codex "$RUNNER_TEMP/codex"
+          echo >> codex/hint.md
+          release 999.0.0
+          test "$(jq -r .version codex/.codex-plugin/plugin.json)" = 999.0.0
 
   clipboard:
     timeout-minutes: 5

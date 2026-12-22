@@ -48,7 +48,9 @@ const opencodeThemes = readdirSync(join(root, 'opencode/themes')).map(name => na
 const shared = noteTail(read('codex/hint.md'))
 
 check('every surface names the plugin version', () => {
-  for (const file of ['.codex-plugin/plugin.json', 'opencode/package.json', 'antigravity/plugin.json']) same(json(file).version, version, file)
+  for (const file of ['opencode/package.json', 'antigravity/plugin.json']) same(json(file).version, version, file)
+  const codex = json('codex/.codex-plugin/plugin.json').version
+  if (codex.localeCompare(version, undefined, { numeric: true }) > 0) throw new Error(`codex/.codex-plugin/plugin.json: ${codex} is newer than ${version}`)
   const agents = json('.agents/plugins/marketplace.json').plugins[0]
   same(agents.version, version, '.agents/plugins/marketplace.json version')
   same(read('opencode/README.md').match(/#(v\d+\.\d+\.\d+)::path:opencode/)?.[1], `v${version}`, 'opencode/README.md install pin')
@@ -56,8 +58,10 @@ check('every surface names the plugin version', () => {
 })
 
 check('every port points at the files it ships', () => {
-  const codex = json('.codex-plugin/plugin.json')
-  for (const file of [codex.hooks, codex.skills, 'codex/hint.md', 'codex/skills/prismantis/SKILL.md', 'codex/skills/prismantis-themes/SKILL.md']) if (!here(file)) throw new Error(`.codex-plugin points at no ${file}`)
+  const codex = json('codex/.codex-plugin/plugin.json')
+  const hook = json('codex/hooks.json').hooks.SessionStart[0].hooks[0]
+  const notes = [hook.command.match(/^cat "\$PLUGIN_ROOT\/(.+)"$/)?.[1], hook.commandWindows.match(/^type "%PLUGIN_ROOT%\\(.+)"$/)?.[1].replaceAll('\\', '/')]
+  for (const file of [codex.hooks, codex.skills, ...notes, 'skills/prismantis/SKILL.md', 'skills/prismantis-themes/SKILL.md']) if (!file || !here(`codex/${file}`)) throw new Error(`the Codex bundle has no ${file}`)
   for (const file of ['server.js', 'tui.js']) if (!here(`opencode/${file}`)) throw new Error(`opencode/package.json points at no ${file}`)
   same(json('opencode/package.json').exports['.'], './server.js', 'opencode/package.json exports')
   const agy = json('antigravity/plugin.json')
@@ -75,7 +79,7 @@ check('OpenCode themes have a Codex twin in the same color', () => {
 })
 
 check('every theme count in the port text matches its folder', () => {
-  same(Number(json('.codex-plugin/plugin.json').description.match(/(\d+) prismantis syntax themes/)?.[1]), codexThemes.length, 'Codex manifest')
+  same(Number(json('codex/.codex-plugin/plugin.json').description.match(/(\d+) prismantis syntax themes/)?.[1]), codexThemes.length, 'Codex manifest')
   same(Number(read('codex/skills/prismantis-themes/SKILL.md').match(/(\d+) of them/)?.[1]), codexThemes.length, 'Codex skill')
   same(Number(read('codex/README.md').match(/ships the (\d+) prismantis themes/)?.[1]), codexThemes.length, 'Codex README')
   same(Number(read('opencode/README.md').match(/ships (\d+) prismantis themes/)?.[1]), opencodeThemes.length, 'OpenCode README')
