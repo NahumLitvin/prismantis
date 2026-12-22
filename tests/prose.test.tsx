@@ -148,6 +148,12 @@ test('words inside a file path keep the plain color', async () => {
   }
 })
 
+test('a quote that holds a file path keeps its quote color', async () => {
+  for (const quote of ['"Read /tmp/Notes.md carefully"', '"C:\\Users\\Ada\\Sync.ps1"']) {
+    expect(tokenizeProse(`Then run ${quote} today.`, 'shaped', 0, true).spans).toContainEqual({ kind: 'quote', text: quote })
+  }
+})
+
 test('consecutive unstyled words merge into single runs to keep node count low', async () => {
   const plainSentence = 'The quick brown fox jumps over the lazy dog near the quiet river bank every single morning.'
   const { spans } = tokenizeProse(plainSentence, 'shaped', 0, true)

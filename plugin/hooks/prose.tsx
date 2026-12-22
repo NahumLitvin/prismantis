@@ -220,7 +220,7 @@ const tokenizeChunk = (text: string, startOfSentence: boolean, out: ProseSpan[])
   let at = 0
   for (const m of text.matchAll(TOKEN_RE)) {
     const idx = m.index
-    if (paths.some(p => idx < p.end && idx + m[0].length > p.start)) continue
+    if (!m.groups!.quote && paths.some(p => idx < p.end && idx + m[0].length > p.start)) continue
     const kind = matchKind(m.groups!, text.slice(0, idx), startOfSentence)
     if (kind === 'plain') continue
     if (idx > at) pushSpan(out, 'plain', text.slice(at, idx))
