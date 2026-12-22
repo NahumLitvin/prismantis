@@ -24,6 +24,8 @@ import { desktopLook } from './desktop'
 import { textRows } from './layout'
 import type { Style } from './theme'
 import { RANDOM_THEMES, pickTheme, resolveStyle } from './theme'
+import type { ApiMessage, GroupThinking, NormMessage, ThinkingIndex, ThinkingStyle, ThinkingToggle } from './thinking'
+import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, thinkingForGroup, thinkingTextKey } from './thinking'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
@@ -85,8 +87,199 @@ const setupLand = atom({ plugin: 'prismantis', key: 'setupLand' } as const, '')
 const foundPaths = atom({ plugin: 'prismantis', key: 'foundPaths' } as const, [])
 const awaiting = atom({ plugin: 'prismantis', key: 'awaiting' } as const, [] as { key: string; at: number }[])
 const blink = atom({ plugin: 'prismantis', key: 'blink' } as const, false)
+const thinkingRev = atom({ plugin: 'prismantis', key: 'thinkingRev' } as const, 0)
 const BLINK_MS = 500
 const HELD_TURNS = 2
+const MAX_THINKING_DURATIONS = 500
+const THINKING_MESSAGES_LIMIT = 2000
+
+type ThinkingStore = {
+  index: ThinkingIndex
+  loaded: boolean
+  busy: boolean
+  queued: boolean
+  epoch: number
+  seenGroups: Set<string>
+  seenAssistants: Set<string>
+  checkedIds: Set<string>
+  durations: Map<string, number>
+}
+
+const newThinkingStore = (): ThinkingStore => ({
+  index: EMPTY_THINKING_INDEX,
+  loaded: false,
+  busy: false,
+  queued: false,
+  epoch: 0,
+  seenGroups: new Set(),
+  seenAssistants: new Set(),
+  checkedIds: new Set(),
+  durations: new Map(),
+})
+
+const resetThinkingStore = (store: ThinkingStore, clearDurations = false) => {
+  store.epoch++
+  store.index = EMPTY_THINKING_INDEX
+  store.loaded = false
+  store.seenGroups.clear()
+  store.seenAssistants.clear()
+  store.checkedIds.clear()
+  if (clearDurations) store.durations.clear()
+}
+
+const recordThinkingDuration = (store: ThinkingStore, text: string, durationMs: number) => {
+  const key = thinkingTextKey(text)
+  if (!key || durationMs <= 0) return
+  store.durations.delete(key)
+  store.durations.set(key, durationMs)
+  if (store.durations.size > MAX_THINKING_DURATIONS) store.durations.delete(store.durations.keys().next().value!)
+}
+
+const bumpThinking = ($: EngineInterface) => {
+  $.clock.after(0, () => void persist($, () => update($, thinkingRev, n => n + 1)).catch(() => undefined))
+}
+
+const scheduleThinkingRefresh = ($: EngineInterface, store: ThinkingStore) => {
+  if (store.busy) {
+    store.queued = true
+    return
+  }
+  store.busy = true
+  store.queued = false
+  $.clock.after(0, () => void refreshThinking($, store).catch(() => { store.busy = false }))
+}
+
+const readNormMessages = ($: EngineInterface): Promise<NormMessage[] | null> =>
+  ($.session.messages as (args?: Record<string, unknown>) => Promise<unknown>)({ last: THINKING_MESSAGES_LIMIT })
+    .catch(() => $.session.messages())
+    .then(rows => (Array.isArray(rows) ? (rows as NormMessage[]) : null), () => null)
+
+const readApiMessages = ($: EngineInterface): Promise<ApiMessage[] | null> =>
+  $.session.messages({ as: 'api' }).then(rows => (Array.isArray(rows) ? (rows as ApiMessage[]) : null), () => null)
+
+const refreshThinking = async ($: EngineInterface, store: ThinkingStore) => {
+  const epoch = store.epoch
+  const [normList, apiList] = await Promise.all([readNormMessages($), readApiMessages($)])
+  if (epoch !== store.epoch) {
+    store.busy = false
+    if (store.queued) scheduleThinkingRefresh($, store)
+    return
+  }
+  if (!normList || !apiList) {
+    store.busy = false
+    store.checkedIds.clear()
+    if (store.queued) scheduleThinkingRefresh($, store)
+    return
+  }
+  store.index = buildThinkingIndex(normList, apiList)
+  store.loaded = true
+  store.busy = false
+  await persist($, () => update($, thinkingRev, n => n + 1)).catch(() => undefined)
+  if (store.queued) scheduleThinkingRefresh($, store)
+}
+
+const thinkingToggle = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, open: readonly string[], faces: boolean): ThinkingToggle => (id, folded, label, face) => {
+  const toggled = open.includes(id)
+  const onPress = () => update($, unfolded, ids => (toggled ? ids.filter(x => x !== id) : [...ids, id].slice(-500)))
+  if (!faces) {
+    return (
+      <el.Box key={`${id}.box`} flexDirection="column">
+        {face}
+        <el.Button key={id} plain label={folded ? 'expand' : 'collapse'} onPress={onPress} />
+      </el.Box>
+    )
+  }
+  return <el.Button key={id} plain label={label} onPress={onPress}>{face}</el.Button>
+}
+
+const noteSeenUuid = ($: EngineInterface, seen: Set<string>, store: ThinkingStore, uuid: string) => {
+  if (!uuid || seen.has(uuid)) return
+  seen.add(uuid)
+  if (seen.size > 2000) seen.delete(seen.keys().next().value!)
+  if (store.loaded && store.index.byUuid.has(uuid)) bumpThinking($)
+}
+
+const groupThinking = async ($: EngineInterface, e: RenderInput<'ToolGroup'>, style: Style, store: ThinkingStore): Promise<GroupThinking> => {
+  if (style.thinkingStyle === 'native') return { before: [], after: [] }
+  await read($, thinkingRev)
+  const startUuid = groupUuidOf(e.requestId)
+  const callIds = e.props.calls.map(call => call.tool_use_id).filter((id): id is string => typeof id === 'string')
+  noteSeenUuid($, store.seenGroups, store, startUuid)
+  const missing = !store.loaded || (startUuid ? !store.index.byUuid.has(startUuid) : callIds.some(id => !store.index.byToolId.has(id)))
+  const checkKey = `${e.requestId}:${callIds.length}`
+  if (missing && !store.checkedIds.has(checkKey)) {
+    store.checkedIds.add(checkKey)
+    if (store.checkedIds.size > 500) store.checkedIds.delete(store.checkedIds.keys().next().value!)
+    scheduleThinkingRefresh($, store)
+  }
+  return thinkingForGroup(store.index, e.requestId, callIds, store.seenAssistants, store.seenGroups, store.durations)
+}
+
+type LiveThinkingBlock = { start: number; text: string }
+
+const flushLiveThinking = async ($: EngineInterface, live: Map<number, LiveThinkingBlock>, store: ThinkingStore): Promise<number> => {
+  const now = await $.clock.now()
+  for (const block of live.values()) recordThinkingDuration(store, block.text, now - block.start)
+  live.clear()
+  return now
+}
+
+type ThinkingStepTracker = { live: Map<number, LiveThinkingBlock>; stepStart: number; activeIndex: number | null; hadThinking: boolean }
+
+const trackThinkingChunk = async ($: EngineInterface, tracker: ThinkingStepTracker, chunk: { kind: string; index?: number; text?: string }, store: ThinkingStore) => {
+  if (chunk.kind === 'thinking' && typeof chunk.index === 'number' && typeof chunk.text === 'string') {
+    if (tracker.activeIndex !== null && tracker.activeIndex !== chunk.index && tracker.live.size > 0) {
+      tracker.stepStart = await flushLiveThinking($, tracker.live, store)
+    }
+    const existing = tracker.live.get(chunk.index)
+    if (existing) existing.text += chunk.text
+    else tracker.live.set(chunk.index, { start: tracker.stepStart, text: chunk.text })
+    tracker.activeIndex = chunk.index
+    tracker.hadThinking = true
+    return
+  }
+  if (tracker.live.size > 0 && chunk.kind !== 'engine') {
+    tracker.stepStart = await flushLiveThinking($, tracker.live, store)
+    tracker.activeIndex = null
+  }
+}
+
+const finishThinkingStep = async ($: EngineInterface, tracker: ThinkingStepTracker, store: ThinkingStore) => {
+  if (tracker.live.size > 0) await flushLiveThinking($, tracker.live, store)
+  if (!tracker.hadThinking) return
+  store.checkedIds.clear()
+  scheduleThinkingRefresh($, store)
+}
+
+const wrapGroupThinking = async (
+  $: EngineInterface,
+  el: ReturnType<EngineInterface['ui']['resolve']>,
+  style: Style,
+  thoughts: GroupThinking,
+  marks: boolean,
+  columns: number,
+  inner?: RenderElement,
+): Promise<RenderElement> => {
+  const open = await read($, unfolded)
+  const toggle = thinkingToggle($, el, open, marks)
+  const before = renderThinkingList(el, thoughts.before, style.thinkingStyle, open, toggle, columns)
+  if (!inner) return before.length === 1 ? before[0]! : <el.Box flexDirection="column">{before}</el.Box>
+  const after = renderThinkingList(el, thoughts.after, style.thinkingStyle, open, toggle, columns)
+  return (
+    <el.Box flexDirection="column">
+      {before}
+      {inner}
+      {after}
+    </el.Box>
+  )
+}
+
+const noteGroupCalls = (calls: RenderInput<'ToolGroup'>['props']['calls'], quiet: boolean, noteCommand: (id: string | undefined, tool: string, input: unknown) => void) => {
+  for (const call of calls) {
+    noteCommand(call.tool_use_id, call.tool, call.input)
+    if (quiet && call.tool_use_id && isReadOnlyCall(call.tool, call.input)) rememberCall(readOnlyCalls, call.tool_use_id)
+  }
+}
 type Blinker = { timer?: ReturnType<EngineInterface['clock']['every']>; tools: number; ready: Set<string>; held: Map<string, number> }
 const stopBlink = (blinker: Blinker) => {
   blinker.timer?.cancel()
@@ -917,6 +1110,13 @@ const setupKeyboardPane = ($: EngineInterface, v: SetupView, focused: string, ra
   )
 }
 
+const thinkingSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, value: string, id: string, columns: number): RenderElement[] => {
+  const pick = (value === 'summary' || value === 'full' || value === 'native' ? value : style.thinkingStyle) as ThinkingStyle
+  if (pick === 'native') return [<el.Box key={id}><el.Text dimColor>Thought for 4s (ctrl+o to expand)</el.Text></el.Box>]
+  const sample = { id: `${id}-sample`, text: 'Checking the retry budget before changing the backoff.\nThe 3rd attempt should stop at 800ms.', durationMs: 4000 }
+  return renderThinkingList(el, [sample], pick, [], (key, _folded, _label, face) => <el.Box key={key}>{face}</el.Box>, columns)
+}
+
 const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, base: Style, options: PluginOptions, found: NonNullable<ReturnType<typeof findSetup>>, columns: number): RenderElement[] => {
   const key = setupSteps(PRESET_NAMES)[found.at]!.key
   const md = (style: Style, text: string, id: string) => <el.Box key={id} flexDirection="column" rowGap={1}>{drawMarkdown($, el, style, parse(text, { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns)}</el.Box>
@@ -924,6 +1124,7 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
   const samples: Partial<Record<SetupStep['key'], (style: Style, value: string, id: string) => RenderElement[]>> = {
     promptStyle: (style, value, id) => promptSample(el, style, value, id, columns),
     toolStyle: (style, _, id) => [md({ ...style, narration: style.toolStyle === 'tree-bold' }, 'Reading the config.', `${id}s`), <el.Box key={id}>{renderToolRow(el, style, { tool: 'Read', input: { file_path: 'src/config.ts' }, isRunning: false, isErrored: false, isInterrupted: false }, columns)}</el.Box>],
+    thinkingStyle: (style, value, id) => thinkingSample(el, style, value, id, columns),
     toolOutput: (style, value, id) => toolOutputSample(el, style, value, id, columns),
     diffStyle: (style, _, id) => diffSample(el, style, id, columns),
     shellEdits: (style, _, id) => shellEditsSample(el, style, id, columns),
@@ -1080,6 +1281,10 @@ const navBand = ($: EngineInterface, e: RenderInput<'AbovePrompt', 'terminal'>, 
   )
 }
 
+const rememberGroupExpanded = (calls: readonly { tool_use_id?: string }[], expandedCalls: Set<string>) => {
+  for (const call of calls) if (call.tool_use_id) rememberCall(expandedCalls, call.tool_use_id, 500)
+}
+
 export const register: Register = (on, options) => {
   on('engine.create', async (_$, e, next) => ({ ...(await next(e)), prismantis: { markdown: async () => undefined } }))
   if (options.enabled === false) return
@@ -1134,20 +1339,26 @@ export const register: Register = (on, options) => {
   if (style.planStyle !== 'off') on('ui.render', { component: 'ToolResult', ...here }, async ($, e, next) => (await planRow($, e, style, { probes, latex, pathChecks, surfaced: forSurface })) ?? next(e))
   let firstEdit: string | undefined
   const runs: Runs = { watch: { running: new Set(), done: new Set(), dropped: new Set() }, blinker, checks: pathChecks, style }
+  const thinking = newThinkingStore()
   const toolRowsOn = options.toolRows !== false
   on('ui.render', { component: 'ToolGroup', ...here }, async ($, e, next) => {
-    watchRuns($, runs, e.props.calls.map(call => ({ ...call, isRunning: e.props.isActive && call.isRunning })))
+    if (e.props.calls.length > 0) watchRuns($, runs, e.props.calls.map(call => ({ ...call, isRunning: e.props.isActive && call.isRunning })))
     if (!toolRowsOn) return next(e)
-    await locate($, style)
-    for (const call of e.props.calls) noteCommand(call.tool_use_id, call.tool, call.input)
-    if (quiet) for (const call of e.props.calls) if (call.tool_use_id && isReadOnlyCall(call.tool, call.input)) rememberCall(readOnlyCalls, call.tool_use_id)
     if (e.props.isExpanded) {
-      for (const call of e.props.calls) if (call.tool_use_id) rememberCall(expandedCalls, call.tool_use_id, 500)
+      rememberGroupExpanded(e.props.calls, expandedCalls)
       return next(e)
     }
-    const dotDark = await darkDot($, style, groupRunning(e.props))
-    const drawn = forSurface(style, e, await linkReach($, probes, style))
-    return renderToolGroup($.ui.resolve(e), { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    const reach = await linkReach($, probes, style)
+    const thoughts = await groupThinking($, e, style, thinking)
+    const el = $.ui.resolve(e)
+    const drawn = forSurface(style, e, reach)
+    const columns = columnsOf(e.viewport, drawn)
+    const hasThoughts = thoughts.before.length > 0 || thoughts.after.length > 0
+    if (e.props.calls.length === 0) return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns) : next(e)
+    await locate($, style)
+    noteGroupCalls(e.props.calls, quiet, noteCommand)
+    const inner = renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark: await darkDot($, style, groupRunning(e.props)) }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns, inner) : inner
   })
   on('ui.render', { component: 'ToolUse', ...here }, async ($, e, next) => {
     watchRuns($, runs, [e.props])
@@ -1273,21 +1484,30 @@ export const register: Register = (on, options) => {
   })
   on('turn.step', async function* ($, e, next) {
     let asked = style.unreadPrompts && e.agentId === undefined ? [...blinker.ready] : undefined
+    const tracker: ThinkingStepTracker | null = toolRowsOn && style.thinkingStyle !== 'native' && e.agentId === undefined
+      ? { live: new Map<number, LiveThinkingBlock>(), stepStart: await $.clock.now(), activeIndex: null, hadThinking: false }
+      : null
     for await (const chunk of next(e)) {
       if (asked) await markRead($, asked, blinker)
       asked = undefined
+      if (tracker) await trackThinkingChunk($, tracker, chunk, thinking)
       yield chunk
     }
+    if (tracker) await finishThinkingStep($, tracker, thinking)
   })
 
   on('session.compact', async (_, e, next) => {
     const result = await next(e)
-    if (e.agentId === undefined && e.trigger !== 'precompute' && !('skip' in (result ?? {}))) hintSession = {}
+    if (e.agentId === undefined && e.trigger !== 'precompute' && !('skip' in (result ?? {}))) {
+      hintSession = {}
+      resetThinkingStore(thinking)
+    }
     return result
   })
 
   on('session.end', async (_, e, next) => {
     hintSession = {}
+    resetThinkingStore(thinking, true)
     return next(e)
   })
 
@@ -1392,6 +1612,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'AssistantMessage', ...here }, async ($, e, next) => {
+    if (toolRowsOn && style.thinkingStyle !== 'native') noteSeenUuid($, thinking.seenAssistants, thinking, e.requestId)
     if (e.surface === 'terminal' && e.viewport?.columns) pane = e.viewport.columns
     const blocks = parseCached(e.props.text)
     if (blocks.length === 0) return next(e)

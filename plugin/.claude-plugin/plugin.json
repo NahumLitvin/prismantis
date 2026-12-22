@@ -253,6 +253,13 @@
       "default": "chat",
       "options": ["chat", "tree-dim", "tree-bold", "classic"]
     },
+    "thinkingStyle": {
+      "type": "string",
+      "title": "Thinking display",
+      "description": "How Claude's thinking draws alongside tool groups. native (the default): leave thinking to Claude Code's built-in display. summary: one dimmed italic line (∴ first sentence · Thought for Ns) that expands on click. full: expanded thinking text that collapses on click. Needs toolRows on.",
+      "default": "native",
+      "options": ["native", "summary", "full"]
+    },
     "runningDot": {
       "type": "string",
       "title": "Running tool dot",
