@@ -28,7 +28,7 @@ Programs and launchers stay plain text, so a click never runs one: ./install.sh,
 
 Obsidian links that open a note open on click, like [a note](obsidian://open?vault=notes&file=todo), while one that writes, like [a new note](obsidian://new?vault=notes&name=x&content=y), and other app links like [diagnostics](ms-msdt:/id) stay text.
 
-With \`namedFileLinks\` on, a link to a file under your home folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
+With \`namedFileLinks\` on, a link to a file under your home or project folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
 
 With \`slackTeams\` set, a Slack message link like [the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100) opens in the Slack app.
 
