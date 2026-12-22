@@ -7,6 +7,7 @@ import { fitImage, imageFile } from '../hooks/latex'
 import { parse } from '../hooks/markdown'
 import { diagramPalette, PIE_ROW_PX } from '../hooks/mermaid'
 import { PRESETS } from '../hooks/presets'
+import { claudeAt } from './claude-version'
 import { startSession } from './clipboard-env'
 
 const PNG_160x80 = 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABQAQAAAAC2JkOZAAAAFklEQVR42mNgGAWjYBSMglEwCgYeAAAGkAAB8Q2GVgAAAABJRU5ErkJggg=='
@@ -396,4 +397,83 @@ test('a quoted pie title draws without its quotes, on the pie line or its own li
   for (const source of ['pie title "Punchy\'s kills"\n  "shells" : 3\n  "crabs" : 1', 'pie showData\n  title "Punchy\'s kills"\n  "shells" : 3\n  "crabs" : 1']) {
     expect(pieText(source, false, 80)!.text.split('\n')[0]).toBe("Punchy's kills")
   }
+})
+
+const PICTURE_TERMINAL = { ...KITTY, FORCE_HYPERLINK: '0' }
+const IMAGE_BLOCK = { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: PNG_160x80 } }
+const groupCall = (tool: string, input: unknown, output: unknown, isErrored = false) => ({ tool_use_id: `p-${tool}`, tool, input, isRunning: false, isErrored, isInterrupted: false, output })
+const PICTURE_CALLS = {
+  'a Read': groupCall('Read', { file_path: '/work/blue.png' }, { type: 'image', file: { base64: PNG_160x80, type: 'image/png' } }),
+  'an MCP screenshot': groupCall('mcp__browser__screenshot', { tab: 1 }, [{ type: 'text', text: 'Took it' }, IMAGE_BLOCK]),
+  'an MCP result object': groupCall('mcp__browser__screenshot', { tab: 1 }, { content: [IMAGE_BLOCK] }),
+  'a shell command': groupCall('Bash', { command: 'python3 plot.py' }, { stdout: `data:image/png;base64,${PNG_160x80}`, stderr: '', interrupted: false, isImage: true }),
+}
+const TEXT_CALL = groupCall('Read', { file_path: '/work/a.txt' }, { type: 'text', file: { content: 'type: image' } })
+const pictureGroup = (calls: ReturnType<typeof groupCall>[], more: { isFullscreen?: boolean; isActive?: boolean; surface?: 'terminal' | 'desktop' } = {}) => ({
+  plugin: 'prismantis',
+  component: 'ToolGroup' as const,
+  props: { calls, isActive: more.isActive ?? false, isExpanded: false },
+  viewport: { columns: 100, rows: 40, isFullscreen: more.isFullscreen ?? true },
+  surface: more.surface ?? 'terminal' as const,
+})
+const hostDraws = (on: On, base = '2.1.354') => {
+  claudeAt(on, base)
+  on('ui.render', { component: 'ToolGroup' }, () => ({ type: 'engine' as const, ref: 0 }))
+}
+const drawnGroup = async (ui: { drawn: () => Promise<unknown> }) => JSON.stringify(await ui.drawn())
+
+for (const [name, call] of Object.entries(PICTURE_CALLS)) for (const isActive of [false, true]) test(`${name} that holds a picture keeps Claude Code's thumbnails under its ${isActive ? 'running' : 'finished'} row`, async ($, on) => {
+  mock.env(on, PICTURE_TERMINAL)
+  hostDraws(on)
+  const ui = await $.ui.mount(pictureGroup([TEXT_CALL, call], { isActive }))
+  const drawn = await drawnGroup(ui)
+  expect(drawn.match(/"type":"engine"/g)).toHaveLength(1)
+  expect(drawn).toMatch(/Read \d files?/)
+  expect(drawn).toContain('"marginRight":-500')
+  expect(drawn).not.toContain('"position":"absolute"')
+  await ui.unmount()
+})
+
+for (const [name, env, base, more] of [
+  ['Claude Code 2.1.352', PICTURE_TERMINAL, '2.1.352', {}],
+  ['the main screen', PICTURE_TERMINAL, '2.1.354', { isFullscreen: false }],
+  ['tmux', { ...PICTURE_TERMINAL, TMUX: '/tmp/tmux-1' }, '2.1.354', {}],
+  ['a terminal with no pictures', { TERM: 'xterm-256color', HOME: '/home/me' }, '2.1.354', {}],
+  ['the desktop app', PICTURE_TERMINAL, '2.1.354', { surface: 'desktop' as const }],
+] as const) test(`a group with a picture draws only its row in ${name}`, async ($, on) => {
+  mock.env(on, env)
+  hostDraws(on, base)
+  const ui = await $.ui.mount(pictureGroup([PICTURE_CALLS['a Read']], more))
+  const drawn = await drawnGroup(ui)
+  expect(drawn).not.toContain('"type":"engine"')
+  expect(drawn).toContain('blue.png')
+  await ui.unmount()
+})
+
+test('a group with no picture, or one another mod draws, keeps only its row', async ($, on) => {
+  mock.env(on, PICTURE_TERMINAL)
+  claudeAt(on, '2.1.354')
+  on('ui.render', { component: 'ToolGroup' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>another mod</Text>
+  })
+  for (const call of [TEXT_CALL, PICTURE_CALLS['a Read']]) {
+    const ui = await $.ui.mount(pictureGroup([call]))
+    const drawn = await drawnGroup(ui)
+    expect(drawn).not.toContain('another mod')
+    expect(drawn).not.toContain('column-reverse')
+    await ui.unmount()
+  }
+})
+
+for (const toolOutput of ['quiet', 'rows'] as const) test(`toolOutput ${toolOutput} keeps the thumbnails between the row and a failure, and never prints a picture's bytes`, { options: { toolOutput } }, async ($, on) => {
+  mock.env(on, PICTURE_TERMINAL)
+  hostDraws(on)
+  const failed = groupCall('Read', { file_path: '/work/gone.png' }, 'Error: File does not exist.', true)
+  const ui = await $.ui.mount(pictureGroup([failed, PICTURE_CALLS['a shell command']]))
+  const drawn = await drawnGroup(ui)
+  expect(drawn.indexOf('"type":"engine"')).toBeGreaterThan(-1)
+  expect(drawn.indexOf('File does not exist.')).toBeGreaterThan(drawn.indexOf('"type":"engine"'))
+  expect(drawn).not.toContain('data:image')
+  await ui.unmount()
 })

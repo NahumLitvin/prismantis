@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -532,6 +532,12 @@ const imagesOn = async ($: EngineInterface, probes: Probes, { surface, viewport 
   return support === 'fullscreen' ? viewport?.isFullscreen !== false : support
 }
 
+const hostPictures = async ($: EngineInterface, probes: Probes, reach: LinkReach, e: RenderInput<'ToolGroup'>, next: () => Promise<RenderElement>): Promise<RenderElement | undefined> => {
+  if (!reach.pictures || e.viewport?.isFullscreen !== true || !e.props.calls.some(call => holdsImage(call.output)) || !(await imagesOn($, probes, e))) return undefined
+  const drawn = await next()
+  return drawn.type === 'engine' ? drawn : undefined
+}
+
 const picturesOf = async ($: EngineInterface, style: Style, probes: Probes, drawing: Drawing, blocks: Block[]): Promise<Map<number, Picture>> => {
   const images = [...blocks.entries()].flatMap(([i, block]) => {
     const image = imageOf(block)
@@ -561,7 +567,7 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
   return await $.env.get('WAYLAND_DISPLAY') || await $.env.get('DISPLAY') ? 'linux' : null
 }
 
-type LinkReach = { http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
+type LinkReach = { pictures: boolean; http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
 type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
@@ -590,7 +596,7 @@ const readLinkReach = async ($: EngineInterface, style: Style): Promise<LinkReac
   if (http) await locate($, style)
   const files = http && !(await overSsh($).catch(() => true)) ? await fileRootOf($).catch(() => 'file://') : null
   const hyperlinks = drawsHyperlinks(await terminalEnv($).catch(() => ({})))
-  return { http, editor: takesEditorLinks(base), marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
+  return { pictures: drawsToolPictures(base), http, editor: takesEditorLinks(base), marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
 }
 
 const linkReach = async ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => {
@@ -1357,7 +1363,7 @@ export const register: Register = (on, options) => {
     if (e.props.calls.length === 0) return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns) : next(e)
     await locate($, style)
     noteGroupCalls(e.props.calls, quiet, noteCommand)
-    const inner = renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark: await darkDot($, style, groupRunning(e.props)) }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    const inner = renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark: await darkDot($, style, groupRunning(e.props)) }, e.props.calls, e.props.isActive, e.viewport?.columns, await hostPictures($, probes, reach, e, () => next(e)))
     return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns, inner) : inner
   })
   on('ui.render', { component: 'ToolUse', ...here }, async ($, e, next) => {

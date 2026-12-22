@@ -61,6 +61,7 @@ const HTTP_LINKS_FROM = [2, 1, 289]
 const EDITOR_LINKS_FROM = [2, 1, 294]
 const CLICKABLE_MARKS_FROM = [2, 1, 295]
 const MONO_TEXT_FROM = [2, 1, 299]
+const TOOL_PICTURES_FROM = [2, 1, 353]
 
 const releaseFrom = (from: readonly number[]) => (base?: string): boolean => {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(base ?? '')
@@ -77,6 +78,8 @@ export const takesEditorLinks = releaseFrom(EDITOR_LINKS_FROM)
 export const takesClickableMarks = releaseFrom(CLICKABLE_MARKS_FROM)
 
 export const takesMonoText = releaseFrom(MONO_TEXT_FROM)
+
+export const drawsToolPictures = releaseFrom(TOOL_PICTURES_FROM)
 
 export const asciiHref = (href: string): string => {
   if (!/[^\x20-\x7e]/.test(href)) return href
@@ -2133,6 +2136,24 @@ const toolLayout = (el: ElementTable, style: Style, columns: number, label: stri
     </Box>
   )
 }
+
+export const holdsImage = (output: unknown): boolean => {
+  if (Array.isArray(output)) return output.some(holdsImage)
+  if (output === null || typeof output !== 'object') return false
+  const { type, isImage, content } = output as { type?: unknown; isImage?: unknown; content?: unknown }
+  return type === 'image' || isImage === true || holdsImage(content)
+}
+
+const COUNT_LINE_ROOM = 500
+
+const overCountLine = ({ Box, Text }: ElementTable, columns: number, row: RenderElement, engine: RenderElement | undefined): RenderElement =>
+  engine ? (
+    <Box flexDirection="column-reverse">
+      <Box marginRight={-COUNT_LINE_ROOM}>{engine}</Box>
+      <Box marginBottom={-2}><Text>{' '.repeat(columns)}</Text></Box>
+      <Box marginBottom={-1} width={columns}>{row}</Box>
+    </Box>
+  ) : row
 
 type Places = Pick<Style, 'cwd' | 'home'>
 
@@ -4320,10 +4341,10 @@ export const groupSummary = (calls: readonly { tool: string }[]): string => {
 
 const quietResults = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[]): RenderElement[] => {
   const isShell = (c: ToolRow) => c.tool === 'Bash' || c.tool === 'PowerShell'
-  return calls.flatMap((c, i) => (c.isErrored || c.output === undefined || !isShell(c) || isReadOnlyCall(c.tool, c.input) ? [] : [<el.Box key={`o${i}`}>{renderShellResult(el, style, c.output)}</el.Box>]))
+  return calls.flatMap((c, i) => (c.isErrored || c.output === undefined || !isShell(c) || isReadOnlyCall(c.tool, c.input) || holdsImage(c.output) ? [] : [<el.Box key={`o${i}`}>{renderShellResult(el, style, c.output)}</el.Box>]))
 }
 
-const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns: number): RenderElement => {
+const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns: number, engine?: RenderElement): RenderElement => {
   const t = style.theme
   const failed = calls.filter(c => c.isErrored)
   const running = isActive && calls.some(c => c.isRunning)
@@ -4332,9 +4353,9 @@ const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow
   const label = labels.map(pieceText).join(' · ')
   const reasons = failed.map((c, i) => renderFailure(el, style, c.output, `r${i}`)).filter((r): r is RenderElement => r !== undefined)
   const results = style.toolOutput === 'rows' ? [] : quietResults(el, style, calls)
-  const row = toolLayout(el, style, columns, label, dot, running, (
+  const row = overCountLine(el, columns, toolLayout(el, style, columns, label, dot, running, (
     <el.Text wrap="truncate-end" dimColor={toolDim(style)}>{drawPieces(el, style, labels.flatMap((l, i) => (i ? [{ text: ' · ' }, ...l] : l)))}</el.Text>
-  ))
+  )), engine)
   if (!reasons.length && !results.length) return row
   return (
     <el.Box flexDirection="column">
@@ -4345,8 +4366,8 @@ const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow
   )
 }
 
-export const renderToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns = DEFAULT_COLUMNS): RenderElement => {
-  if (style.toolOutput !== 'full') return quietToolGroup(el, style, calls, isActive, columns)
+export const renderToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns = DEFAULT_COLUMNS, engine?: RenderElement): RenderElement => {
+  if (style.toolOutput !== 'full') return quietToolGroup(el, style, calls, isActive, columns, engine)
   const { Text } = el
   const t = style.theme
   const failed = calls.filter(c => c.isErrored).length
@@ -4357,13 +4378,13 @@ export const renderToolGroup = (el: ElementTable, style: Style, calls: readonly 
   const lastTarget = lastFound.target?.split('\n')[0]
   const summary = groupSummary(calls)
   const label = `${summary}${failed ? ` · ${failed} failed` : ""}${lastTarget ? ` · last: ${lastTarget}` : ""}`
-  return toolLayout(el, style, columns, label, dot, running, (
+  return overCountLine(el, columns, toolLayout(el, style, columns, label, dot, running, (
       <Text wrap="truncate-end" dimColor={toolDim(style)}>
         <Text bold={!toolDim(style)} dimColor={toolDim(style)}>{summary}</Text>
         {failed ? <Text color={t.codeFlag}>{` · ${failed} failed`}</Text> : null}
         {lastTarget ? <Text dimColor>{drawPieces(el, style, [{ text: ' · last: ' }, { text: lastTarget, path: toolPath(last?.tool, lastFound.path) }])}</Text> : null}
       </Text>
-  ))
+  )), engine)
 }
 
 export const formatDuration = (ms: number): string => {
