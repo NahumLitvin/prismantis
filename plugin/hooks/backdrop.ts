@@ -39,7 +39,8 @@ const INK = 0.35
 export const colorsBehind = (kind: Exclude<Backdrop, 'off'>, look: DesktopLook): string[] => {
   if (kind === 'still') return stillStops(look)
   const { surface, ground, accent, second } = inks(look)
-  return [accent, second].map(ink => tint(tint(ground, ink, INK), surface, GLASS_OPACITY)!)
+  const lit = [tint(ground, accent, INK)!, tint(ground, second, INK)!]
+  return [...lit, tint(lit[0], second, INK)!].map(color => tint(color, surface, GLASS_OPACITY)!)
 }
 
 export const colorsOver = (kind: Backdrop, look: DesktopLook): DesktopLook['colors'] => {

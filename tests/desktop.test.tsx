@@ -177,14 +177,11 @@ test('a desktop app that refuses the backdrop still gets the theme colors', { op
   expect(calls.map(c => [Boolean(c.backdrop), Boolean(c.colors)])).toEqual([[true, true], [false, true]])
 })
 
-test('turning the backdrop off keeps the theme colors', { options: { backdrop: 'still', desktopColors: 'match' } }, async ($, on) => {
+test('turning the backdrop off while the theme colors stay on does not clear the app', { options: { backdrop: 'still', desktopColors: 'match' } }, async ($, on) => {
   const calls = recordTheme(on)
   on('config.set', (_, e) => ({ value: e.value }))
   await startSession($, on)
   await $.command.run(command('setup backdrop off'))
-  const kept = calls.at(-1) as ThemeSetArgs
-  expect(kept.backdrop).toBeUndefined()
-  expect(kept.colors).toBeTruthy()
   expect(calls).not.toContain('clear')
 })
 

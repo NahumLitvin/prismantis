@@ -3578,6 +3578,13 @@ test('/prismantis setup walks the essential steps, then more styles, saves each 
   expect(setupText(setupParts(PRESET_NAMES, 7))).toContain('`tree-bold` or `classic`')
 })
 
+test('a Claude Code with no desktop theme starts and switches themes with the desktop options on', { options: { desktopColors: 'match', backdrop: 'glow' } }, async ($, on) => {
+  mock.env(on, {})
+  on('config.set', (_, e) => ({ value: e.value }))
+  await startSession($, on)
+  expect((await setupRun($, 'theme nord')).text).toBe('Theme set to nord.')
+})
+
 test('/prismantis setup more in a session with no terminal walks the more styles in the transcript from their first step', async ($, on) => {
   paneStandIn(on, [], ['desktop'])
   expect((await setupRun($, 'setup more')).text).toBe(setupText(setupParts(PRESET_NAMES, 6)))

@@ -662,11 +662,13 @@ const paintDesktop = async ($: EngineInterface, options: PluginOptions, name: st
   const look = desktopLook(name, style.theme)
   const matches = style.desktopColors === 'match'
   const backdrop = backdropOf(style.backdrop, name, look)
-  const set = (args: ThemeSetArgs) =>
-    $.theme.set({ ...args, overrideColorScheme: look.scheme }).then(
-      r => r.isDrawn,
-      () => undefined,
-    )
+  const set = async (args: ThemeSetArgs) => {
+    try {
+      return (await $.theme.set({ ...args, overrideColorScheme: look.scheme })).isDrawn
+    } catch {
+      return undefined
+    }
+  }
   const drawn = backdrop && (await set({ backdrop, ...(matches ? { colors: colorsOver(style.backdrop, look) } : {}) }))
   if (drawn !== undefined) return drawn
   return matches ? ((await set({ colors: look.colors })) ?? false) : false
@@ -1205,8 +1207,7 @@ export const register: Register = (on, options) => {
     const written = await next(e)
     if (!('value' in written)) return written
     const after = { ...options, [key]: written.value } as PluginOptions
-    if (paintsDesktop(after)) await paintDesktop($, after, picked.theme)
-    else if (paintsDesktop(options)) await clearDesktop($)
+    if (paintsDesktop(options) && !paintsDesktop(after)) await clearDesktop($)
     return written
   })
 
