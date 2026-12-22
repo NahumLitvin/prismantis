@@ -10,6 +10,8 @@ import type { ClipboardBackend, HelperCommand } from './clipboard'
 import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
+import type { Gate } from './gate'
+import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
@@ -345,6 +347,8 @@ const persist = ($: EngineInterface, write: () => Promise<unknown>): Promise<voi
       })
     attempt(WRITE_TRIES, WRITE_RETRY_MS)
   })
+
+const DRAW_TOGETHER_MS = 1000
 
 const firstDrawn = async ($: EngineInterface, id: string): Promise<number> => {
   const ref = { plugin: 'prismantis', key: 'drawn', id } as const
@@ -1298,6 +1302,9 @@ export const register: Register = (on, options) => {
   const picked: Picked = { theme: firstTheme, options, latex }
   const probes: Probes = {}
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
+  const gate: Gate = { drawing: 0 }
+  on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
+    e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
     const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, editorLinks: links.editor, obsidianLinks: links.editor && viewport?.isFullscreen === false, fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
     const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
