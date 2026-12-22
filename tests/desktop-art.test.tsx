@@ -93,10 +93,14 @@ for (const surface of ['terminal', 'desktop', 'vscode'] as const) test(`two diag
   await ui.unmount()
 })
 
-test('a small figure on desktop draws wider than any slot, so it fills the card instead of floating in it', async ($, on) => {
+test('figures on desktop draw at one text size, so a short one is not blown up to the width of the reply', async ($, on) => {
   claudeAt(on, '2.1.299')
-  const ui = await $.ui.mount(reply('```figure\nue1 to Karpenter\n {warn:48 left}  reverted\n```', 'desktop'))
-  const [picture] = await ui.findAll({ type: 'Svg' })
-  expect(Number(String(picture!.props.source).match(/^<svg [^>]*width="([\d.]+)"/)![1])).toBeGreaterThanOrEqual(1600)
-  await ui.unmount()
+  const sizes: number[][] = []
+  for (const line of ['a {ok:->} b', 'ue1 to Karpenter {warn:48 left} of 96, the rest reverted']) {
+    const ui = await $.ui.mount(reply(`\`\`\`figure\n${line}\n\`\`\``, 'desktop'))
+    const [, width, height, box] = String((await ui.findAll({ type: 'Svg' }))[0]!.props.source).match(/^<svg [^>]*width="([\d.]+)" height="([\d.]+)" viewBox="0 0 ([\d.]+) /)!
+    sizes.push([Number(width) / Number(box), Number(height)])
+    await ui.unmount()
+  }
+  expect(sizes).toEqual([[2.5, 60], [2.5, 60]])
 })

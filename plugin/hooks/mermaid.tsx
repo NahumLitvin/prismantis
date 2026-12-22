@@ -18,7 +18,7 @@ import { journeyText } from './journey'
 import { kanbanText } from './kanban'
 import { mindmapText } from './mindmap'
 import { quadrantText } from './quadrant'
-import { SVG_CELL_ASPECT, SVG_FILL_WIDTH, artSvg } from './svg'
+import { FIGURE_PIXELS, SVG_CELL_ASPECT, artSvg } from './svg'
 import { ARROW_HUE, BAD_HUE, GOOD_HUE, LINE_HUE, oneLine } from './textart'
 import { renderMermaidAscii, setChartSize } from './vendor/mermaid-text.js'
 
@@ -462,12 +462,12 @@ const drawnArt = (el: ElementTable, style: Style, blocks: Block[], columns: numb
 const MAX_SVG_CHARS = 131072
 const SVG_COLUMNS = 200
 
-const pictured = (el: ElementTable, style: Style, drawn: Drawn, fill?: number, only = (_: number) => true): Drawn => {
+const pictured = (el: ElementTable, style: Style, drawn: Drawn, pixels?: number, only = (_: number) => true): Drawn => {
   if (!('Svg' in el)) return drawn
   const colors = artColors(style)
   for (const [i, entry] of drawn) {
     if (!entry.element || entry.art === undefined || !only(i)) continue
-    const source = artSvg(artPicture(entry.art, colors, entry.hues?.(), true), fill)
+    const source = artSvg(artPicture(entry.art, colors, entry.hues?.(), true), pixels)
     if (source.length <= MAX_SVG_CHARS) drawn.set(i, { ...entry, scales: true, element: <el.Box key={`b${i}`} paddingLeft={2}><el.Svg source={source} alt={entry.art} /></el.Box> })
   }
   return drawn
@@ -477,5 +477,5 @@ export const drawDiagrams = (el: ElementTable, style: Style, blocks: Block[], co
   style.svgArt
     ? pictured(el, style, drawnArt(el, style, blocks, Math.max(columns, SVG_COLUMNS)))
     : style.svgFigures
-      ? pictured(el, style, drawnArt(el, style, blocks, columns), SVG_FILL_WIDTH, i => { const block = blocks[i]; return block?.kind === 'code' && isFigureLang(block.lang) })
+      ? pictured(el, style, drawnArt(el, style, blocks, columns), FIGURE_PIXELS, i => { const block = blocks[i]; return block?.kind === 'code' && isFigureLang(block.lang) })
       : drawnArt(el, style, blocks, columns)
