@@ -97,6 +97,7 @@ export type Style = {
   gridFace?: boolean
   monoFace?: boolean
   svgArt?: boolean
+  svgFigures?: boolean
   smallDot?: boolean
   httpLinks: boolean
   editorLinks: boolean

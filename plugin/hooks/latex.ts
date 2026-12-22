@@ -27,16 +27,16 @@ const ansi256 = (n: number): string => {
   return hex(gray, gray, gray)
 }
 
-export const ratexColor = (color: string): string => {
+export const ratexColor = (color: string, named = false): string => {
   const c = color.trim()
   const rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(c)
   if (rgb) return hex(...rgb.slice(1).map(Number))
   const ansi = /^ansi256\((\d+)\)$/i.exec(c)
   if (ansi) return ansi256(Number(ansi[1]))
   const name = /^(black|red|green|yellow|blue|magenta|cyan|white|gray|grey)(bright)?$/i.exec(c)
-  if (!name?.[2]) return c
+  if (!name || !(name[2] || named)) return c
   const base = name[1]!.toLowerCase()
-  return `#${ANSI16[base === 'gray' || base === 'grey' ? 8 : ANSI_NAMES.indexOf(base) + 8]}`
+  return `#${ANSI16[base === 'gray' || base === 'grey' ? 8 : ANSI_NAMES.indexOf(base) + (name[2] ? 8 : 0)]}`
 }
 
 export const CACHE_BYTES = 32 * 1024 * 1024
