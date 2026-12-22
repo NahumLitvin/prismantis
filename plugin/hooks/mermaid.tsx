@@ -213,7 +213,7 @@ const draw = (source: string, ascii: boolean, columns: number, gap = 3): string 
     try {
       if (isChart) setChartSize(size.width, size.height)
       const art = renderMermaidAscii(prepared(padded), { useAscii: ascii, colorMode: 'none', paddingX: gap, paddingY: rowsBetween(padded) }).replace(/[ \t]+$/gm, '').trimEnd().replace(/▶/g, '►').replace(/◀/g, '◄')
-      return restore(unshield(isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n')))
+      return restore(unshield(isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n'))) || null
     } catch {
       return null
     }

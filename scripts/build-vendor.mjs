@@ -277,7 +277,15 @@ const PARSER = /beautiful-mermaid\/src\/parser\.ts$/
 const NODE_ID_START = 'const NODE_PATTERNS'
 const NODE_ID_END = 'const CLASS_SHORTHAND_REGEX'
 const NODE_ID = '[\\w-]+'
-const NODE_ID_BEFORE_ARROW = '(?:\\w|-(?![-.>]))+'
+const BEYOND_ASCII = '[^\\x00-\\x7F\\s]'
+const NODE_ID_BEFORE_ARROW = `(?:\\w|${BEYOND_ASCII}|-(?![-.>]))+`
+const NAMES = [
+  ['/^classDef\\s+(\\w+)\\s', `/^classDef\\s+((?:\\w|${BEYOND_ASCII})+)\\s`],
+  ['/^class\\s+([\\w,-]+)\\s+(\\w+)$/', `/^class\\s+((?:[\\w,-]|${BEYOND_ASCII})+)\\s+((?:\\w|${BEYOND_ASCII})+)$/`],
+  ['/^style\\s+([\\w,-]+)\\s', `/^style\\s+((?:[\\w,-]|${BEYOND_ASCII})+)\\s`],
+  ['/^([\\w-]+)\\s*\\[(.+)\\]$/', `/^((?:[\\w-]|${BEYOND_ASCII})+)\\s*\\[(.+)\\]$/`],
+  ['/^:::([\\w][\\w-]*)/', `/^:::((?:\\w|${BEYOND_ASCII})(?:[\\w-]|${BEYOND_ASCII})*)/`],
+]
 const TEXT_ARROW = '(--|-\\.|==)\\s+(.+?)\\s+('
 
 const PRISM_SOURCE = /prismjs\/components\/prism-[\w-]+\.js$/
@@ -428,7 +436,11 @@ track(await build({
         const ids = src.slice(start, end)
         if (!ids.includes(NODE_ID)) throw new Error(`parser.ts node patterns no longer use ${NODE_ID}`)
         if (!src.includes(TEXT_ARROW)) throw new Error('parser.ts no longer matches a text label between arrow halves the same way')
-        const patched = src.slice(0, start) + ids.replaceAll(NODE_ID, NODE_ID_BEFORE_ARROW) + src.slice(end)
+        let patched = src.slice(0, start) + ids.replaceAll(NODE_ID, NODE_ID_BEFORE_ARROW) + src.slice(end)
+        for (const [from, to] of NAMES) {
+          if (!patched.includes(from)) throw new Error(`parser.ts no longer has "${from}"`)
+          patched = patched.replace(from, () => to)
+        }
         return { contents: patched.replace(TEXT_ARROW, TEXT_ARROW.replaceAll('\\s+', '\\s*')), loader: 'ts' }
       })
     },
