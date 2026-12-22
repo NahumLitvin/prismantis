@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.57.0] - 2026-12-22
+
+A second theme for light mode, a button that opens a diagram in your browser, and the prompt time under its bubble. All three are off until you turn them on.
+
+### Added
+
+- `themeLight`, `off` by default: names a second theme to draw while macOS is in light mode, with `theme` for dark mode. A running session switches by itself, replies already on screen included. On a computer with managed settings, or with a Team or Enterprise account, it follows when you send a prompt. While it is set, prismantis reads macOS's preferences file. Thanks @leeuweriq ([#756](https://github.com/NahumLitvin/prismantis/pull/756), [#761](https://github.com/NahumLitvin/prismantis/pull/761)).
+- `diagramOpen`, `false` by default: puts a `⤢ open` button on mermaid diagrams, also on ones too wide to draw, that opens the whole diagram as a page in your browser, with full labels and a `save svg` link. It works in a local macOS terminal on Claude Code 2.1.333 or later. A press writes the page to `$TMPDIR` and runs `/usr/bin/open`. Thanks @1nto5 ([#760](https://github.com/NahumLitvin/prismantis/pull/760), [#762](https://github.com/NahumLitvin/prismantis/pull/762)).
+- `clockPosition`, `inside` by default: `below` draws the send time under a `bubble` or `framed` prompt, so your text gets the whole bubble. It needs `clock`, and has a step in `/prismantis setup`. Thanks @OscarTernevid ([#755](https://github.com/NahumLitvin/prismantis/pull/755)).
+
+### Fixed
+
+- In a narrow window the copy buttons over a table or diagram move to a second line and no longer cover it ([#762](https://github.com/NahumLitvin/prismantis/pull/762)).
+- `/prismantis random` changes the theme's background along with its other colors ([#756](https://github.com/NahumLitvin/prismantis/pull/756)).
+
 ## [0.56.2] - 2026-12-22
 
 Picture thumbnails in tool rows, a session note that stays on in Codex, and OpenCode charts that fit beside the sidebar.
