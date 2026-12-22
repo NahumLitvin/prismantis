@@ -4352,13 +4352,13 @@ function renderVertical(chart, ch, colorMode, theme) {
     for (let bIdx = 0; bIdx < barEntries.length; bIdx++) {
       let entry = barEntries[bIdx], hexColor = seriesColors[entry.globalIdx];
       for (let i = 0; i < entry.data.length; i++) {
-        let bx = bandCenter(i) - Math.floor(groupW / 2) + bIdx * (singleBarW + 1), exact = level2(entry.data[i]), value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * 2 + 1e-9) / 2, from = Math.max(0, Math.min(base, value)), to = Math.min(plotH, Math.max(base, value));
+        let bx = bandCenter(i) - Math.floor(groupW / 2) + bIdx * (singleBarW + 1), exact = level2(entry.data[i]), step2 = ch === ASC || exact < base ? 2 : 8, value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * step2 + 1e-9) / step2, from = Math.max(0, Math.min(base, value)), to = Math.min(plotH, Math.max(base, value));
         for (let row = -1; row < plotH; row++) {
-          let low = from <= row + 0.5 + 1e-9 && to >= row + 1 - 1e-9, high = from <= row + 1 + 1e-9 && to >= row + 1.5 - 1e-9, glyph = ch === ASC ? (value < base ? high : low) && ch.bar : low && high ? ch.bar : low ? "\u2584" : high && "\u2580";
-          if (!glyph) continue;
+          let low = from <= row + 0.5 + 1e-9 && to >= row + 1 - 1e-9, high = from <= row + 1 + 1e-9 && to >= row + 1.5 - 1e-9, glyph = ch === ASC ? (value < base ? high : low) && ch.bar : low && high ? ch.bar : low ? "\u2584" : high && "\u2580", part = step2 === 8 && value > base ? Math.round((value - row - 0.5) * 8) : 8, drawn = part > 0 && part < 8 && row >= from - 0.5 - 1e-9 ? " \u2581\u2582\u2583\u2584\u2585\u2586\u2587"[part] : glyph;
+          if (!drawn) continue;
           let displayRow = plotTop + (plotH - 1 - row);
           for (let c = bx; c < bx + singleBarW; c++)
-            set(canvas2, roles, displayRow, c, glyph, "arrow", hexColors, hexColor);
+            set(canvas2, roles, displayRow, c, drawn, "arrow", hexColors, hexColor);
         }
       }
     }
@@ -4439,7 +4439,7 @@ function drawStaircaseLine(canvas2, roles, data, bandCenter, valueToRow, plotTop
     row: valueToRow(v)
   })), drawAt = (col, row, char) => {
     let displayRow = plotTop + (plotH - 1 - row);
-    displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && ![ch.bar, "\u2580", "\u2584"].includes(get(canvas2, displayRow, col)) && set(canvas2, roles, displayRow, col, char, "arrow", hexCanvas, hexColor);
+    displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && !(ch.bar + "\u2580\u2581\u2582\u2583\u2584\u2585\u2586\u2587").includes(get(canvas2, displayRow, col)) && set(canvas2, roles, displayRow, col, char, "arrow", hexCanvas, hexColor);
   };
   if (points.length === 1) {
     drawAt(points[0].col, points[0].row, ch.hLine);
@@ -4646,7 +4646,6 @@ var renderMermaidAscii = renderMermaidASCII;
 // ../plugin/hooks/mermaid.tsx
 var MAX_LINES = 80;
 var MAX_CHARS = 8e3;
-var PAD = "\uFDD0";
 var textCache = /* @__PURE__ */ new Map();
 var chartSize = (columns, source = "") => {
   const labels2 = (/^\s*x-axis\b[^[\n]*\[([^\]\n]*)\]/m.exec(source)?.[1] ?? "").split(",").map((s) => s.trim().replace(/^"|"$/g, ""));
@@ -4654,9 +4653,32 @@ var chartSize = (columns, source = "") => {
   const width2 = Math.max(24, Math.min(60, Math.max(Math.floor(columns / 6), fit4), columns - 12));
   return { width: width2, height: Math.max(8, Math.min(20, Math.round(width2 * 0.3))) };
 };
-var padWide = (source) => /^[\x00-\x7F]*$/.test(source) ? source : graphemes(source).map((g) => g.length === 1 && width(g) === 2 ? g + PAD : g).join("");
+var FIRST_STAND_IN = 13312;
+var SYNTAX_START = /^[^\w\x80-\uffff]/;
+var ASCII_ONLY = /^[\x00-\x7F]*$/;
+var padWide = (source) => {
+  if (ASCII_ONLY.test(source)) return { text: source, restore: (art2) => art2 };
+  const taken = source + labelEntities(source, false);
+  const held = /* @__PURE__ */ new Map();
+  const kept = /* @__PURE__ */ new Map();
+  let next = FIRST_STAND_IN;
+  const standIn = (g) => {
+    while (taken.includes(String.fromCharCode(next))) next++;
+    const c = String.fromCharCode(next++);
+    held.set(g, c);
+    kept.set(c, g);
+    return c;
+  };
+  const pad3 = standIn("");
+  const cell = (g) => g.length === 1 || SYNTAX_START.test(g) ? g : held.get(g) ?? standIn(g);
+  const text = graphemes(source).map((g) => {
+    const unit = cell(g);
+    return width(g) === 2 && unit.length === 1 ? unit + pad3 : unit;
+  }).join("");
+  return { text, restore: (art2) => [...art2].map((c) => kept.get(c) ?? c).join("") };
+};
 var unquoteCategories = (source) => source.replace(/^(\s*x-axis\b[^[\n]*\[)([^\]\n]*)\]/m, (_, head, items) => `${head}${items.replace(/"([^"]*)"/g, (_q, s) => s.replaceAll(",", " "))}]`);
-var BLOCK = /[█▀▄]/;
+var BLOCK = /[▀▁-█]/;
 var labelBars = (art2, source) => {
   const series = source.match(/^\s*(bar|line)\b.*$/gm) ?? [];
   const values = /^\s*bar\b[^[\n]*\[([^\]\n]*)\]/m.exec(source)?.[1]?.split(",").map((v) => v.trim());
@@ -4754,7 +4776,7 @@ var seriesOf = (colored) => {
 var seriesCache = /* @__PURE__ */ new Map();
 var chartSeries = (source, ascii, columns) => {
   if (!/^\s*xychart/.test(source) || (source.match(/^\s*(bar|line)\b/gm) ?? []).length < 2) return void 0;
-  const padded = padWide(source);
+  const padded = padWide(source).text;
   const size = chartSize(columns, padded);
   return remember(seriesCache, `${ascii}:${size.width}:${source}`, () => {
     try {
@@ -4767,14 +4789,14 @@ var chartSeries = (source, ascii, columns) => {
 };
 var draw = (source, ascii, columns, gap = 3) => {
   const isChart = /^\s*xychart/.test(source);
-  const padded = padWide(source);
+  const { text: padded, restore } = padWide(source);
   const size = chartSize(columns, isChart ? padded : "");
   const key = `${ascii}:${isChart ? size.width : 0}:${gap}:${source}`;
   return remember(textCache, key, () => {
     try {
       if (isChart) setChartSize(size.width, size.height);
       const art2 = renderMermaidAscii(prepared(padded), { useAscii: ascii, colorMode: "none", paddingX: gap, paddingY: rowsBetween(padded) }).replace(/[ \t]+$/gm, "").trimEnd().replace(/▶/g, "\u25BA").replace(/◀/g, "\u25C4");
-      return unshield((isChart ? labelBars(art2, padded) : art2.split("\n").filter((l) => !/^[\s│|]*$/.test(l)).join("\n")).replaceAll(PAD, ""));
+      return restore(unshield(isChart ? labelBars(art2, padded) : art2.split("\n").filter((l) => !/^[\s│|]*$/.test(l)).join("\n")));
     } catch {
       return null;
     }
@@ -4852,7 +4874,7 @@ var paint2 = (art2, t, series) => {
   });
   const tops = bars.map((x) => {
     const r = grid.findIndex((row) => BLOCK.test(row[x] ?? ""));
-    return r * 2 + (grid[r][x] === "\u2584" ? 1 : 0);
+    return r * 8 + Math.max(0, 8 - " \u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588".indexOf(grid[r][x])) % 8;
   });
   const single = bars.length > 1 && bars.every((x, i) => i === 0 || x - ends[i - 1] > 2);
   const barColor = (i) => single ? tops[i] === Math.min(...tops) ? t.emphasis ?? t.accent : t.quote : next(i);

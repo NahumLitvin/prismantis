@@ -1,6 +1,6 @@
 # prismantis for OpenCode
 
-OpenCode lets a plugin draw its own fenced blocks, so prismantis in OpenCode draws ```figure blocks in color and the mermaid kinds OpenCode leaves as source as ```chart blocks, gives OpenCode the same session note as Claude Code, so replies come back with tables, diagrams and figures, and ships 18 prismantis themes that color code and prose.
+OpenCode lets a plugin draw its own fenced blocks, so prismantis in OpenCode draws ```figure blocks in color and the mermaid kinds OpenCode leaves as source as ```chart blocks, gives OpenCode the same session note as Claude Code, so replies come back with tables, diagrams and figures, and ships 19 prismantis themes that color code and prose.
 
 <img alt="prismantis in OpenCode drawing a line chart, a pie, a kanban board and a figure" src="../docs/opencode/demo.gif" width="800">
 
@@ -11,7 +11,7 @@ OpenCode lets a plugin draw its own fenced blocks, so prismantis in OpenCode dra
 Needs OpenCode 2.2.5 or later.
 
 ```bash
-opencode plugin add 'github:NahumLitvin/prismantis#v0.55.1::path:opencode'
+opencode plugin add 'github:NahumLitvin/prismantis#v0.56.0::path:opencode'
 ```
 
 Run `/prismantis-themes` to install the themes, and pick one in settings > Theme. `/prismantis` prints the demo.

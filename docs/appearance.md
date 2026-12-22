@@ -4,7 +4,7 @@
 
 ## Themes
 
-![The same reply in all 18 color themes, thirteen dark and five light: a tip box, a task list, a flowchart and a bar chart](themes.png)
+![The same reply in all 19 color themes, thirteen dark and six light: a tip box, a task list, a flowchart and a bar chart](themes.png)
 
 ![Random theme: plain Claude Code on the left, prismantis with theme random on the right](compare/random-theme.png)
 

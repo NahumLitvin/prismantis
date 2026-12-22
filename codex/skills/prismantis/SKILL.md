@@ -26,7 +26,7 @@ Programs and launchers stay plain text, so a click never runs one: ./install.sh,
 
 Obsidian links that open a note open on click, like [a note](obsidian://open?vault=notes&file=todo), while one that writes, like [a new note](obsidian://new?vault=notes&name=x&content=y), and other app links like [diagnostics](ms-msdt:/id) stay text.
 
-With `namedFileLinks` on, a link to a file under your home folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
+With `namedFileLinks` on, a link to a file under your home or project folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
 
 With `slackTeams` set, a Slack message link like [the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100) opens in the Slack app.
 
@@ -39,11 +39,11 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | `/prismantis` | This screen |
 | `/prismantis theme <name>` | Switch theme on the spot (`/prismantis <name>` works too), `random` for a new dark one now and each time the mod loads |
 | `/prismantis copy` | Copy the last reply, or `copy code` for its last code block |
-| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side and width, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
 | `/config` | Edit any option |
 
 > [!NOTE]
-> 19 themes ship with it. `mono` uses no color, only bold and dim.
+> 20 themes ship with it. `mono` uses no color, only bold and dim.
 
 ### Pick a theme
 
@@ -54,11 +54,11 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 ```
 
 1. Dark: catppuccin-mocha, dracula, nord, tokyo-night, gruvbox-dark, rose-pine, everforest, github-dark, one-dark, solarized-dark, neon, kanagawa-wave, morning-haze
-2. Light: catppuccin-latte, gruvbox-light, rose-pine-dawn, github-light, solarized-light
+2. Light: catppuccin-latte, gruvbox-light, rose-pine-dawn, github-light, solarized-light, bailu-light
 3. Plain
    - mono
 
-In the desktop app, set `desktopColors` to `match` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+).
+In the desktop app, set `desktopColors` to `match` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+). `backdrop` draws a `still` gradient, a moving `grid` or a drifting `glow` behind the conversation there.
 
 > [!TIP]
 > Any color slot beats the theme. Set `headingColor` or `numberColor` to a hex value in `/config`.
@@ -233,11 +233,11 @@ Set `proseStyle` in `/config` to `shaped`, `clauses` or `highlight` to shape lon
 
 ### Your prompts
 
-Scroll up: what you typed sits on the right under `You ⬤` and Claude's replies on the left under `⬤ Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, `promptAlign` set to `left` moves your bubble to the left under `⬤ You`, `promptWidth` set to `full` stretches it across the whole width, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set `messageNav` in `/config` and fullscreen draws `▲` and `▼` at the right end of the band above the prompt: `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, and `▼` on to the next; ctrl+x tab focuses them, and `k` and `j` press them.
+Scroll up: what you typed sits on the right under `You ⬤` and Claude's replies on the left under `⬤ Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, `promptAlign` set to `left` moves your bubble to the left under `⬤ You`, `promptWidth` set to `full` stretches it across the whole width, `promptTextAlign` set to `right` lines up each line of it on the right, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set `messageNav` in `/config` and fullscreen draws `▲` and `▼` at the right end of the band above the prompt: `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, and `▼` on to the next; ctrl+x tab focuses them, and `k` and `j` press them.
 
 ### Tool rows
 
-Tool calls draw as one line, dimmed on the right by default, and the file each one read or edited opens on click in a terminal that draws hyperlinks. Set `toolStyle` in `/config` to `chat`, `tree-dim`, `tree-bold` or `classic`. `toolOutput: quiet` in `/config` hides what Claude only read and says in plain words what each call did: `Read src/app.ts lines 1–40`, `Searched src/ for "TODO"`, and `toolOutput: rows` draws only the row of every call that worked. A call still running shows a still `◌`; `runningDot: blink` makes it a `●` that blinks every half second, and `unreadPrompts` keeps each prompt you send grey and blinking until Claude starts on it, so one queued mid-turn stands out. Set `highlightOutput` in `/config` and a tool result that is JSON, JSON lines or a diff, like an MCP server's reply or `jq` and `git diff` output, draws in the theme's code colors, a diff the cards can read as diff cards with the changed words marked and any other diff in its diff colors, with minified JSON pretty-printed once ctrl+o expands it. A result too large to show names its size and the file it was saved to in color, with the notes meant for Claude dimmed.
+Tool calls draw as one line, dimmed on the right by default, and the file each one read or edited opens on click in a terminal that draws hyperlinks. Set `toolStyle` in `/config` to `chat`, `tree-dim`, `tree-bold` or `classic`. `toolOutput: quiet` in `/config` hides what Claude only read and says in plain words what each call did: `Read src/app.ts lines 1–40`, `Searched src/ for "TODO"`, and `toolOutput: rows` draws only the row of every call that worked. A call still running shows a still `◌`; `runningDot: blink` makes it a `●` that blinks every half second, and `unreadPrompts` keeps each prompt you send grey and blinking until Claude starts on it, so one queued mid-turn stands out. Claude Code folds Claude's thinking into these rows: set `thinkingStyle` in `/config` to `summary` for one dimmed `∴` line per thought that opens on a click, or to `full` for the whole thought. Set `highlightOutput` in `/config` and a tool result that is JSON, JSON lines or a diff, like an MCP server's reply or `jq` and `git diff` output, draws in the theme's code colors, a diff the cards can read as diff cards with the changed words marked and any other diff in its diff colors, with minified JSON pretty-printed once ctrl+o expands it. A result too large to show names its size and the file it was saved to in color, with the notes meant for Claude dimmed.
 
 Each edit draws as a diff card headed `+N −M`: code highlighted in the file's language, added and removed lines on a tint of the theme's own green and red with the changed words in a deeper tint, kept readable in every theme, long lines wrapped, the first 20 lines and a `+K more lines` button that opens the rest, as does a click anywhere on the card. Files a shell command changes (`sed -i`, a script, `git merge`) draw one line each, like Claude Code's own summary of a big change: `Updated <path> +N −M`. Set `shellEdits` to `diffs` in `/config` to give each the same card instead, headed by its path. Set `diffStyle` in `/config` for the look: `card`, `full`, `marks` or `bar`.
 
@@ -342,7 +342,7 @@ $$
 
 #### Images
 
-In kitty and Ghostty a PNG on a line of its own draws as a picture: a local path, `~/`, `file://` or a `data:` URL. Web images stay links, prismantis downloads nothing. Other terminals show the alt text in link color.
+In kitty, Ghostty and iTerm2 3.5 or later in fullscreen a PNG on a line of its own draws as a picture: a local path, `~/`, `file://` or a `data:` URL. Web images stay links, prismantis downloads nothing. Other terminals show the alt text in link color.
 
 ![prism band](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAAoCAIAAAAAIrR+AAACdElEQVR42u3TewcQBgAA8ZNkkkySJEmSJJOWrW3t/cyWJJlMkmQmSZIkSSaTJEmSJEmStLS0trX3smVLkiRJkiTJZCZJdrNvsP0xNu73Fc4hOBAfwyH4OA7HkTgax+J4nIiTcQpOw+k4A1/EV/FNfBtn41x8F9/DhbgY38eluBxX4mpci+vxQ/wIN+NW3I47cTfuxf14EA/jUTyOJ/EUfo3f44/4M57DC3gJr+A1vIG38A7+ir/hfXyIf/BIHsjvck/uym25KdflqlyWi3JezsoZOS3fyVfyuZyQY3JEDskB2Sd7ZJfskG2yRTbJRtkg62SNrJIVskw+kCWySBbIfJknc2SWzJQ35BV5QZ6Vp2SqPCGTZIKMkzEySkbIMBkqg2WQDPgrwAAchINxKA7DETgKx+A4nICT8Amcik/hM/g8voyv40ychXNwHs7HBbgIl+AHuAxX4Cpcg+twA27ETbgFt+EO3IV7cB8ewEN4BI/hCfwMv8Rv8TSewbN4Hi/iZbyK1/Em3sa7eA9/xwf4iD/kodyX3+RXuSO35IZckytySS7IOflFfpIf5Bs5JSfluByVw3JQ9ste2S07Zbtslc3ykXwo62WtrJaVslyWyvuyWBbKe/KuzJXZ8o68Ja/JSzJDpss0mSKTZaKMl7EyWkbKcHlchshjMvDvHvAkPo3P/TsHfIyf4Kf4xT88YABJ/rcaOGngJA2cpIGTBk7SwEkaOEkDJw2cpIGTNHDSwEkaOEkDJ2ngpIGTNHCSBk7SwEkDJ2ngJA2cNHCSBk7SwEkaOGngJA2cpIGTNHDSwEkaOEkDJw2cpIGTNHCSBk4aOMl/yZ8SRd1gPq93WQAAAABJRU5ErkJggg==)
 
