@@ -24,6 +24,7 @@ const wide = `\`\`\`mermaid\nsequenceDiagram\n${['Browser', 'Gateway', 'AuthServ
 const opening = { diagramOpen: true }
 
 const recordOpens = (on: On, { present = false, isSet = true, code = 0, stderr = '' } = {}) => {
+  claudeAt(on, '2.1.333')
   const seen = { argv: [] as (readonly string[])[], writes: [] as { path: string; text: string; ifVersion?: number }[], steps: [] as string[] }
   on('fs.remove', () => {
     seen.steps.push('remove')
@@ -86,6 +87,7 @@ for (const copyButtonStyle of ['dim', 'inline', 'hover'] as const) test(`a drawn
 })
 
 for (const [name, options, surface] of [['by default', {}, 'terminal'], ['with copyButtons off', { ...opening, copyButtons: false }, 'terminal'], ['on the desktop app', opening, 'desktop'], ['on mobile', opening, 'mobile']] as const) test(`no diagram offers ⤢ open ${name}`, { options }, async ($, on) => {
+  claudeAt(on, '2.1.333')
   clipboardEnv(on, 'macos')
   await startSession($, on)
   const ui = await $.ui.mount({ ...mount, surface, props: { text: `${figures}\n\n${wide}`, isFirstOfReply: true } })
@@ -143,6 +145,7 @@ for (const [base, offered] of [['2.1.332', false], ['2.1.333', true]] as const) 
 })
 
 test('a diagram drawn only with shortened labels, from a source over the size cap, offers no ⤢ open', { options: opening }, async ($, on) => {
+  claudeAt(on, '2.1.333')
   clipboardEnv(on, 'macos')
   await startSession($, on)
   const ui = await $.ui.mount({ ...mount, props: { text: `\`\`\`mermaid\nflowchart TD\n  A -->|${'long label '.repeat(800)}| B\n\`\`\``, isFirstOfReply: true } })
