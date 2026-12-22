@@ -30,11 +30,11 @@ const call = (tool: string, input: Record<string, unknown>, id: string) => ({
   isInterrupted: false,
 })
 
-test('thinkingStyle defaults to summary, accepts all valid values, falls back on unknown, and has a setup step', () => {
-  expect(resolveStyle({}).thinkingStyle).toBe('summary')
-  expect(resolveStyle({ thinkingStyle: 'invalid' }).thinkingStyle).toBe('summary')
+test('thinkingStyle defaults to native, accepts all valid values, falls back on unknown, and has a setup step', () => {
+  expect(resolveStyle({}).thinkingStyle).toBe('native')
+  expect(resolveStyle({ thinkingStyle: 'invalid' }).thinkingStyle).toBe('native')
   for (const value of ['summary', 'full', 'native']) expect(resolveStyle({ thinkingStyle: value }).thinkingStyle).toBe(value)
-  expect(setupSteps([]).find(s => s.key === 'thinkingStyle')?.options).toEqual(['summary', 'full', 'native'])
+  expect(setupSteps([]).find(s => s.key === 'thinkingStyle')?.options).toEqual(['native', 'summary', 'full'])
 })
 
 test('firstSentence extracts English and CJK first sentences and normalizes whitespace', () => {
@@ -97,7 +97,7 @@ test('buildThinkingIndex aligns uuids with api blocks and thinkingForGroup parti
   expect(only.after).toEqual([])
 })
 
-test('thinkingStyle summary replaces empty thinking-only ToolGroup in-place and toggles on press', async ($, on) => {
+test('thinkingStyle summary replaces empty thinking-only ToolGroup in-place and toggles on press', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [
     { role: 'assistant', text: '', toolUses: [], uuid: 't-only-1' },
     { role: 'assistant', text: 'Answer.', toolUses: [], uuid: 'a-reply-1' },
@@ -133,7 +133,7 @@ test('thinkingStyle summary replaces empty thinking-only ToolGroup in-place and 
   }
 })
 
-test('thinkingStyle summary uses a borderless clickable button on Claude Code 2.1.295+', async ($, on) => {
+test('thinkingStyle summary uses a borderless clickable button on Claude Code 2.1.295+', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [{ role: 'assistant', text: '', toolUses: [], uuid: 'face-1' }]
   const api: ApiMessage[] = [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'Borderless button face.\nHidden detail.' }] }]
   const clock = setup(on, norm, api)
@@ -153,7 +153,7 @@ test('thinkingStyle summary uses a borderless clickable button on Claude Code 2.
   await ui.unmount()
 })
 
-test('thinkingStyle summary renders folded thinking before and after non-empty ToolGroup calls', async ($, on) => {
+test('thinkingStyle summary renders folded thinking before and after non-empty ToolGroup calls', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [
     { role: 'assistant', text: '', toolUses: [], uuid: 'th-1' },
     { role: 'assistant', text: '', toolUses: [{ tool_use_id: 'call-1' }], uuid: 'tu-1' },
@@ -244,7 +244,7 @@ test('thinkingStyle native passes empty ToolGroup back to engine without custom 
   }
 })
 
-test('turn.step records live thinking duration and shows Thought for Ns', async ($, on) => {
+test('turn.step records live thinking duration and shows Thought for Ns', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [
     { role: 'assistant', text: '', toolUses: [], uuid: 'live-th-1' },
     { role: 'assistant', text: 'Done.', toolUses: [], uuid: 'live-rep-1' },
@@ -285,7 +285,7 @@ test('turn.step records live thinking duration and shows Thought for Ns', async 
   }
 })
 
-test('narration thinking already rendered as AssistantMessage is skipped by ToolGroup', async ($, on) => {
+test('narration thinking already rendered as AssistantMessage is skipped by ToolGroup', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [
     { role: 'assistant', text: '', toolUses: [], uuid: 'real-th' },
     { role: 'assistant', text: '', toolUses: [], uuid: 'narr-th' },
@@ -340,7 +340,7 @@ test('/prismantis setup thinking previews summary, full, and native styles', asy
   }
 })
 
-test('expanded ToolGroup and toolRows false pass back to engine, while mixed isCallsOnly false keeps engine row alongside thinking', async ($, on) => {
+test('expanded ToolGroup and toolRows false pass back to engine, while a group with isCallsOnly false keeps its own row alongside thinking', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   const norm: NormMessage[] = [
     { role: 'assistant', text: '', toolUses: [], uuid: 'mix-th' },
     { role: 'assistant', text: '', toolUses: [{ tool_use_id: 'mix-c1' }], uuid: 'mix-tu' },
@@ -369,12 +369,12 @@ test('expanded ToolGroup and toolRows false pass back to engine, while mixed isC
     })
     await clock.advance(10)
     expect(await mixed.find({ type: 'Text', text: /∴ Before interrupted call\./ })).toBeDefined()
-    expect(await mixed.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+    expect(await mixed.find({ type: 'Text', text: /Ran 1 command/ })).toBeDefined()
     await mixed.unmount()
   }
 })
 
-test('failed session.messages read stays retryable on subsequent mount', async ($, on) => {
+test('failed session.messages read stays retryable on subsequent mount', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
   engine(on)
   const clock = mock.clock(on)
   let calls = 0

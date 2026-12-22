@@ -236,9 +236,9 @@
     "thinkingStyle": {
       "type": "string",
       "title": "Thinking display",
-      "description": "How Claude's thinking draws alongside tool groups. summary: one dimmed italic line (∴ first sentence · Thought for Ns) that expands on click. full: expanded thinking text that collapses on click. native: leave thinking to Claude Code's built-in display. Needs toolRows on.",
-      "default": "summary",
-      "options": ["summary", "full", "native"]
+      "description": "How Claude's thinking draws alongside tool groups. native (the default): leave thinking to Claude Code's built-in display. summary: one dimmed italic line (∴ first sentence · Thought for Ns) that expands on click. full: expanded thinking text that collapses on click. Needs toolRows on.",
+      "default": "native",
+      "options": ["native", "summary", "full"]
     },
     "runningDot": {
       "type": "string",

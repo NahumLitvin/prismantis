@@ -1,6 +1,6 @@
 import type { ElementTable, RenderElement } from 'claude-code'
 
-import { DEFAULT_COLUMNS, graphemes, width } from './layout'
+import { DEFAULT_COLUMNS, graphemes, width, wrapRanges } from './layout'
 import { CONTROL } from './markdown'
 
 export type ThinkingStyle = 'summary' | 'full' | 'native'
@@ -275,30 +275,17 @@ const renderCollapsedThinking = (el: ElementTable, item: ThinkingItem, columns: 
   return { label, face }
 }
 
-const renderExpandedThinking = (el: ElementTable, item: ThinkingItem): { label: string; face: RenderElement } => {
+const renderExpandedThinking = (el: ElementTable, item: ThinkingItem, columns: number): { label: string; face: RenderElement } => {
   const duration = formatThoughtDuration(item.durationMs)
-  const cleaned = cleanThinking(item.text)
-  const lines = cleaned.trim().split('\n')
+  const cleaned = cleanThinking(item.text).trim()
+  const rows = wrapRanges(cleaned, Math.max(12, columns - 2)).map(([from, to]) => cleaned.slice(from, to))
   const lead = firstSentence(cleaned)
   const label = duration ? `∴ ${lead} · ${duration}` : `∴ ${lead}`
   const face = (
-    <el.Box flexDirection="column">
-      <el.Box flexDirection="row">
-        <el.Box minWidth={2}>
-          <el.Text dimColor>∴</el.Text>
-        </el.Box>
-        <el.Box flexDirection="column" flexShrink={1}>
-          {lines.map((line, i) => (
-            <el.Text key={`l${i}`} dimColor italic>{line || ' '}</el.Text>
-          ))}
-        </el.Box>
-      </el.Box>
-      {duration ? (
-        <el.Box marginLeft={2}>
-          <el.Text dimColor>{duration}</el.Text>
-        </el.Box>
-      ) : null}
-    </el.Box>
+    <el.Text dimColor>
+      <el.Text dimColor italic>{`∴ ${rows.join('\n  ')}`}</el.Text>
+      {duration ? <el.Text dimColor>{`\n  ${duration}`}</el.Text> : null}
+    </el.Text>
   )
   return { label, face }
 }
@@ -315,6 +302,6 @@ export const renderThinkingList = (
     const foldId = `think:${style}:${item.id}`
     const toggled = open.includes(foldId)
     const folded = style === 'full' ? toggled : !toggled
-    const drawn = folded ? renderCollapsedThinking(el, item, columns) : renderExpandedThinking(el, item)
+    const drawn = folded ? renderCollapsedThinking(el, item, columns) : renderExpandedThinking(el, item, columns)
     return toggle(foldId, folded, drawn.label, drawn.face)
   })

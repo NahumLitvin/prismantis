@@ -44,36 +44,27 @@ test('collapsed tool groups draw one summary line', { options: { toolStyle: 'cla
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`empty or mixed ToolGroups fall back to Claude Code on ${surface} while calls-only groups still draw`, { options: { toolStyle: 'classic' } }, async ($, on) => {
+  test(`a ToolGroup with no calls falls back to Claude Code on ${surface}, and one with a failed call or a hook timing keeps its row`, { options: { toolStyle: 'classic' } }, async ($, on) => {
     engine(on)
-    const calls = [call('Read', { file_path: '/tmp/x' }, 'a')]
-    const empty = await $.ui.mount({
+    const mount = (calls: unknown[], isCallsOnly: boolean) => $.ui.mount({
       plugin: 'prismantis',
       surface,
       component: 'ToolGroup',
-      props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true } as never,
+      props: { calls, isActive: false, isExpanded: false, isCallsOnly } as never,
     })
+    const read = call('Read', { file_path: '/tmp/x' }, 'a')
+    const empty = await mount([], true)
     expect(await empty.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
     await empty.unmount()
 
-    const mixed = await $.ui.mount({
-      plugin: 'prismantis',
-      surface,
-      component: 'ToolGroup',
-      props: { calls, isActive: false, isExpanded: false, isCallsOnly: false } as never,
-    })
-    expect(await mixed.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
-    await mixed.unmount()
+    const timed = await mount([read], false)
+    expect(await timed.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+    expect(await timed.find({ type: 'Text', text: /^Read 1 file$/ })).toBeDefined()
+    await timed.unmount()
 
-    const pure = await $.ui.mount({
-      plugin: 'prismantis',
-      surface,
-      component: 'ToolGroup',
-      props: { calls, isActive: false, isExpanded: false, isCallsOnly: true } as never,
-    })
-    expect(await pure.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
-    expect(await pure.find({ type: 'Text', text: /^Read 1 file$/ })).toBeDefined()
-    await pure.unmount()
+    const failed = await mount([read, { ...call('Read', { file_path: '/tmp/y' }, 'b'), isErrored: true }], false)
+    expect(await failed.find({ type: 'Text', text: /^ · 1 failed$/ })).toBeDefined()
+    await failed.unmount()
   })
 }
 

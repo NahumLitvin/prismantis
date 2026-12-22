@@ -1299,9 +1299,7 @@ export const register: Register = (on, options) => {
     if (e.props.calls.length === 0) return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns) : next(e)
     await locate($, style)
     noteGroupCalls(e.props.calls, quiet, noteCommand)
-    const inner = e.props.isCallsOnly === false
-      ? await next(e)
-      : renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark: await darkDot($, style, groupRunning(e.props)) }, e.props.calls, e.props.isActive, e.viewport?.columns)
+    const inner = renderToolGroup(el, { ...(await withFound($, pathChecks, drawn, toolPathsToProbe(drawn, e.props.calls.map(call => call.input)))), dotDark: await darkDot($, style, groupRunning(e.props)) }, e.props.calls, e.props.isActive, e.viewport?.columns)
     return hasThoughts ? wrapGroupThinking($, el, style, thoughts, reach.marks, columns, inner) : inner
   })
   on('ui.render', { component: 'ToolUse', ...here }, async ($, e, next) => {
