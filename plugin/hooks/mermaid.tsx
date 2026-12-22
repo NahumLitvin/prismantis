@@ -24,7 +24,6 @@ import { renderMermaidAscii, setChartSize } from './vendor/mermaid-text.js'
 
 const MAX_LINES = 80
 const MAX_CHARS = 8000
-const PAD = '\uFDD0'
 const textCache = new Map<string, string | null>()
 
 const chartSize = (columns: number, source = '') => {
@@ -34,26 +33,31 @@ const chartSize = (columns: number, source = '') => {
   return { width, height: Math.max(8, Math.min(20, Math.round(width * 0.3))) }
 }
 
-const STAND_IN = /[\ue000-\uf8ff]/g
+const FIRST_STAND_IN = 0x3400
+const SYNTAX_START = /^[^\w\x80-\uffff]/
 const ASCII_ONLY = /^[\x00-\x7F]*$/
 type Padded = { text: string; restore: (art: string) => string }
 
 const padWide = (source: string): Padded => {
   if (ASCII_ONLY.test(source)) return { text: source, restore: art => art }
+  const taken = source + labelEntities(source, false)
   const held = new Map<string, string>()
   const kept = new Map<string, string>()
-  let next = 0xf200
+  let next = FIRST_STAND_IN
   const standIn = (g: string): string => {
-    while (next <= 0xf8ff && source.includes(String.fromCharCode(next))) next++
-    if (next > 0xf8ff) return g
+    while (taken.includes(String.fromCharCode(next))) next++
     const c = String.fromCharCode(next++)
     held.set(g, c)
     kept.set(c, g)
     return c
   }
-  const cell = (g: string) => (g.length === 1 || g.charCodeAt(0) < 0x80 ? g : (held.get(g) ?? standIn(g)))
-  const text = graphemes(source).map(g => (width(g) === 2 ? cell(g) + PAD : cell(g))).join('')
-  return { text, restore: art => (kept.size === 0 ? art : art.replace(STAND_IN, c => kept.get(c) ?? c)) }
+  const pad = standIn('')
+  const cell = (g: string) => (g.length === 1 || SYNTAX_START.test(g) ? g : (held.get(g) ?? standIn(g)))
+  const text = graphemes(source).map(g => {
+    const unit = cell(g)
+    return width(g) === 2 && unit.length === 1 ? unit + pad : unit
+  }).join('')
+  return { text, restore: art => [...art].map(c => kept.get(c) ?? c).join('') }
 }
 
 const unquoteCategories = (source: string) =>
@@ -209,7 +213,7 @@ const draw = (source: string, ascii: boolean, columns: number, gap = 3): string 
     try {
       if (isChart) setChartSize(size.width, size.height)
       const art = renderMermaidAscii(prepared(padded), { useAscii: ascii, colorMode: 'none', paddingX: gap, paddingY: rowsBetween(padded) }).replace(/[ \t]+$/gm, '').trimEnd().replace(/▶/g, '►').replace(/◀/g, '◄')
-      return restore(unshield((isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n')).replaceAll(PAD, '')))
+      return restore(unshield(isChart ? labelBars(art, padded) : art.split('\n').filter(l => !/^[\s│|]*$/.test(l)).join('\n')))
     } catch {
       return null
     }
