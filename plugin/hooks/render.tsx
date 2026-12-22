@@ -613,32 +613,43 @@ const cellFlow = (style: Style, nodes: Inline[], held: boolean, mark: boolean) =
 const noteHover = (style: Style, note: number | undefined) =>
   note === undefined || style.noteKey === undefined ? {} : { hover: { scope: `fn:${style.noteKey}:${note}`, inverse: true } }
 
-const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: string, numberFace: { color?: string } = { color: style.theme.number }): RenderElement[] => {
+const SOFT_BREAK: Inline = { kind: 'text', text: '\u200B' }
+
+const pinnedOnDesktop = (style: Style, text: string): boolean =>
+  style.gridFace === true && !/\s/.test(text.trim()) && (text !== text.trim() || longestWord(text) < width(text))
+
+const plainRun = ({ Text }: ElementTable, style: Style, text: string, key: string): RenderNode =>
+  pinnedOnDesktop(style, text) ? text : <Text key={key}>{text}</Text>
+
+const softBreak = ({ Text }: ElementTable, style: Style, text: string, key: string) =>
+  pinnedOnDesktop(style, text) ? <Text key={`${key}.b`}>{SOFT_BREAK.text}</Text> : null
+
+const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: string, numberFace: { color?: string } = { color: style.theme.number }): RenderNode[] => {
   const { Text } = el
   const t = style.theme
   return nodes.map((n, i) => {
     const key = `${keyBase}.${i}`
     switch (n.kind) {
       case 'text':
-        return <Text key={key}>{n.text}</Text>
+        return plainRun(el, style, n.text, key)
       case 'strong':
-        return <Text key={key} bold color={t.strong}>{renderInline(el, style, n.children, key)}</Text>
+        return <Text key={key} bold color={t.strong}>{renderInline(el, style, n.children, key)}{softBreak(el, style, inlineText(n.children), key)}</Text>
       case 'emphasis':
-        return <Text key={key} italic color={t.emphasis}>{renderInline(el, style, n.children, key)}</Text>
+        return <Text key={key} italic color={t.emphasis}>{renderInline(el, style, n.children, key)}{softBreak(el, style, inlineText(n.children), key)}</Text>
       case 'strike':
-        return <Text key={key} strikethrough dimColor>{renderInline(el, style, n.children, key)}</Text>
+        return <Text key={key} strikethrough dimColor>{renderInline(el, style, n.children, key)}{softBreak(el, style, inlineText(n.children), key)}</Text>
       case 'code':
-        return <Text key={key} color={t.inlineCode}>{n.href === undefined ? n.text : <el.Link href={n.href} label={n.text} />}</Text>
+        return <Text key={key} color={t.inlineCode}>{n.href === undefined ? n.text : <el.Link href={n.href} label={n.text} />}{softBreak(el, style, n.text, key)}</Text>
       case 'math':
         return <Text key={key} italic color={t.emphasis}>{n.text}</Text>
       case 'link':
-        return n.text === n.href ? <Text key={key} color={t.link}><el.Link href={n.href} /></Text> : <el.Link key={key} href={n.href}><Text color={t.link}>{n.text}</Text></el.Link>
+        return n.text === n.href ? <Text key={key} color={t.link}><el.Link href={n.href} /></Text> : <el.Link key={key} href={n.href}><Text color={t.link}>{n.text}{softBreak(el, style, n.text, key)}</Text></el.Link>
       case 'image':
         return <Text key={key} color={t.link}>{n.text}</Text>
       case 'number':
         return <Text key={key} {...numberFace}>{n.text}</Text>
       case 'path':
-        return <Text key={key} color={t.path}>{n.href === undefined ? n.text : <el.Link href={n.href} label={n.text} />}</Text>
+        return <Text key={key} color={t.path}>{n.href === undefined ? n.text : <el.Link href={n.href} label={n.text} />}{softBreak(el, style, n.text, key)}</Text>
       case 'dim':
         return n === ROW_MARK ? <Text key={key} color={t.rule}>{n.text}</Text> : <Text key={key} {...tintLook(n.tint)}>{n.text}</Text>
       case 'footnote':
@@ -1276,8 +1287,6 @@ const laidWidth = (style: Style, widths: number[], columns: number, box: boolean
 
 const laidLine = (style: Style) => (style.gridFace ? { flexWrap: 'nowrap' as const } : {})
 
-const SOFT_BREAK: Inline = { kind: 'text', text: '\u200B' }
-
 const laidBreak = (style: Style, runs: Inline[], floor: number): Inline[] => {
   const text = inlineText(runs)
   return style.gridFace && width(text) > floor && !/\s/.test(text) ? [...runs, SOFT_BREAK] : runs
@@ -1400,18 +1409,18 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       {order.map((c, i) => {
         const w = widths[c]!
         const cell = cellFlow(style, cells[c]!, held, marked)
-        const content = laidBreak(style, cell ? cell.lines[0]! : cells[c]!, words[c]!)
+        const content = cell ? cell.lines[0]! : cells[c]!
         const side = mirror ? (base.align[c] === 'center' ? 'center' : 'flex-start') : cell?.base === 'R' && block.align[c] !== 'center' ? 'flex-end' : justify(c)
-        const runs = isHeader ? headerRuns(content) : content
+        const runs = laidBreak(style, isHeader ? headerRuns(content) : content, words[c]!)
         const face = isHeader ? { bold: true, color: t.tableHeader } : look(at)(c, cells[c]!, own({ color: t.tableText }))
         const numberFace = numberPaint(face, isHeader, t)
         const cellBox = (
           <Box key={`${k}.${c}`} {...tableColumn(style, w, shares[c]!, words[c]!)} {...laidCell(style, box)} justifyContent={side}>
             {pressInline(el, style, runs, w, `${k}.${c}.p`, tip, face, { justifyContent: side })
               ?? (isHeader
-                ? <Text bold color={t.tableHeader}>{runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
+                ? <Text bold color={t.tableHeader}>{style.gridFace || runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
                 : mirror && inlineText(content).trim() === '' ? <Text>{' '.repeat(w)}</Text>
-                : <Text {...face}>{renderInline(el, style, content, `${k}.${c}`, numberFace)}</Text>)}
+                : <Text {...face}>{renderInline(el, style, runs, `${k}.${c}`, numberFace)}</Text>)}
           </Box>
         )
         return [i > 0 && (box ? border(`${k}.${c}s`, wall(' │ ')) : spacer(`${k}.${c}g`)), cellBox]

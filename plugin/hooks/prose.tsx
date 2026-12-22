@@ -1,4 +1,4 @@
-import type { ElementTable, RenderElement } from 'claude-code'
+import type { ElementTable, RenderElement, RenderNode } from 'claude-code'
 import { textRows, width } from './layout'
 import type { Inline } from './markdown'
 import { displayText, DRIVE_PATH, inlineText, pathSpellings } from './markdown'
@@ -325,7 +325,7 @@ const renderStrong = (
   style: Style,
   nodes: Inline[],
   keyBase: string,
-  fallback: (nodes: Inline[], key: string) => RenderElement[],
+  fallback: (nodes: Inline[], key: string) => RenderNode[],
 ): RenderElement => {
   if (style.proseStyle === 'clauses') {
     return <el.Text key={keyBase} bold color={style.theme.strong}>{fallback(nodes, keyBase)}</el.Text>
@@ -363,13 +363,13 @@ export const renderProseInline = (
   style: Style,
   nodes: Inline[],
   keyBase: string,
-  fallback: (nodes: Inline[], key: string) => RenderElement[],
-): RenderElement[] => {
+  fallback: (nodes: Inline[], key: string) => RenderNode[],
+): RenderNode[] => {
   if (style.proseStyle === 'off') return fallback(nodes, keyBase)
   const mode = style.proseStyle
   let asideDepth = 0
   let atStart = true
-  const out: RenderElement[] = []
+  const out: RenderNode[] = []
   for (let i = 0; i < nodes.length; i++) {
     const n = nodes[i]!
     const k = `${keyBase}.${i}`
@@ -377,7 +377,7 @@ export const renderProseInline = (
       const res = tokenizeProse(n.text, mode, asideDepth, atStart)
       asideDepth = res.asideDepth
       if (n.text.trim()) atStart = SENTENCE_STOP.test(n.text)
-      if (res.spans.length === 1 && res.spans[0]!.kind === 'plain') out.push(<el.Text key={k}>{n.text}</el.Text>)
+      if (res.spans.length === 1 && res.spans[0]!.kind === 'plain') out.push(...fallback([n], k))
       else out.push(...renderSpans(el, style, res.spans, k))
     } else if (n.kind === 'strong') {
       out.push(renderStrong(el, style, n.children, k, fallback))
@@ -404,7 +404,7 @@ export const renderProse = (
   nodes: Inline[],
   key: string,
   look: TextLook,
-  fallback: (nodes: Inline[], key: string) => RenderElement[],
+  fallback: (nodes: Inline[], key: string) => RenderNode[],
 ): RenderElement | null => {
   if (style.proseStyle === 'off') return null
   const mode = style.proseStyle
