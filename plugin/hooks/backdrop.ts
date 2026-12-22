@@ -8,7 +8,7 @@ export type Backdrop = 'off' | 'still' | 'grid' | 'glow'
 
 type Scene = Exclude<Backdrop, 'off' | 'still'>
 
-export const GLASS_OPACITY = 0.8
+export const GLASS_OPACITY = 0.6
 
 const SCENE = /^(grid|glow)-(.+)$/
 
@@ -26,7 +26,7 @@ export const stillStops = (look: DesktopLook): `#${string}`[] => {
 export const backdropOf = (kind: Backdrop, name: string, look: DesktopLook): ThemeBackdrop | undefined => {
   if (kind === 'off') return undefined
   if (kind === 'still') return { gradient: { stops: stillStops(look), angle: 160 } }
-  return { scene: `${kind}-${name}`, glass: { blur: 16, tint: inks(look).surface, opacity: GLASS_OPACITY } }
+  return { scene: `${kind}-${name}`, glass: { blur: kind === 'grid' ? 0 : 16, tint: inks(look).surface, opacity: GLASS_OPACITY } }
 }
 
 export const sceneOf = (scene: string): { kind: Scene; name: string } | undefined => {
