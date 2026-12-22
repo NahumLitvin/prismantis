@@ -8,7 +8,7 @@
     {
       "name": "prismantis",
       "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
-      "source": { "source": "archive", "url": "https://github.com/NahumLitvin/prismantis/releases/download/v0.56.0/prismantis-plugin.zip", "sha256": "37c137fab2a19c7b664318ec385398d0f51e44a6e8ceefa5e10098ba6f4210bc" },
+      "source": { "source": "archive", "url": "https://github.com/NahumLitvin/prismantis/releases/download/v0.56.1/prismantis-plugin.zip", "sha256": "88467278d6cbf17102071ccc71375c4786f4434dcbac9b73b71da1a91fdce888" },
       "version": "0.56.1",
       "category": "appearance",
       "tags": [
