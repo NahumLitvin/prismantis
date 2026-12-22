@@ -11,6 +11,7 @@
 - **`⧉ html` copied plain text only:** CopyQ isn't running, or the clipboard helper failed. The toast says why.
 - **Clicking a copy button selects the word "copy":** your terminal copies on select. Use `/prismantis copy`.
 - **Fills look flat gray in tmux:** Claude Code draws 256 colors inside tmux, which turns dark fills gray. Set `CLAUDE_CODE_TMUX_TRUECOLOR=1` in the environment Claude Code starts in.
+- **Part of a long reply, or the end of a resumed session, shows twice when you scroll up:** outside fullscreen, Claude Code can't erase rows that already scrolled off the screen. A reply taller than the window first draws plain while it streams, then again, taller, in prismantis's style, so a few rows can show both ways. Fullscreen has no leftover copy: set `"tui": "fullscreen"` in Claude Code's `settings.json`, or start it with `CLAUDE_CODE_NO_FLICKER=1` if that setting doesn't take.
 - **`You ●` instead of `You ⬤` in tmux, screen or Zellij:** on purpose. The large dot can draw across two cells in the terminal outside, which leaves half dots behind and over the next letter.
 
 ## Limits
