@@ -68,6 +68,8 @@ const flatten = (nodes: Inline[], wrap: Fmt['wrap'] = []): Unit[] =>
 
 const DIRECTIONS = new RegExp(DIRECTION.source, 'g')
 
+export const dropsMarks = (shape: Shape) => shape === 'engine' || shape === 'mirror'
+
 export const undirected = (nodes: Inline[]): Inline[] =>
   nodes.map(n => ('children' in n ? { ...n, children: undirected(n.children) } : n.kind === 'link' || !DIRECTION.test(n.text) ? n : { ...n, text: n.text.replace(DIRECTIONS, '') }))
 
@@ -295,7 +297,7 @@ const breakLines = (all: Unit[]): Unit[][] => all.reduce<Unit[][]>((rows, u) => 
 
 export const flow = (nodes: Inline[], columns: number, measure: (s: string) => number, shape: Shape = 'visual', mark = true): Flow | null => {
   if (!containsRtl(nodes)) return null
-  const all = flatten(shape === 'engine' ? undirected(nodes) : nodes)
+  const all = flatten(dropsMarks(shape) ? undirected(nodes) : nodes)
   const base = shape === 'mirror' ? 'R' : baseOf(all)
   const marked = mark && asWritten(shape) && base === 'R' && all.some(u => bidiClass(u.ch) === 'L')
   const logical = base === 'R' ? breakLines(all).flatMap(line => wrapUnits(line, columns - (marked ? measure(ROW_MARK_TEXT) : 0), measure)) : [all]

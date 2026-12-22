@@ -34,7 +34,7 @@
     "theme": {
       "type": "string",
       "title": "Theme",
-      "description": "Base palette, from popular MIT-licensed themes. Light variants: catppuccin-latte, gruvbox-light, rose-pine-dawn, github-light, solarized-light. mono uses bold and dim only. random picks a dark color preset each time the mod loads (session start or reload).",
+      "description": "Base palette, from popular MIT-licensed themes. Light variants: catppuccin-latte, gruvbox-light, rose-pine-dawn, github-light, solarized-light, bailu-light. mono uses bold and dim only. random picks a dark color preset each time the mod loads (session start or reload).",
       "default": "catppuccin-mocha",
       "options": [
         "catppuccin-mocha",
@@ -55,6 +55,7 @@
         "neon",
         "kanagawa-wave",
         "morning-haze",
+        "bailu-light",
         "mono",
         "random"
       ]
@@ -67,6 +68,18 @@
       "options": [
         "off",
         "match"
+      ]
+    },
+    "backdrop": {
+      "type": "string",
+      "title": "Desktop app backdrop",
+      "description": "Draws a ground in the theme's colors behind the conversation in the Claude Code desktop and mobile apps: still is a gradient, grid a slowly moving grid, glow two drifting lights. Motion stops under Reduce Motion. Needs Claude Code 2.1.325 or later; the terminal and VS Code draw none. It replaces any other mod's desktop theme. off leaves the app as it is.",
+      "default": "off",
+      "options": [
+        "off",
+        "still",
+        "grid",
+        "glow"
       ]
     },
     "headingStyle": {
@@ -601,7 +614,7 @@
     "imageSize": {
       "type": "string",
       "title": "Image size",
-      "description": "The tallest a Markdown image on a line of its own draws in kitty and Ghostty, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
+      "description": "The tallest a Markdown image on a line of its own draws in kitty, Ghostty and iTerm2 3.5 or later in fullscreen, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
       "default": "small",
       "options": ["small", "medium", "large"]
     },
@@ -677,7 +690,7 @@
     "latex": {
       "type": "boolean",
       "title": "LaTeX math",
-      "description": "Draw $$ and ```math formulas as typeset images in kitty and Ghostty (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
+      "description": "Draw $$ and ```math formulas as typeset images in kitty, Ghostty and iTerm2 3.5 or later in fullscreen (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
       "default": false
     },
     "slackTeams": {
@@ -689,7 +702,7 @@
     "namedFileLinks": {
       "type": "boolean",
       "title": "Named links to your own files",
-      "description": "Draw a file:// link to a file under your home folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside home, ones with .. in the path, ones whose text is itself a path, launchers and terminals that draw no hyperlinks always show the target.",
+      "description": "Draw a file:// link to a file under your home folder or the session's project folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside both folders, ones with .. in the path, ones whose text is itself a path, launchers and terminals that draw no hyperlinks always show the target.",
       "default": false
     }
   }

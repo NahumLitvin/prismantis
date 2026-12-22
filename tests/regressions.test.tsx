@@ -573,6 +573,40 @@ test('mermaid boxes stay closed around wide labels', async () => {
   }
 })
 
+test('mermaid boxes and lifelines stay aligned around Thai combining marks', async () => {
+  const flow = mermaidText('flowchart LR\n  A[ลูกค้านัดหมาย] --> B[ส่งของ]', false, 100)
+  expect(flow).toContain('ลูกค้านัดหมาย')
+  expect(new Set(flow!.split('\n').map(width)).size).toBe(1)
+  const seq = mermaidText('sequenceDiagram\n  participant H as hub\n  participant S as ร้าน\n  H->>S: ส่งยอดขายวันนี้', false, 100)!.split('\n')
+  expect(seq.join('\n')).toContain('ส่งยอดขายวันนี้')
+  expect(width(seq[1]!)).toBe(width(seq[0]!))
+  const label = seq.findIndex(l => l.includes('ส่งยอดขายวันนี้'))
+  expect(width(seq[label]!)).toBe(width(seq[label + 1]!))
+})
+
+test('a character written as an entity keeps its place beside a folded Thai label', async () => {
+  const art = mermaidText('flowchart LR\n  A["นั"] --> B["#61952;"] --> C["#13312;"]', false, 100)!
+  expect(art.match(/นั/g)).toHaveLength(1)
+  expect(art).toContain('\uf200')
+  expect(art).toContain('\u3400')
+})
+
+test('state diagrams keep states named in letters the layout folds or pads', async () => {
+  for (const name of ['𠀀', 'ร้าน', '开始']) {
+    const art = mermaidText(`stateDiagram-v2\n  ${name} --> Done\n  Done --> [*]`, false, 100)!
+    expect(art).toContain(name)
+    expect(new Set(art.split('\n').filter(l => /[╭│╰]/.test(l)).map(width)).size).toBe(1)
+  }
+})
+
+test('mermaid boxes stay closed around keycaps and letters with a combining accent', async () => {
+  for (const label of ['1\u20e3', '1\ufe0f\u20e3 go', 'cafe\u0301']) {
+    const art = mermaidText(`flowchart LR\n  A[${label}] --> B[end]`, false, 100)!
+    expect(art).toContain(label)
+    expect(new Set(art.split('\n').map(width)).size).toBe(1)
+  }
+})
+
 test('flowchart edges written without spaces draw the same as with spaces', async () => {
   for (const [compact, spaced] of [
     ['flowchart LR\n  A-->B-->C', 'flowchart LR\n  A --> B --> C'],
@@ -713,6 +747,8 @@ test('the help screen fits one screen: few blocks, two alerts, a table, a list a
   expect(helpText([])).toContain('HTML (macOS/Linux)')
   expect(helpText([])).toContain('`desktopColors` to `match`')
   expect(showcaseText([])).toContain('`desktopColors` to `match`')
+  expect(helpText([])).toContain('`backdrop` (`still`, `grid`, `glow`)')
+  expect(showcaseText([])).toContain('`backdrop` draws a `still` gradient')
   expect(helpText([])).toContain('PNG image (macOS/Windows)')
   const diagrams = blocks.flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
   expect(diagrams.length).toBe(2)
@@ -1075,10 +1111,10 @@ const pathColored = async (ui: { findAll: (query: { type: 'Text'; text: RegExp }
   return true
 }
 
-const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}) => {
+const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}, root: string | (() => string) = '/work/app') => {
   if (base) claudeAt(on, base)
   mock.env(on, { FORCE_HYPERLINK: '1', HOME: '/home/me', ...env })
-  on('session.root', () => ({ value: '/work/app' }))
+  on('session.root', () => ({ value: typeof root === 'string' ? root : root() }))
 }
 
 const folders = (on: On, dirs: string[]) => {
@@ -1706,6 +1742,122 @@ test('with namedFileLinks, a Windows home written with backslashes still names i
   await ui.unmount()
 })
 
+test('with namedFileLinks, a file:// link under the session folder draws as its name alone too', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me', '/work/app'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///work/app/docs/plan.md), [a neighbour](file:///work/apple/x.md), [climbs out](file:///work/app/../secrets.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/app/docs/plan.md'])
+  for (const shown of ['a neighbour (file:///work/apple/x.md)', 'climbs out (file:///work/app/../secrets.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows drive letter in either case names files under home and the session folder', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\dev\\site')
+  const clock = folders(on, ['/Users/me', '/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the shot](file:///d:/dev/site/drafts/x.png), [the note](file:///c:/Users/me/a.txt), [another drive](file:///E:/dev/site/x.png)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/dev/site/drafts/x.png', 'file:///c:/Users/me/a.txt'])
+  expect(await ui.find({ type: 'Text', text: /another drive \(file:\/\/\/E:\/dev\/site\/x\.png\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a reply after /cd names files under the new session folder and no longer under the old one', { options: { namedFileLinks: true } }, async ($, on) => {
+  let root = '/work/one'
+  filesAt(on, '2.1.289', {}, () => root)
+  const clock = folders(on, ['/home/me', '/work/one', '/work/two'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const first = await $.ui.mount(mount('[old plan](file:///work/one/plan.md)'))
+  await clock.settle()
+  expect((await first.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/one/plan.md'])
+  await first.unmount()
+  root = '/work/two'
+  const second = await $.ui.mount(mount('[old plan](file:///work/one/plan.md), [new plan](file:///work/two/plan.md)'))
+  await clock.settle()
+  expect((await second.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/two/plan.md'])
+  expect(await second.find({ type: 'Text', text: /old plan \(file:\/\/\/work\/one\/plan\.md\)/ })).toBeDefined()
+  await second.unmount()
+})
+
+test('with namedFileLinks, a backslash in a POSIX session folder name stays part of the name', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/work/foo\\bar')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[inside](file:///work/foo%5Cbar/notes.txt), [elsewhere](file:///work/foo/bar/notes.txt), [raw](file:///work/foo\\bar/notes.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/foo%5Cbar/notes.txt'])
+  for (const shown of ['elsewhere (file:///work/foo/bar/notes.txt)', 'raw (file:///work/foo\\bar/notes.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows folder name matches only in its own case, since a folder can be case-sensitive', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\work\\Site')
+  const clock = folders(on, ['/Users/me', '/work/Site'])
+  if (!(await linksHttp($.ui.mount(mount('[same](file:///d:/work/Site/notes.md)'))))) return
+  const ui = await $.ui.mount(mount('[same](file:///d:/work/Site/notes.md), [sibling](file:///D:/work/site/notes.md), [kelvin](file:///D:/wor%E2%84%AA/Site/notes.md)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/work/Site/notes.md'])
+  for (const shown of ['sibling (file:///D:/work/site/notes.md)', 'kelvin (file:///D:/wor%E2%84%AA/Site/notes.md)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+for (const mount_ of ['/mnt/c', '/mnt/c/', '/mnt', '/mnt/']) {
+  test(`with namedFileLinks, a session at the WSL drive mount ${mount_} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', {}, mount_)
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[notes](file:///mnt/c/Windows/win.ini), [other drive](file:///mnt/d/x.txt), [mine](file:///home/me/a.txt)', 400))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/a.txt'])
+    expect(await ui.find({ type: 'Text', text: /notes \(file:\/\/\/mnt\/c\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('with namedFileLinks, a project under a WSL drive mount still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/mnt/c/dev/site')
+  const clock = folders(on, ['/home/me', '/mnt/c/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///mnt/c/dev/site/plan.md)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///mnt/c/dev/site/plan.md'])
+  await ui.unmount()
+})
+
+for (const root of ['C:\\', 'c:/', 'C:']) {
+  test(`with namedFileLinks, a session at the drive root ${root} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, root)
+    const clock = folders(on, ['/Users/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[the notes](file:///C:/Windows/win.ini), [lower notes](file:///c:/windows/win.ini)', 400))
+    await clock.settle()
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the notes \(file:\/\/\/C:\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const share of ['\\\\server\\share', '//server/share/']) test(`with namedFileLinks, a UNC home names files under it and not on a sibling share, another server or in another case, with the session at ${share}`, { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: '\\\\server\\share\\me' }, share)
+  const clock = folders(on, [])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[mine](file://server/share/me/x.txt), [shouting](file://SERVER/Share/me/y.txt), [sibling](file://server/share/other/x.txt), [elsewhere](file://other/share/me/x.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file://server/share/me/x.txt'])
+  for (const shown of ['shouting (file://SERVER/Share/me/y.txt)', 'sibling (file://server/share/other/x.txt)', 'elsewhere (file://other/share/me/x.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
 for (const [where, options, env] of [
   ['without namedFileLinks', {}, {}],
   ['in a terminal that draws no hyperlinks', { namedFileLinks: true }, { FORCE_HYPERLINK: '0', TERM_PROGRAM: 'Apple_Terminal' }],
@@ -1715,6 +1867,18 @@ for (const [where, options, env] of [
     const ui = await $.ui.mount(mount('[the draft](file:///home/me/drafts/x.txt)'))
     expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
     expect(await ui.find({ type: 'Text', text: /the draft \(file:\/\/\/home\/me\/drafts\/x\.txt\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const headingStyle of ['uppercase', 'underline']) {
+  test(`with namedFileLinks, a named file:// link stays clickable in an ${headingStyle} heading and a table header`, { options: { namedFileLinks: true, headingStyle } }, async ($, on) => {
+    filesAt(on, '2.1.289')
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('# [the plan](file:///home/me/plan.md)\n\n| [the draft](file:///home/me/x.txt) | n |\n|---|---|\n| a | 1 |'))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///home/me/plan.md', 'file:///home/me/x.txt'])
     await ui.unmount()
   })
 }
@@ -2137,6 +2301,28 @@ for (const tableLayout of ['classic', 'compact'] as const) {
     await ui.unmount()
   })
 }
+
+const PINNED_TABLES = {
+  'a CJK cell with spaces around a short number (#710)': ['| 職業 | 技能 |\n|---|---|\n| 乙 | 箭雨、四連箭攻速約快 1.5 倍；寒冰箭能冰凍怪物，適合搭配隊友一起打王使用 |', [' 倍；寒冰箭能冰凍怪物，適合搭配隊友一起打王使用']],
+  'a cell of several inline-code spans (#668)': ['| Label | Call |\n|---|---|\n| `vuln-remediation`, `:owned`, `:skip`, `:needs-human` | Keep: the pipeline config reads them |', [', ']],
+} as const
+
+for (const [name, [source, runs]] of Object.entries(PINNED_TABLES)) {
+  test(`the desktop app can wrap ${name}, because its plain runs are not Texts of their own`, async $ => {
+    const ui = await $.ui.mount({ ...mount(source, 90), surface: 'desktop' })
+    const texts = ((await ui.findAll({ type: 'Text' })) as { text?: string }[]).map(t => t.text ?? '')
+    expect(runs.filter(run => texts.includes(run))).toEqual([])
+    expect(runs.filter(run => !texts.some(text => text.includes(run)))).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('a short bold, code or header run of CJK in a desktop cell ends in a zero-width break, so the app can wrap it (#636)', async $ => {
+  const ui = await $.ui.mount({ ...mount('| 項目名稱與說明文字 | 備註 |\n|---|---|\n| **這是一段很重要的中文粗體說明** 請看 | `設定檔的名稱與預設數值說明` 請看 |', 90), surface: 'desktop' })
+  const broken = await spacelessCells(ui)
+  for (const run of ['項目名稱與說明文字', '這是一段很重要的中文粗體說明', '設定檔的名稱與預設數值說明']) expect(broken).toContain(`${run}\u200B`)
+  await ui.unmount()
+})
 
 test('a terminal table cell with no whitespace gets no zero-width break', async $ => {
   const ui = await $.ui.mount(mount(SPACELESS_TABLE, 90))

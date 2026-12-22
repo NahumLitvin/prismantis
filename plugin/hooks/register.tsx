@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderPropsOf, RenderSurface } from 'claude-code'
+import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderPropsOf, RenderSurface, ThemeSetArgs } from 'claude-code'
 
 import { clockText, endedAt, promptKey, sentAt, withRecord } from './clock'
 import type { Formula } from './latex'
@@ -13,10 +13,11 @@ import { drawDiagrams } from './mermaid'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, editNotes, fileRoot, hasShellOutput, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
+import { backdropOf, colorsOver, sceneOf, sceneSvg } from './backdrop'
 import { desktopLook } from './desktop'
 import { textRows } from './layout'
 import type { Style } from './theme'
@@ -31,8 +32,9 @@ const takesHint = (origin: PromptOrigin): boolean => HINTED_ORIGINS.some(kind =>
 
 const drawsWhereAsked = async ($: EngineInterface, origin: PromptOrigin, drawn: RenderSurface[]): Promise<boolean> => {
   const all = await $.session.surfaces()
+  if (!all.length) return drawn.some(s => s !== 'terminal')
   const asked = all.filter(s => (s === 'terminal') === (origin.kind === 'composer'))
-  return !all.length || (asked.length ? asked : all).some(s => drawn.includes(s))
+  return (asked.length ? asked : all).some(s => drawn.includes(s))
 }
 
 const LATEX_HINT = 'This terminal typesets LaTeX math: a formula in $$…$$ on lines of its own, or in a ```math block, renders as an image (KaTeX syntax). Inline $…$ does not render, so write inline math as plain text or Unicode.'
@@ -162,10 +164,13 @@ const firstDrawn = async ($: EngineInterface, id: string): Promise<number> => {
 
 type Typeset = Exclude<Formula, { error: true }> & { tex: string }
 
-const showsImages = async ($: EngineInterface): Promise<boolean> => {
+type ImageSupport = boolean | 'fullscreen'
+
+const showsImages = async ($: EngineInterface): Promise<ImageSupport> => {
   if (await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')) return true
   if (await $.env.get('TMUX')) return false
   const terminal = await detectTerminal($)
+  if (terminal === 'iterm') return atLeast(await $.env.get('TERM_PROGRAM_VERSION'), 3, 5) && 'fullscreen'
   return terminal === 'kitty' || terminal === 'ghostty'
 }
 
@@ -254,12 +259,12 @@ const typesetLater = async ($: EngineInterface, latex: LatexSession, texs: strin
   for (const tex of texs) latex.pending.delete(formulaKey(color, tex))
 }
 
-const mathOfBlocks = async ($: EngineInterface, latex: LatexSession, surface: string, blocks: Block[]): Promise<Map<number, Typeset>> => {
+const mathOfBlocks = async ($: EngineInterface, latex: LatexSession, probes: Probes, drawing: Drawing, blocks: Block[]): Promise<Map<number, Typeset>> => {
   const maths = [...blocks.entries()].flatMap(([i, block]) => {
     const tex = mathOf(block)
     return tex === null ? [] : [{ i, tex, key: formulaKey(latex.color, tex) }]
   })
-  if (surface !== 'terminal' || maths.length === 0) return new Map()
+  if (maths.length === 0 || !(await imagesOn($, probes, drawing))) return new Map()
   void latexEngine($, latex)
   if (!latex.ready) return new Map()
   for (const { key } of maths) latex.wanted.add(key)
@@ -289,32 +294,53 @@ type Picture = { png: string; width: number; height: number; alt: string }
 const pictureOf = async ($: EngineInterface, src: string, home: string): Promise<Omit<Picture, 'alt'> | null> => {
   const file = imageFile(src, home)
   if (!file) return null
-  const stat = 'path' in file ? await $.fs.stat(file.path).catch(() => null) : null
-  if ('path' in file && (stat?.kind !== 'file' || stat.size > MAX_IMAGE_BYTES)) return null
-  const png = 'png' in file ? file.png : await $.fs.read(file.path, { as: 'bytes' }).then(r => r.base64, () => '')
+  const png = 'png' in file ? file.png : (await $.fs.read(file.path, { as: 'bytes' })).base64
   const size = png ? pngSize(png) : null
   return size && size.width > 0 && size.height > 0 && fitsImage(png) ? { png, ...size } : null
 }
 
 const loaded = new Map<string, { picture: Promise<Omit<Picture, 'alt'> | null>; bytes: number }>()
 
-const loadPicture = ($: EngineInterface, src: string, home: string) => remember(loaded, src, () => {
-  const entry = { picture: pictureOf($, src, home), bytes: 0 }
-  void entry.picture.then(picture => {
-    entry.bytes = src.length + (picture ? (picture.png.length * 3) / 4 : 0)
-    for (const old of oldestOver(loaded, (_, e) => e.bytes)) loaded.delete(old)
-  })
-  return entry
-}, Infinity).picture
+const pictureKey = async ($: EngineInterface, src: string, home: string): Promise<string | null> => {
+  const file = imageFile(src, home)
+  if (!file || !('path' in file)) return file ? src : null
+  const stat = await $.fs.stat(file.path).catch(() => null)
+  return stat?.kind === 'file' && stat.size <= MAX_IMAGE_BYTES ? `${src}\n${stat.mtimeMs}:${stat.size}` : null
+}
 
-const imagesOn = async ($: EngineInterface, probes: Probes, surface: RenderSurface): Promise<boolean> => surface === 'terminal' && (await (probes.images ??= showsImages($).catch(() => false)))
+const loadPicture = async ($: EngineInterface, src: string, home: string) => {
+  const key = await pictureKey($, src, home)
+  if (!key) return null
+  return remember(loaded, key, () => {
+    const entry = {
+      picture: pictureOf($, src, home).catch(() => {
+        loaded.delete(key)
+        return null
+      }),
+      bytes: 0,
+    }
+    void entry.picture.then(picture => {
+      entry.bytes = key.length + (picture ? (picture.png.length * 3) / 4 : 0)
+      for (const old of oldestOver(loaded, (_, e) => e.bytes)) loaded.delete(old)
+    })
+    return entry
+  }, Infinity).picture
+}
 
-const picturesOf = async ($: EngineInterface, style: Style, probes: Probes, surface: RenderSurface, blocks: Block[]): Promise<Map<number, Picture>> => {
+type Drawing = { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }
+
+const imagesOn = async ($: EngineInterface, probes: Probes, { surface, viewport }: Drawing): Promise<boolean> => {
+  if (surface !== 'terminal') return false
+  const support = await (probes.images ??= showsImages($).catch(() => false))
+  return support === 'fullscreen' ? viewport?.isFullscreen !== false : support
+}
+
+const picturesOf = async ($: EngineInterface, style: Style, probes: Probes, drawing: Drawing, blocks: Block[]): Promise<Map<number, Picture>> => {
   const images = [...blocks.entries()].flatMap(([i, block]) => {
     const image = imageOf(block)
     return image ? [{ i, ...image }] : []
   })
-  if (images.length === 0 || !(await imagesOn($, probes, surface))) return new Map()
+  if (images.length === 0 || !(await imagesOn($, probes, drawing))) return new Map()
   await locate($, style)
   const found = await Promise.all(images.map(async ({ i, alt, src }) => {
     const picture = await loadPicture($, src, style.home)
@@ -328,17 +354,19 @@ const locate = async ($: EngineInterface, style: Style) => {
   style.home ||= (await $.env.get('HOME').catch(() => undefined)) ?? (await $.env.get('USERPROFILE').catch(() => undefined)) ?? ''
 }
 
+const WEZTERM_SERVER = /wezterm-mux-server(\.exe)?$/i
+
 const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null> => {
-  if (await $.env.get('SSH_CONNECTION') || await $.env.get('SSH_TTY')) return null
+  if (await overSsh($) || WEZTERM_SERVER.test(await $.env.get('WEZTERM_EXECUTABLE') ?? '')) return null
   if (await $.env.get('OS') === 'Windows_NT') return 'windows'
   const helper = await $.fs.stat('/usr/bin/osascript').catch(() => null)
   if (helper?.kind === 'file') return 'macos'
   return await $.env.get('WAYLAND_DISPLAY') || await $.env.get('DISPLAY') ? 'linux' : null
 }
 
-type LinkReach = { http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean }
+type LinkReach = { http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
-type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<boolean> }
+type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
 const terminalEnv = async ($: EngineInterface): Promise<TerminalEnv> => ({
   FORCE_HYPERLINK: await $.env.get('FORCE_HYPERLINK'),
@@ -368,7 +396,10 @@ const readLinkReach = async ($: EngineInterface, style: Style): Promise<LinkReac
   return { http, editor: takesEditorLinks(base), marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
 }
 
-const linkReach = ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => (probes.links ??= readLinkReach($, style))
+const linkReach = async ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => {
+  const reach = await (probes.links ??= readLinkReach($, style))
+  return style.namedFileLinks ? { ...reach, root: await $.session.root().catch(() => '') } : reach
+}
 
 type PathChecks = { asked: Set<string>; batch: string[]; list?: readonly string[]; found: ReadonlySet<string> }
 
@@ -618,14 +649,29 @@ const saveOption = ($: EngineInterface, key: SetupStep['key'], value: string): P
     (e: unknown) => `${e instanceof Error ? e.message : String(e)}. Set "${key}": "${value}" by hand in the ${$.plugin.name} options under pluginConfigs in ~/.claude/settings.json, then restart.`,
   )
 
+const paintsDesktop = (options: PluginOptions): boolean => {
+  const { desktopColors, backdrop } = resolveStyle(options)
+  return desktopColors === 'match' || backdrop !== 'off'
+}
+
+const DESKTOP_KEYS = ['desktopColors', 'backdrop'] as const
+
 const paintDesktop = async ($: EngineInterface, options: PluginOptions, name: string): Promise<boolean> => {
-  if (options.desktopColors !== 'match') return false
-  const look = desktopLook(name, resolveStyle({ ...options, theme: name }).theme)
-  try {
-    return (await $.theme.set({ colors: look.colors, overrideColorScheme: look.scheme })).isDrawn
-  } catch {
-    return false
+  if (!paintsDesktop(options)) return false
+  const style = resolveStyle({ ...options, theme: name })
+  const look = desktopLook(name, style.theme)
+  const matches = style.desktopColors === 'match'
+  const backdrop = backdropOf(style.backdrop, name, look)
+  const set = async (args: ThemeSetArgs) => {
+    try {
+      return (await $.theme.set({ ...args, overrideColorScheme: look.scheme })).isDrawn
+    } catch {
+      return undefined
+    }
   }
+  const drawn = backdrop && (await set({ backdrop, ...(matches ? { colors: colorsOver(style.backdrop, look) } : {}) }))
+  if (drawn !== undefined) return drawn
+  return matches ? ((await set({ colors: look.colors })) ?? false) : false
 }
 
 const clearDesktop = async ($: EngineInterface): Promise<void> => {
@@ -937,7 +983,7 @@ const planRow = async ($: EngineInterface, e: RenderInput<'ToolResult'>, style: 
   const reach = await linkReach($, ctx.probes, style)
   const inner = parse(found.plan, { numbers: style.highlightNumbers, paths: style.highlightPaths })
   const drawn = await withFoundPaths($, ctx.pathChecks, ctx.surfaced(style, e, reach), inner)
-  const math = await mathOfBlocks($, ctx.latex, e.surface, inner)
+  const math = await mathOfBlocks($, ctx.latex, ctx.probes, e, inner)
   const body = drawMarkdown($, el, drawn, [planBlock(found.plan)], columnsOf(e.viewport, drawn), undefined, undefined, undefined, await read($, unfolded), { id: e.props.tool_use_id, press: reach.marks }, math)
   return <el.Box flexDirection="column" rowGap={1}>{renderPlanHead(el, drawn, found.filePath)}{body}</el.Box>
 }
@@ -1048,8 +1094,9 @@ export const register: Register = (on, options) => {
   const probes: Probes = {}
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
-    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, editorLinks: links.editor, obsidianLinks: links.editor && viewport?.isFullscreen === false, fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode' }
-    return (surface === 'mobile' || surface === 'vscode') && drawn.copyButtonStyle === 'hover' ? { ...drawn, copyButtonStyle: 'inline' } : drawn
+    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, editorLinks: links.editor, obsidianLinks: links.editor && viewport?.isFullscreen === false, fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
+    const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
+    return (surface === 'mobile' || surface === 'vscode') && rooted.copyButtonStyle === 'hover' ? { ...rooted, copyButtonStyle: 'inline' } : rooted
   }
   const fullWidth = (text: string) => (style.reorder && hasRtl(text) ? { width: '100%' as const } : {})
 
@@ -1139,6 +1186,14 @@ export const register: Register = (on, options) => {
     })
   }
 
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    const scene = e.props.plugin === $.plugin.name ? sceneOf(e.props.scene) : undefined
+    if (!scene || (e.surface !== 'desktop' && e.surface !== 'mobile')) return next(e)
+    const { Svg } = $.ui.resolve(e)
+    const look = desktopLook(scene.name, resolveStyle({ ...options, theme: scene.name }).theme)
+    return <Svg source={sceneSvg(scene.kind, look)} alt="" />
+  })
+
   on('session.start', async ($, e, next) => {
     await probe($, style, probes)
     void latexEngine($, latex)
@@ -1151,9 +1206,12 @@ export const register: Register = (on, options) => {
   })
 
   on('config.set', async ($, e, next) => {
-    if (!ownRow($.plugin.name, e.key, 'desktopColors')) return next(e)
+    const key = DESKTOP_KEYS.find(k => ownRow($.plugin.name, e.key, k))
+    if (!key) return next(e)
     const written = await next(e)
-    if ('value' in written && options.desktopColors === 'match' && written.value !== 'match') await clearDesktop($)
+    if (!('value' in written)) return written
+    const after = { ...options, [key]: written.value } as PluginOptions
+    if (paintsDesktop(options) && !paintsDesktop(after)) await clearDesktop($)
     return written
   })
 
@@ -1273,7 +1331,7 @@ export const register: Register = (on, options) => {
       landing = land
       if (land) landSetupFocus($, land)
     }
-    const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e.surface) }
+    const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
     const view: SetupView = { el: $.ui.resolve(e), base, options, at, step, current: currentOf(step), columns: e.props.bodyColumns, rows: e.props.scroll.bodyRows, pick: value => void pickInPane($, picked, at, value, currentOf).catch(() => undefined) }
     return setupKeyboardPane($, view, await read($, setupFocus), picked.theme)
   })
@@ -1287,7 +1345,7 @@ export const register: Register = (on, options) => {
     const found = e.props.command === 'prismantis' ? findSetup(PRESET_NAMES, e.props.text) : undefined
     if (found) {
       const el = $.ui.resolve(e)
-      const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e.surface) }
+      const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
       return <el.Box flexDirection="column" rowGap={1}>{drawSetup($, el, base, options, found, columnsOf(e.viewport, base))}</el.Box>
     }
     const blocks = parseCached(e.props.text)
@@ -1295,10 +1353,10 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve(e)
     const { Box } = el
     const reach = await linkReach($, probes, style)
-    const math = await mathOfBlocks($, latex, e.surface, blocks)
-    const pictures = await picturesOf($, style, probes, e.surface, blocks)
+    const math = await mathOfBlocks($, latex, probes, e, blocks)
+    const pictures = await picturesOf($, style, probes, e, blocks)
     const open = await read($, unfolded)
-    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e.surface) }
+    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e) }
     return <Box flexDirection="column" rowGap={1} {...fullWidth(e.props.text)}>{drawMarkdown($, el, surfaceStyle, blocks, columnsOf(e.viewport, surfaceStyle), math, pictures, undefined, open, { id: e.requestId, press: reach.marks })}</Box>
   })
 
@@ -1333,9 +1391,9 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve(e)
     const narration = style.toolStyle === 'tree-bold' && blocks.length === 1 && blocks[0]!.kind === 'paragraph'
     const reach = await linkReach($, probes, style)
-    const math = await mathOfBlocks($, latex, e.surface, blocks)
-    const pictures = await picturesOf($, style, probes, e.surface, blocks)
-    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e.surface) }
+    const math = await mathOfBlocks($, latex, probes, e, blocks)
+    const pictures = await picturesOf($, style, probes, e, blocks)
+    const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e) }
     const open = await read($, unfolded)
     const reply = blocks.length > 1 || hasRtl(e.props.text) ? e.props.text : undefined
     const corner = reply !== undefined && markerRoom(surfaceStyle) > 0

@@ -10,7 +10,7 @@
 
 Dark: `catppuccin-mocha` (default), `dracula`, `nord`, `tokyo-night`, `gruvbox-dark`, `rose-pine`, `everforest`, `github-dark`, `one-dark`, `solarized-dark`, `neon`, `kanagawa-wave`, `morning-haze`.
 
-Light: `catppuccin-latte`, `gruvbox-light`, `rose-pine-dawn`, `github-light`, `solarized-light`.
+Light: `catppuccin-latte`, `gruvbox-light`, `rose-pine-dawn`, `github-light`, `solarized-light`, `bailu-light`.
 
 `mono` drops the palette for bold and dim; alerts keep their colors. Switch with `/prismantis theme nord`, or run `/prismantis` for the help screen with every theme. Every palette is MIT licensed and credited in [THIRD_PARTY_NOTICES.md](../plugin/THIRD_PARTY_NOTICES.md).
 
@@ -25,6 +25,19 @@ In the Claude Code desktop app, prismantis can paint the whole Code tab in the t
 To go back, run `/prismantis setup desktop off` (or set it to `off` in `/config`): prismantis clears its colors once and the app's own look returns. The colors come from each palette through prismantis's own mapper, which holds text to a contrast floor so the app doesn't refuse the theme. Your `*Color` overrides carry over, like `accentColor`.
 
 There's one desktop theme per session, so with `match` on, prismantis and another mod that sets desktop colors or a backdrop replace each other; use one at a time. The terminal, VS Code and older Claude Code versions keep their own colors, and prismantis skips the call there without a message.
+
+### A backdrop for the desktop app
+
+`backdrop` draws something behind the conversation in the Claude Code desktop and mobile apps, in the colors of your theme. It's off until you pick one, with `/prismantis setup backdrop glow` or in `/config`, and needs Claude Code **2.1.325** or later.
+
+| `backdrop` | What it draws | |
+|---|---|---|
+| `off` (default) | nothing, the app's own background | |
+| `still` | a gradient in the theme's colors | ![A reply over the still backdrop in the Claude Code desktop app](desktop/backdrop-still.png) |
+| `grid` | a faint grid that moves slowly, over a low light | ![A reply over the grid backdrop in the Claude Code desktop app](desktop/backdrop-grid.png) |
+| `glow` | two soft lights that drift | ![A reply over the glow backdrop in the Claude Code desktop app](desktop/backdrop-glow.png) |
+
+It works with `desktopColors` on or off. With `match`, the text colors move just enough to keep their contrast over the backdrop. With `off`, the app keeps its own text colors and only its light or dark mode follows the theme. `grid` and `glow` stop moving when your system asks for reduced motion, and a tinted layer over them keeps text readable. A reply drawn as a card covers the backdrop, so it shows around the card. `/prismantis setup backdrop off` takes it away.
 
 ## Your prompts
 
@@ -108,7 +121,7 @@ Links that open a file in an editor are clickable from Claude Code 2.1.294 on: `
 
 Obsidian links that open a note, `obsidian://open` and `obsidian:///path`, open Obsidian on click from Claude Code 2.1.294 on, outside fullscreen mode, where the terminal opens the click. In fullscreen mode Claude Code opens the click itself and refuses `obsidian:`, so these links stay text there. One that carries `append` or `prepend` or targets a file Obsidian would hand to another app, such as a `.app` or `.command`, any other Obsidian action such as `new` or a plugin's `adv-uri`, and links to any other app stay text, so a click cannot write a note or run a command.
 
-With `namedFileLinks` on, a `file://` link to a file under your home folder, such as `[the draft](file:///Users/me/drafts/x.txt)`, draws as its name alone and still opens the file on click, in a terminal that draws hyperlinks. Without it, a file link whose name is not its own path draws as its name and target, so it cannot hide where a click goes. A link outside your home folder, one with `..` or `.` in its path, one whose text is itself a path, a launcher, and every file link in a terminal that draws no hyperlinks keep showing the target. The check reads the written path, so a symbolic link under your home folder that points elsewhere still counts as under home.
+With `namedFileLinks` on, a `file://` link to a file under your home folder or the session's project folder, such as `[the draft](file:///Users/me/drafts/x.txt)`, draws as its name alone and still opens the file on click, in a terminal that draws hyperlinks. Without it, a file link whose name is not its own path draws as its name and target, so it cannot hide where a click goes. A link outside both folders, one with `..` or `.` in its path, one whose text is itself a path, a launcher, and every file link in a terminal that draws no hyperlinks keep showing the target. The check reads the written path, so a symbolic link under either folder that points elsewhere still counts as under it. On Windows the drive letter matches in either case, and folder names only as written.
 
 With `slackTeams` set to `host=id` pairs, such as `example.slack.com=T0123456789` (the enterprise id `E...` for an Enterprise Grid host like `acme.enterprise.slack.com`), a message link to one of those hosts, such as `https://example.slack.com/archives/C0123456789/p1700000000000100`, opens the message in the Slack app on click, in fullscreen mode too, from Claude Code 2.1.294 on in a terminal that draws hyperlinks. A reply's link opens its thread. The link keeps its text and color and copies as the web link. Links to other hosts, links on desktop, and every link while `slackTeams` is empty stay web links. Find the id in a `slack://` link Slack gives you, or ask your Slack admin.
 
