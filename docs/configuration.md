@@ -58,6 +58,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `replyStyle` | `auto` (`bubble` while `promptStyle` is `bubble`, else `off`), `bubble`, `solid`, `framed`, `off` | `auto` |
 | `bubbleLabels` | `large` (`⬤`), `small` (`●`), `off` (no labels) | `large` |
 | `clock` | `off`, `24h`, `12h` | `off` |
+| `clockPosition` | `inside`, `below` (`below` draws the time under a `bubble` or `framed` prompt instead of before its text; needs `clock` on; other styles ignore it) | `inside` |
 | `headingStyle` | `banner`, `bold`, `underline`, `uppercase` | `banner` |
 | `highlightNumbers` | `true`, `false` | `true` |
 | `highlightPaths` | `true`, `false` | `true` |

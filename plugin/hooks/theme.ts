@@ -62,6 +62,7 @@ export type Style = {
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
   clock: Clock
+  clockPosition: 'inside' | 'below'
   toolStyle: 'chat' | 'tree-dim' | 'tree-bold' | 'classic'
   toolOutput: 'full' | 'quiet' | 'rows'
   thinkingStyle: ThinkingStyle
@@ -191,6 +192,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
+    clockPosition: pick(options.clockPosition, ['inside', 'below'] as const, 'inside'),
     toolStyle: pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat'),
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),
     thinkingStyle: pick(options.thinkingStyle, ['native', 'summary', 'full'] as const, 'native'),

@@ -246,6 +246,13 @@
       "default": "off",
       "options": ["off", "24h", "12h"]
     },
+    "clockPosition": {
+      "type": "string",
+      "title": "Prompt time position",
+      "description": "Where a bubble or framed prompt shows the time you sent it. inside: in the bubble, before your text. below: under the bubble on the side it sits on, like a chat app, so your text gets the whole bubble. Needs clock on. The other prompt styles ignore it.",
+      "default": "inside",
+      "options": ["inside", "below"]
+    },
     "toolStyle": {
       "type": "string",
       "title": "Tool row style",
