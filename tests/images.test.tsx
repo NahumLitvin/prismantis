@@ -36,8 +36,11 @@ const files = (on: On, found: Record<string, string> = {}, kinds: Record<string,
   return reads
 }
 
-test('a local PNG on its own line draws as an image in kitty', async ($, on) => {
-  mock.env(on, KITTY)
+for (const [name, env] of [
+  ['kitty', KITTY],
+  ['iTerm2', { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.5.0', HOME: '/home/me' }],
+] as const) test(`a local PNG on its own line draws as an image in ${name}`, async ($, on) => {
+  mock.env(on, env)
   const reads = files(on, { '/home/me/shot.png': PNG_160x80 })
 
   const ui = await $.ui.mount(reply('Here:\n\n![the screenshot](~/shot.png)'))
@@ -48,6 +51,20 @@ test('a local PNG on its own line draws as an image in kitty', async ($, on) => 
   expect(Number(image?.props.columns) / Number(image?.props.rows)).toBe(4)
   expect(reads).toEqual(['/home/me/shot.png'])
   await ui.unmount()
+})
+
+test('iTerm2 outside fullscreen, where Claude Code draws no picture, keeps the link', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.5.0', HOME: '/home/me' })
+  files(on, { '/home/me/shot.png': PNG_160x80 })
+  const mounted = (isFullscreen: boolean) => ({ ...reply('![the screenshot](~/shot.png)'), viewport: { columns: 120, rows: 40, isFullscreen } })
+
+  const classic = await $.ui.mount(mounted(false))
+  expect(await classic.find({ type: 'Image' })).toBeUndefined()
+  expect((await classic.findAll({ type: 'Text', text: /^the screenshot$/ })).map(n => n.props.color)).toContain(PRESETS['catppuccin-mocha'].link)
+  await classic.unmount()
+  const fullscreen = await $.ui.mount(mounted(true))
+  expect(await fullscreen.find({ type: 'Image' })).toBeDefined()
+  await fullscreen.unmount()
 })
 
 test('a PNG data URL draws without reading a file', async ($, on) => {
@@ -74,8 +91,12 @@ test('a web image is never fetched and stays a link with its alt text', async ($
   await ui.unmount()
 })
 
-test('other terminals show the alt text instead of the markdown', async ($, on) => {
-  mock.env(on, { TERM: 'xterm-256color', HOME: '/home/me' })
+for (const [name, env] of [
+  ['other terminals show', { TERM: 'xterm-256color', HOME: '/home/me' }],
+  ['iTerm2 before 3.5 shows', { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.4.23', HOME: '/home/me' }],
+  ['iTerm2 of unknown version shows', { TERM_PROGRAM: 'iTerm.app', HOME: '/home/me' }],
+] as const) test(`${name} the alt text instead of the markdown`, async ($, on) => {
+  mock.env(on, env)
   const reads = files(on, { '/home/me/shot.png': PNG_160x80 })
 
   const ui = await $.ui.mount(reply('![the screenshot](~/shot.png)'))

@@ -47,7 +47,7 @@ Then `/prismantis setup` picks a theme and the five main styles from drawn sampl
 - **Chat layout**: your prompts on the right in a bubble, Claude's replies on the left.
 - **Tool rows** that say what Claude did, `Ran npm test`, `Read src/app.ts`, with diff cards for edits.
 - **Copy buttons** on tables, code, diagrams and replies: markdown, text art, HTML or PNG.
-- Also [figures](docs/diagrams.md#figures), [LaTeX math](docs/diagrams.md#latex-math) in kitty and Ghostty, [right-to-left text](docs/appearance.md#right-to-left) and [full desktop app themes](docs/appearance.md#full-app-themes-for-claude-code-desktop).
+- Also [figures](docs/diagrams.md#figures), [LaTeX math](docs/diagrams.md#latex-math) in kitty, Ghostty and iTerm2, [right-to-left text](docs/appearance.md#right-to-left) and [full desktop app themes](docs/appearance.md#full-app-themes-for-claude-code-desktop).
 
 ![Tool rows: plain Claude Code on the left, prismantis on the right](docs/compare/tools.png)
 
@@ -93,7 +93,7 @@ Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options`
 
 **Will it slow Claude Code down?** No. prismantis lays out the full demo reply in about 5 ms cold and 1 ms warm on an M4 Pro. Check it on your machine with `npm --prefix scripts run bench`.
 
-**Which terminals work?** Any terminal Claude Code runs in; CI tests on macOS, Linux and Windows. The desktop app, VS Code and mobile use the same mod API. LaTeX math needs kitty or Ghostty outside tmux; round pies draw as an image there and as text elsewhere. A diagram too big for the window falls back to its source, never to garbage.
+**Which terminals work?** Any terminal Claude Code runs in; CI tests on macOS, Linux and Windows. The desktop app, VS Code and mobile use the same mod API. LaTeX math needs kitty, Ghostty or iTerm2 3.5 or later in fullscreen outside tmux; round pies draw as an image in kitty and Ghostty and as text elsewhere. A diagram too big for the window falls back to its source, never to garbage.
 
 **How do I update, turn it off or remove it?** Update with the command below, then `/reload` in each open session. Turn it off in `/plugin` and Claude Code's own renderer comes back at once. Remove it with `claude plugin uninstall prismantis@prismantis`.
 

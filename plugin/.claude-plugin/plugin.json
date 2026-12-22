@@ -594,7 +594,7 @@
     "imageSize": {
       "type": "string",
       "title": "Image size",
-      "description": "The tallest a Markdown image on a line of its own draws in kitty and Ghostty, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
+      "description": "The tallest a Markdown image on a line of its own draws in kitty, Ghostty and iTerm2 3.5 or later in fullscreen, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
       "default": "small",
       "options": ["small", "medium", "large"]
     },
@@ -670,7 +670,7 @@
     "latex": {
       "type": "boolean",
       "title": "LaTeX math",
-      "description": "Draw $$ and ```math formulas as typeset images in kitty and Ghostty (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
+      "description": "Draw $$ and ```math formulas as typeset images in kitty, Ghostty and iTerm2 3.5 or later in fullscreen (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
       "default": false
     },
     "slackTeams": {
