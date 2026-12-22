@@ -2300,6 +2300,28 @@ for (const tableLayout of ['classic', 'compact'] as const) {
   })
 }
 
+const PINNED_TABLES = {
+  'a CJK cell with spaces around a short number (#710)': ['| 職業 | 技能 |\n|---|---|\n| 乙 | 箭雨、四連箭攻速約快 1.5 倍；寒冰箭能冰凍怪物，適合搭配隊友一起打王使用 |', [' 倍；寒冰箭能冰凍怪物，適合搭配隊友一起打王使用']],
+  'a cell of several inline-code spans (#668)': ['| Label | Call |\n|---|---|\n| `vuln-remediation`, `:owned`, `:skip`, `:needs-human` | Keep: the pipeline config reads them |', [', ']],
+} as const
+
+for (const [name, [source, runs]] of Object.entries(PINNED_TABLES)) {
+  test(`the desktop app can wrap ${name}, because its plain runs are not Texts of their own`, async $ => {
+    const ui = await $.ui.mount({ ...mount(source, 90), surface: 'desktop' })
+    const texts = ((await ui.findAll({ type: 'Text' })) as { text?: string }[]).map(t => t.text ?? '')
+    expect(runs.filter(run => texts.includes(run))).toEqual([])
+    expect(runs.filter(run => !texts.some(text => text.includes(run)))).toEqual([])
+    await ui.unmount()
+  })
+}
+
+test('a short bold, code or header run of CJK in a desktop cell ends in a zero-width break, so the app can wrap it (#636)', async $ => {
+  const ui = await $.ui.mount({ ...mount('| 項目名稱與說明文字 | 備註 |\n|---|---|\n| **這是一段很重要的中文粗體說明** 請看 | `設定檔的名稱與預設數值說明` 請看 |', 90), surface: 'desktop' })
+  const broken = await spacelessCells(ui)
+  for (const run of ['項目名稱與說明文字', '這是一段很重要的中文粗體說明', '設定檔的名稱與預設數值說明']) expect(broken).toContain(`${run}\u200B`)
+  await ui.unmount()
+})
+
 test('a terminal table cell with no whitespace gets no zero-width break', async $ => {
   const ui = await $.ui.mount(mount(SPACELESS_TABLE, 90))
   expect(await spacelessCells(ui)).toEqual([])
