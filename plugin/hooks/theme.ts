@@ -54,6 +54,7 @@ export type Style = {
   proseStyle: ProseStyle
   promptStyle: 'bubble' | 'framed' | 'wide' | 'bar' | 'chevron' | 'off'
   promptAlign: 'right' | 'left'
+  promptWidth: 'fit' | 'full'
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
   clock: Clock
@@ -62,6 +63,7 @@ export type Style = {
   runningDot: 'ring' | 'blink'
   dotDark?: boolean
   unreadPrompts: boolean
+  messageNav: boolean
   narration?: boolean
   ink?: string
   inside?: 'quote' | 'alert'
@@ -98,6 +100,8 @@ export type Style = {
   httpLinks: boolean
   editorLinks: boolean
   obsidianLinks: boolean
+  slackTeams: ReadonlyMap<string, string>
+  namedFileLinks: boolean
   fileLinks: string | null
   pathLinks: boolean
   hyperlinks: boolean
@@ -137,6 +141,12 @@ export const pickTheme = (value: unknown, random = Math.random): string => {
   return (PRESET_NAMES as readonly unknown[]).includes(name) ? String(name) : 'catppuccin-mocha'
 }
 
+const slackTeamsOf = (value: unknown): ReadonlyMap<string, string> =>
+  new Map(typeof value !== 'string' ? [] : value.split(',').flatMap(pair => {
+    const m = /^\s*([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\s*=\s*([ET][A-Z0-9]{8,})\s*$/.exec(pair)
+    return m ? [[m[1]!, m[2]!] as const] : []
+  }))
+
 export const resolveStyle = (options: PluginOptions): Style => {
   const preset = (PRESET_NAMES as string[]).includes(String(options.theme)) ? (String(options.theme) as PresetName) : 'catppuccin-mocha'
   const base: Theme = PRESETS[preset]
@@ -170,6 +180,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     proseStyle: pick(options.proseStyle, ['off', 'shaped', 'clauses', 'highlight'] as const, 'off'),
     promptStyle: pick(options.promptStyle, ['bubble', 'framed', 'wide', 'bar', 'chevron', 'off'] as const, 'bubble'),
     promptAlign: pick(options.promptAlign, ['right', 'left'] as const, 'right'),
+    promptWidth: pick(options.promptWidth, ['fit', 'full'] as const, 'fit'),
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
@@ -177,6 +188,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),
     runningDot: pick(options.runningDot, ['ring', 'blink'] as const, 'ring'),
     unreadPrompts: options.unreadPrompts === true,
+    messageNav: options.messageNav === true,
     diffStyle: pick(options.diffStyle, ['card', 'full', 'marks', 'bar'] as const, 'card'),
     shellEdits: pick(options.shellEdits, ['list', 'diffs'] as const, 'list'),
     codeStyle: pick(options.codeStyle, ['plain', 'framed', 'filled', 'card'] as const, 'plain'),
@@ -202,6 +214,8 @@ export const resolveStyle = (options: PluginOptions): Style => {
     httpLinks: false,
     editorLinks: false,
     obsidianLinks: false,
+    slackTeams: slackTeamsOf(options.slackTeams),
+    namedFileLinks: options.namedFileLinks === true,
     fileLinks: null,
     pathLinks: false,
     hyperlinks: false,

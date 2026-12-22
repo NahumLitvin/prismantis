@@ -1,6 +1,6 @@
 {
   "name": "prismantis",
-  "version": "0.53.0",
+  "version": "0.55.1",
   "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
   "author": {
     "name": "Nahum Litvin",
@@ -191,6 +191,13 @@
       "default": "right",
       "options": ["right", "left"]
     },
+    "promptWidth": {
+      "type": "string",
+      "title": "Your prompt width",
+      "description": "How wide your prompts draw with promptStyle bubble or framed. fit: as wide as the longest line, at most three quarters of the window. full: across the whole width, keeping the fill, the frame color and the You ⬤ label. The other prompt styles ignore it.",
+      "default": "fit",
+      "options": ["fit", "full"]
+    },
     "replyStyle": {
       "type": "string",
       "title": "Claude's reply style",
@@ -237,6 +244,12 @@
       "type": "boolean",
       "title": "Unread prompts",
       "description": "Draw a prompt you sent in the comment grey, blinking to the rule color, until the model starts answering the request that carries it, like Claude Code's own grey queued prompts. Slash commands are left alone.",
+      "default": false
+    },
+    "messageNav": {
+      "type": "boolean",
+      "title": "Message buttons",
+      "description": "In fullscreen, draw ▲ and ▼ at the right end of the band above the prompt. ▲ scrolls back to the message before the one at the top of the screen, yours or Claude's, or to the start of that one when its top is scrolled off. ▼ scrolls on to the next. With the band focused (ctrl+x tab), k and j press them.",
       "default": false
     },
     "toolOutput": {
@@ -306,7 +319,7 @@
     "highlightOutput": {
       "type": "boolean",
       "title": "Highlight tool output",
-      "description": "Color tool results that are JSON, JSON lines or a diff, like MCP replies and jq or git diff output, pretty-print minified JSON when expanded with ctrl+o, and mark the size and saved file of a result too large to show. Needs toolRows on.",
+      "description": "Color tool results that are JSON, JSON lines or a diff, like MCP replies and jq or git diff output, draw a git diff as diff cards with the changed words marked, pretty-print minified JSON when expanded with ctrl+o, and mark the size and saved file of a result too large to show. Needs toolRows on.",
       "default": false
     },
     "fullPaths": {
@@ -581,7 +594,7 @@
     "imageSize": {
       "type": "string",
       "title": "Image size",
-      "description": "The tallest a Markdown image on a line of its own draws in kitty and Ghostty, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
+      "description": "The tallest a Markdown image on a line of its own draws in kitty, Ghostty and iTerm2 3.5 or later in fullscreen, never wider than the terminal. small: 20 rows. medium: 40 rows. large: 60 rows.",
       "default": "small",
       "options": ["small", "medium", "large"]
     },
@@ -657,7 +670,19 @@
     "latex": {
       "type": "boolean",
       "title": "LaTeX math",
-      "description": "Draw $$ and ```math formulas as typeset images in kitty and Ghostty (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
+      "description": "Draw $$ and ```math formulas as typeset images in kitty, Ghostty and iTerm2 3.5 or later in fullscreen (not under tmux) with RaTeX's renderer, installed as ratex-render on your PATH. Off runs nothing. Formulas that can't be drawn stay as text.",
+      "default": false
+    },
+    "slackTeams": {
+      "type": "string",
+      "title": "Slack app links",
+      "description": "Slack workspaces whose message links open in the Slack app: host=id pairs separated by commas, such as acme.slack.com=T0123456789. The id is the team id (T...), or the enterprise id (E...) for an Enterprise Grid host like acme.enterprise.slack.com. Links to other hosts, and all links while this is empty, stay web links.",
+      "default": ""
+    },
+    "namedFileLinks": {
+      "type": "boolean",
+      "title": "Named links to your own files",
+      "description": "Draw a file:// link to a file under your home folder or the session's project folder as its name alone, like [the draft](file:///Users/me/drafts/x.txt), and keep it clickable. Off, a file link whose name is not its own path shows its target next to the name. Links outside both folders, ones with .. in the path, ones whose text is itself a path, launchers and terminals that draw no hyperlinks always show the target.",
       "default": false
     }
   }

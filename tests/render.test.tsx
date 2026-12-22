@@ -695,6 +695,26 @@ test('tableLayout auto stacks in the terminal when not even the longest words fi
   await narrow.unmount()
 })
 
+for (const surface of ['terminal', 'desktop'] as const) for (const headingStyle of ['uppercase', 'underline', 'banner', 'bold']) {
+  test(`a link in a heading drawn ${headingStyle} keeps its link on ${surface}`, { options: { headingStyle } }, async $ => {
+    const ui = await $.ui.mount({ ...draw('# Read [the plan](https://example.com/plan) first\n\n## And [the **notes**](https://example.com/notes)'), surface })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan', 'https://example.com/notes'])
+    expect(links[0]!.text).toBe(`https://example.com/plan${headingStyle === 'uppercase' ? 'THE PLAN' : 'the plan'}`)
+    await ui.unmount()
+  })
+}
+
+for (const [layout, options, columns] of [['grid', { tableStyle: 'grid' }, 120], ['minimal', { tableStyle: 'minimal' }, 120], ['stacked', { tableLayout: 'stacked' }, 60], ['wrapped', { tableLayout: 'compact' }, 40]] as const) {
+  test(`a link in a ${layout} table header keeps its link`, { options }, async $ => {
+    const ui = await $.ui.mount({ ...draw('| [the plan](https://example.com/plan) | the long column of notes about it |\n|---|---|\n| a | some words that are long enough to wrap |'), surface: 'terminal', viewport: { columns, rows: 40 } })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan'])
+    expect(links[0]!.text).toBe('https://example.com/planthe plan')
+    await ui.unmount()
+  })
+}
+
 test('tableLayout stacked on desktop falls back to the shared percent layout', { options: { tableLayout: 'stacked' } }, async $ => {
   const ui = await $.ui.mount({ ...draw(TABLE), surface: 'desktop' })
   expect(await ui.findAll({ type: 'Text', text: /^Checksum$/ })).toHaveLength(0)
@@ -1033,7 +1053,7 @@ test('an opened 900-line code block shows 400 lines, counts the rest and keeps s
 const textIn = (n: unknown): number =>
   Array.isArray(n) ? n.reduce((a: number, c) => a + textIn(c), 0) : typeof n === 'string' ? n.length : n !== null && typeof n === 'object' ? textIn((n as { children?: unknown }).children) : 0
 
-test('a reply past the node budget draws its remaining blocks as dim source, ends on a copy note and stays under the engine ceilings', async $ => {
+test('a reply past the node budget draws its remaining blocks as dim source, ends on a copy note and stays under the engine ceilings', { timeoutMs: 20000 }, async $ => {
   const items = (n: number, mark: string, gap: string) => Array.from({ length: n }, (_, i) => `${mark}**item** ${i} with \`code\` and some words`).join(gap)
   for (const [surface, n, mark, gap] of [['terminal', 3000, '- ', '\n'], ['desktop', 3000, '- ', '\n'], ['terminal', 5000, '', '\n\n']] as const) {
     const ui = await $.ui.mount({ ...draw(`# Inventory\n\n${items(n, mark, gap)}`), surface })

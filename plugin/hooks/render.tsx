@@ -9,7 +9,7 @@ import type { AnsiRun } from './ansi'
 import { ansiLines, hasAnsi, hasLook } from './ansi'
 import { CONTROL, displayText, DRIVE_PATH, inlineText, isPathSpelling, isWebLink, NAME, nestedBlocks, parseInline, PART, pathSpellings, texParses, texText } from './markdown'
 import type { Flow } from './rtl'
-import { LTR_BLANK, ROW_MARK, ROW_MARK_TEXT, WALL, codeVisual, commentTail, commentVisual, containsRtl, engineProse, flow, hasRtl, heldCell, listMarker, opensLatin, terminalLine } from './rtl'
+import { LTR_BLANK, ROW_MARK, ROW_MARK_TEXT, WALL, codeVisual, commentTail, commentVisual, containsRtl, dropsMarks, engineProse, flow, hasRtl, heldCell, listMarker, opensLatin, terminalLine, undirected } from './rtl'
 import type { Style, Theme } from './theme'
 import { statusEdge, statusFooter, statusHeavy, statusLook, statusOf, statusRows } from './status'
 import type { Bucket } from './status'
@@ -49,11 +49,13 @@ const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
 const hasLink = (nodes: Inline[]): boolean => nodes.some(n => n.kind === 'link' || ('children' in n && hasLink(n.children)))
 
 const headerRuns = (nodes: Inline[]): Inline[] =>
-  nodes.flatMap(n => (n.kind === 'footnote' ? [n] : 'children' in n ? headerRuns(n.children) : [{ kind: 'text' as const, text: n.text }]))
+  nodes.flatMap(n => (n.kind === 'footnote' || n.kind === 'link' ? [n] : 'children' in n ? headerRuns(n.children) : [{ kind: 'text' as const, text: n.text }]))
     .reduce<Inline[]>((out, n) => {
       const last = out[out.length - 1]
       return n.kind === 'text' && last?.kind === 'text' ? [...out.slice(0, -1), { kind: 'text', text: last.text + n.text }] : [...out, n]
     }, [])
+
+const flatRuns = (el: ElementTable, style: Style, runs: Inline[], key: string) => (hasLink(runs) ? renderInline(el, style, headerRuns(runs), key) : inlineText(runs))
 
 const HTTP_LINKS_FROM = [2, 1, 289]
 const EDITOR_LINKS_FROM = [2, 1, 294]
@@ -87,7 +89,7 @@ const versionOf = (value = ''): number[] => {
   return short ? [0, Number(short[1])] : value.split('.').map(n => Number.parseInt(n, 10))
 }
 
-const atLeast = (value: string | undefined, major: number, minor: number): boolean => {
+export const atLeast = (value: string | undefined, major: number, minor: number): boolean => {
   const [a = Number.NaN, b = Number.NaN] = versionOf(value)
   return a > major || (a === major && b >= minor)
 }
@@ -110,7 +112,7 @@ export const drawsHyperlinks = (env: TerminalEnv): boolean => {
     || env.TERMINAL_EMULATOR === 'JetBrains-JediTerm'
 }
 
-type Reach = Pick<Style, 'httpLinks' | 'editorLinks' | 'obsidianLinks' | 'fileLinks' | 'pathLinks' | 'fullPaths' | 'hyperlinks' | 'cwd' | 'home' | 'found'>
+type Reach = Pick<Style, 'shape' | 'httpLinks' | 'editorLinks' | 'obsidianLinks' | 'slackTeams' | 'namedFileLinks' | 'fileLinks' | 'pathLinks' | 'fullPaths' | 'hyperlinks' | 'cwd' | 'home' | 'found'>
 
 const LAUNCHERS = new Set([
   'app', 'command', 'tool', 'terminal', 'pkg', 'mpkg', 'mobileconfig', 'prefpane', 'workflow', 'action', 'fileloc', 'inetloc', 'webloc',
@@ -245,6 +247,36 @@ const hidesFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: str
   return shown === undefined || shown !== withoutSlash(linkPath(root, href))
 }
 
+const FILE_NAMED = /\.[a-z0-9]{1,10}$/i
+const PATH_SHAPED = /[/\\\u2044\u2215\u2571\u29f8\ufe68\uff0f\uff3c]|^(~|file:)/i
+
+const WINDOWS_TOP = /^(?:[a-z]:|[\\/]{2}[^\\/]+[\\/][^\\/]+)(?=[\\/]|$)/i
+
+const windowsPath = (path: string): string => `${/^[a-z]:/i.test(path) ? '/' : ''}${path.replace(/\\/g, '/')}`
+
+const ownFolder = (folder: string): string | undefined => {
+  const top = WINDOWS_TOP.exec(folder)?.[0]
+  const path = withoutSlash(top === undefined ? folder : windowsPath(folder))
+  const root = top === undefined ? '/' : windowsPath(top)
+  return path && path.startsWith('/') && path !== root && !/^\/mnt(\/[a-z])?$/i.test(path) ? path : undefined
+}
+
+const driveLower = (path: string): string => path.replace(/^\/[A-Z]:/, drive => drive.toLowerCase())
+
+const isUnder = (path: string, folder: string): boolean => driveLower(path).startsWith(`${driveLower(folder)}/`)
+
+const namesOwnFile = (reach: Reach, n: Extract<Inline, { kind: 'link' }>, href: string): boolean => {
+  const root = reach.fileLinks ?? 'file://'
+  const owned = [reach.home, reach.cwd].flatMap(folder => ownFolder(folder) ?? [])
+  const path = withoutSlash(linkPath(root, href))
+  if (!reach.namedFileLinks || !reach.hyperlinks || owned.length === 0 || path === undefined || n.href.includes('\\')) return false
+  const label = n.text.trim()
+  if (label.replace(ZERO_WIDTH, '') !== label || PATH_SHAPED.test(label) || labelPath(reach, root, label) !== undefined) return false
+  const name = label.replace(/[.,;:!?]+$/, '')
+  if (FILE_NAMED.test(name) && label !== path.slice(path.lastIndexOf('/') + 1)) return false
+  return !path.split(/[\\/]/).some(part => part === '..' || part === '.') && owned.some(folder => isUnder(path, folder))
+}
+
 const ZERO_WIDTH = /[\p{Cf}\u034f\u180e]/gu
 
 const WEB_TLDS = new Set(['com', 'org', 'net', 'io', 'dev', 'app', 'ai', 'co', 'gov', 'edu', 'info', 'biz', 'me', 'xyz', 'example', 'test', 'uk', 'de', 'fr', 'eu', 'ie', 'il', 'ca', 'au', 'jp', 'cn', 'ru', 'br', 'in'])
@@ -273,9 +305,25 @@ const spoofs = (label: string, href: string): boolean => {
 
 const drawnLink = (n: Extract<Inline, { kind: 'link' }>, reach: Reach): Inline => {
   const href = reach.fileLinks !== null && /^file:/i.test(n.href) ? fileHref(reach.fileLinks, n.href) : n.href
-  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || hidesFile(reach, n, href) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
+  if (!isHyperlink(n.href, reach) || encodedLength(href) > LINK_MAX || (hidesFile(reach, n, href) && !namesOwnFile(reach, n, href)) || spoofs(n.text, n.href)) return { kind: 'text', text: plainLink(n.text.replace(ZERO_WIDTH, ''), n.href) }
   if (!reach.hyperlinks && /^file:/i.test(n.href)) return { kind: 'path', text: n.text }
-  return href === n.href ? n : { ...n, href }
+  const slack = slackHref(reach, href)
+  const target = slack !== undefined && encodedLength(slack) <= LINK_MAX ? slack : href
+  return target === n.href ? n : { ...n, href: target }
+}
+
+const SLACK_MESSAGE = /^https:\/\/([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\/archives\/([CGD][A-Z0-9]{8,})\/p(\d{10})(\d{6})(?:\?([^#]*))?(?:#.*)?$/
+
+const slackHref = (reach: Reach, href: string): string | undefined => {
+  const m = reach.slackTeams.size > 0 && reach.editorLinks && reach.hyperlinks ? SLACK_MESSAGE.exec(href) : null
+  const team = m ? reach.slackTeams.get(m[1]!) : undefined
+  if (!m || !team) return undefined
+  const message = `${m[3]}.${m[4]}`
+  const query = new URLSearchParams(m[5] ?? '')
+  const written = query.get('thread_ts')
+  if (written !== null && !/^\d{10}\.\d{6}$/.test(written)) return undefined
+  const thread = written ?? message
+  return `slack://channel?team=${team}&id=${m[2]}&message=${message}&thread_ts=${thread}`
 }
 
 const linksAsPath = (path: string): boolean => !path.startsWith('/') || /^\/[^/]+\/+[^/]/.test(path.replace(/\.+$/, ''))
@@ -444,7 +492,7 @@ export const toolPathsToProbe = (reach: Reach, inputs: unknown[]): string[] =>
   reach.pathLinks && reach.fileLinks !== null ? inputs.flatMap(input => PATH_FIELDS.flatMap(k => { const path = field(input, k); return path === undefined ? [] : bareKey(reach, toolHref(reach, path)) })) : []
 
 const hyperlinkBlock = (block: Block, reach: Reach): Block => {
-  const drawn = (nodes: Inline[]) => hyperlinks(nodes, reach)
+  const drawn = (nodes: Inline[]) => (dropsMarks(reach.shape) ? undirected(hyperlinks(nodes, reach)) : hyperlinks(nodes, reach))
   switch (block.kind) {
     case 'heading':
     case 'paragraph':
@@ -476,7 +524,7 @@ const hyperlinked = new WeakMap<Block, Record<string, Block>>()
 const drawable = (block: Block, reach: Reach): Block => {
   const cached = hyperlinked.get(block) ?? {}
   hyperlinked.set(block, cached)
-  const key = `${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
+  const key = `${reach.shape}${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${reach.namedFileLinks ? `1${reach.home}\0${reach.cwd}\0` : '0'}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
   return (cached[key] ??= hyperlinkBlock(block, reach))
 }
 
@@ -677,8 +725,8 @@ const pressInline = (el: ElementTable, style: Style, nodes: Inline[], columns: n
 export const PRISM_COLORS: Record<string, keyof Theme> = {
   comment: 'codeComment', prolog: 'codeComment', doctype: 'codeComment', cdata: 'codeComment',
   string: 'codeString', char: 'codeString', 'template-string': 'codeString', 'attr-value': 'codeString', url: 'codeString',
-  number: 'number', boolean: 'number', constant: 'number', symbol: 'number', inserted: 'number',
-  keyword: 'codeFlag', important: 'codeFlag', atrule: 'codeFlag', rule: 'codeFlag', deleted: 'codeFlag',
+  number: 'number', boolean: 'number', constant: 'number', symbol: 'number', inserted: 'diffAdded',
+  keyword: 'codeFlag', important: 'codeFlag', atrule: 'codeFlag', rule: 'codeFlag', deleted: 'diffRemoved',
   function: 'codeCommand', 'class-name': 'codeCommand', builtin: 'codeCommand', key: 'codeCommand', selector: 'codeCommand',
   property: 'link', tag: 'link', 'attr-name': 'emphasis', variable: 'emphasis', regex: 'path',
 }
@@ -727,10 +775,13 @@ const pushText = (out: Segment[][], text: string, color: string | undefined, ita
   return false
 }
 
+const inkOf = (theme: Theme, slot: keyof Theme): string | undefined =>
+  theme[slot] ?? (slot === 'diffAdded' ? theme.number : slot === 'diffRemoved' ? theme.codeFlag : undefined)
+
 const walkToken = (out: Segment[][], token: PrismToken, style: Style, color: string | undefined, italic: boolean, shown: number, room?: number): boolean => {
   if (typeof token === 'string') return pushText(out, token, color, italic, style, shown, room)
   const slot = slotOf(token)
-  const nextColor = slot ? style.theme[slot] : color
+  const nextColor = slot ? inkOf(style.theme, slot) : color
   const nextItalic = italic || token.type === 'comment'
   const content = token.content
   if (typeof content === 'string') {
@@ -831,7 +882,7 @@ const walkFlat = (row: Segment[], tokens: PrismToken[], theme: Theme, color: str
       continue
     }
     const slot = PRISM_COLORS[token.type] ?? (token.alias ? slotOf(token) : undefined)
-    const nextColor = slot ? theme[slot] : color
+    const nextColor = slot ? inkOf(theme, slot) : color
     const nextItalic = italic || token.type === 'comment'
     const content = token.content
     if (typeof content === 'string') appendSeg(row, content, nextColor, nextItalic)
@@ -1137,9 +1188,9 @@ const stackedTable = (el: ElementTable, style: Style, block: TableBlock, columns
   const t = style.theme
   const { labelW, room } = stackedPlan(block.header, columns)
   const separators = style.tableStyle !== 'minimal' && block.rows.length > 0
-  const label = (labels: Inline[][], i: number): RenderElement => {
-    if (!style.gridFace) return <Text bold color={t.tableHeader}>{labels[i] ? inlineText(padTo(labels[i]!, labelW)) : ' '.repeat(labelW)}</Text>
-    return <Box width={drawnCells(style, labelW)} flexShrink={0}><Text bold color={t.tableHeader}>{labels[i] ? inlineText(labels[i]!) : ''}</Text></Box>
+  const label = (labels: Inline[][], i: number, k: string): RenderElement => {
+    if (!style.gridFace) return <Text bold color={t.tableHeader}>{labels[i] ? flatRuns(el, style, padTo(labels[i]!, labelW), k) : ' '.repeat(labelW)}</Text>
+    return <Box width={drawnCells(style, labelW)} flexShrink={0}><Text bold color={t.tableHeader}>{labels[i] ? flatRuns(el, style, labels[i]!, k) : ''}</Text></Box>
   }
   const separator = (i: number): RenderElement => {
     if (!style.gridFace) return <Text key={`${key}.s${i}`} color={t.tableRule} dimColor={!t.tableRule}>{'─'.repeat(columns)}</Text>
@@ -1151,7 +1202,7 @@ const stackedTable = (el: ElementTable, style: Style, block: TableBlock, columns
   }
   const pairLine = (labels: Inline[][], values: Inline[][], c: number, i: number, k: string): RenderElement => (
     <Box key={`${k}.${c}.${i}`} flexDirection="row">
-      {label(labels, i)}
+      {label(labels, i, `${k}.${c}.h${i}`)}
       <Text>
         {' '}
         {values[i] ? pressInline(el, style, values[i]!, room, `${k}.${c}.v${i}`, tip) ?? renderInline(el, style, values[i]!, `${k}.${c}.v${i}`) : ''}
@@ -1224,6 +1275,13 @@ const laidWidth = (style: Style, widths: number[], columns: number, box: boolean
   Math.min(Math.floor(columns / DESKTOP_ROOM), widths.reduce((sum, w) => sum + drawnCells(style, w), 0) + (box ? 3 : gap) * Math.max(0, widths.length - 1) + (box ? 3 : 0))
 
 const laidLine = (style: Style) => (style.gridFace ? { flexWrap: 'nowrap' as const } : {})
+
+const SOFT_BREAK: Inline = { kind: 'text', text: '\u200B' }
+
+const laidBreak = (style: Style, runs: Inline[], floor: number): Inline[] => {
+  const text = inlineText(runs)
+  return style.gridFace && width(text) > floor && !/\s/.test(text) ? [...runs, SOFT_BREAK] : runs
+}
 
 const laidRuleSpace = (style: Style) => (style.gridFace ? { marginY: 1, ...laidLine(style) } : {})
 
@@ -1342,7 +1400,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       {order.map((c, i) => {
         const w = widths[c]!
         const cell = cellFlow(style, cells[c]!, held, marked)
-        const content = cell ? cell.lines[0]! : cells[c]!
+        const content = laidBreak(style, cell ? cell.lines[0]! : cells[c]!, words[c]!)
         const side = mirror ? (base.align[c] === 'center' ? 'center' : 'flex-start') : cell?.base === 'R' && block.align[c] !== 'center' ? 'flex-end' : justify(c)
         const runs = isHeader ? headerRuns(content) : content
         const face = isHeader ? { bold: true, color: t.tableHeader } : look(at)(c, cells[c]!, own({ color: t.tableText }))
@@ -1351,7 +1409,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
           <Box key={`${k}.${c}`} {...tableColumn(style, w, shares[c]!, words[c]!)} {...laidCell(style, box)} justifyContent={side}>
             {pressInline(el, style, runs, w, `${k}.${c}.p`, tip, face, { justifyContent: side })
               ?? (isHeader
-                ? <Text bold color={t.tableHeader}>{runs.some(n => n.kind === 'footnote') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
+                ? <Text bold color={t.tableHeader}>{runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
                 : mirror && inlineText(content).trim() === '' ? <Text>{' '.repeat(w)}</Text>
                 : <Text {...face}>{renderInline(el, style, content, `${k}.${c}`, numberFace)}</Text>)}
           </Box>
@@ -1364,7 +1422,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
 
   const wrappedRow = (cells: Inline[][], k: string, isHeader: boolean, at?: number) => {
     if (style.gridFace) return [row(cells, k, isHeader, laidWall(el, style), at)]
-    if (!isHeader && cells.some(hasLink)) return [row(cells, k, isHeader, clipped(Math.max(1, ...widths.map((w, c) => mostLines(shown(cells[c]!), w)))), at)]
+    if (cells.some(hasLink)) return [row(cells, k, isHeader, clipped(Math.max(1, ...widths.map((w, c) => mostLines(shown(cells[c]!), w)))), at)]
     const wrapped = widths.map((w, c) => {
       const content = cells[c]!
       if (natural[c]! <= w && !inlineText(content).includes('\n')) return [content]
@@ -1423,9 +1481,9 @@ const drawHeading = (el: ElementTable, style: Style, block: Extract<Block, { kin
   const label = inlineText(inline)
   switch (style.headingStyle) {
     case 'uppercase':
-      return <Text key={key} bold color={color}>{block.level === 1 ? label.toUpperCase() : label}</Text>
+      return <Text key={key} bold color={color}>{flatRuns(el, style, block.level === 1 ? headerRuns(inline).map(n => ('text' in n ? { ...n, text: n.text.toUpperCase() } : n)) : inline, key)}</Text>
     case 'underline':
-      return <Text key={key} bold underline={block.level <= 2} color={color}>{label}</Text>
+      return <Text key={key} bold underline={block.level <= 2} color={color}>{flatRuns(el, style, inline, key)}</Text>
     case 'banner':
       if (block.level === 1) return <Box key={key} alignSelf="flex-start" borderStyle="bold" borderColor={color} paddingX={1}><Text bold color={color}>{renderInline(el, style, inline, key)}</Text></Box>
       return block.level === 2
@@ -2049,7 +2107,7 @@ const toolGutter = ({ Box, Text }: ElementTable, style: Style, color: string | u
 
 const toolLayout = (el: ElementTable, style: Style, columns: number, label: string, color: string | undefined, running: boolean, text: RenderElement) => {
   const { Box, Text } = el
-  if (style.toolStyle !== "chat") return <Box flexDirection="row">{toolGutter(el, style, color, running)}{text}</Box>
+  if (style.toolStyle !== "chat") return <Box flexDirection="row" width="100%">{toolGutter(el, style, color, running)}<Box flexShrink={1} minWidth={0}>{text}</Box></Box>
   const w = Math.min(width(label) + 2, Math.max(20, Math.floor(columns * 0.6)))
   return (
     <Box flexDirection="row" justifyContent="flex-end" width="100%">
@@ -2294,6 +2352,216 @@ export const renderToolText = (el: ElementTable, style: Style, tool: string, out
   )
 }
 
+type ParsedFile = { prefixed?: boolean; from?: string | null; to?: string | null; renamed?: [string, string]; hunks: { oldStart: number; newStart: number; lines: string[] }[] }
+
+export type DiffOutput = { head: string[]; edits: BashEdits }
+
+const HUNK_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
+const FILE_META = /^(index |(new|deleted) file mode 100644$|similarity index|dissimilarity index)/
+
+const decodeEscape = (raw: string, i: number): [string, number] | undefined => {
+  const next = raw[i]
+  if (next === '"' || next === '\\') return [next, i + 1]
+  if (!next || next < '0' || next > '3') return undefined
+  const oct = raw.slice(i, i + 3)
+  if (!/^[0-7]{3}$/.test(oct)) return undefined
+  const byte = Number.parseInt(oct, 8)
+  return byte < 0x20 || byte === 0x7f ? undefined : [`%${byte.toString(16).padStart(2, '0')}`, i + 3]
+}
+
+const decodePercent = (pct: string): string | undefined => {
+  try {
+    const out = decodeURIComponent(pct)
+    return out && out.replace(CONTROL, '') === out ? out : undefined
+  } catch {
+    return undefined
+  }
+}
+
+const decodeGitPath = (raw: string): string | undefined => {
+  if (!raw.startsWith('"')) return raw && raw.replace(CONTROL, '') === raw ? raw : undefined
+  if (!raw.endsWith('"') || raw.length < 2) return undefined
+  let pct = ''
+  for (let i = 1; i < raw.length - 1; ) {
+    const ch = raw[i]!
+    if (ch !== '\\') {
+      pct += ch === '%' ? '%25' : ch
+      i++
+      continue
+    }
+    const esc = decodeEscape(raw, i + 1)
+    if (!esc) return undefined
+    pct += esc[0]
+    i = esc[1]
+  }
+  return decodePercent(pct)
+}
+
+const splitGitSides = (rest: string): [string, string] | undefined => {
+  const q = /^"((?:[^"\\]|\\.)*)" (.+)$/.exec(rest)
+  if (q) return [`"${q[1]}"`, q[2]!]
+  if (rest.endsWith('"')) {
+    const mid = rest.indexOf(' "')
+    if (mid > 0) return [rest.slice(0, mid), rest.slice(mid + 1)]
+  }
+  const ab = /^(a\/.+) (b\/.+)$/.exec(rest)
+  if (ab) return [ab[1]!, ab[2]!]
+  if (rest.length % 2 === 1) {
+    const mid = (rest.length - 1) / 2
+    if (rest[mid] === ' ' && rest.slice(0, mid) === rest.slice(mid + 1)) return [rest.slice(0, mid), rest.slice(mid + 1)]
+  }
+  const plain = /^(\S+) (\S+)$/.exec(rest)
+  return plain ? [plain[1]!, plain[2]!] : undefined
+}
+
+const gitHeader = (line: string): { prefixed: boolean } | undefined => {
+  if (!line.startsWith('diff --git ')) return undefined
+  const sides = splitGitSides(line.slice(11))
+  if (!sides) return undefined
+  const [left, right] = [decodeGitPath(sides[0]), decodeGitPath(sides[1])]
+  if (!left || !right) return undefined
+  return { prefixed: left.startsWith('a/') && right.startsWith('b/') }
+}
+
+const sidePath = (line: string): string | null | undefined => {
+  const body = line.slice(4)
+  const raw = (body.startsWith('"') ? body.replace(/\t[^\t]*$/, '') : body.split('\t', 1)[0]!).trimEnd()
+  return raw === '/dev/null' ? null : decodeGitPath(raw)
+}
+
+const hunkLine = (hunk: ParsedFile['hunks'][number], line: string, left: number[]): boolean => {
+  const mark = line[0] ?? ' '
+  if (mark !== ' ' && mark !== '-' && mark !== '+' && mark !== '\\') return false
+  if (mark !== '+' && mark !== '\\') left[0]!--
+  if (mark !== '-' && mark !== '\\') left[1]!--
+  hunk.lines.push(line === '' ? ' ' : line)
+  return left[0]! >= 0 && left[1]! >= 0
+}
+
+const fileMeta = (file: ParsedFile, line: string): boolean => {
+  if (FILE_META.test(line)) return true
+  const rename = /^rename (from|to) (.+)$/.exec(line)
+  if (!rename) return false
+  const decoded = decodeGitPath(rename[2]!)
+  if (!decoded) return false
+  const [from, to] = file.renamed ?? ['', '']
+  file.renamed = rename[1] === 'from' ? [decoded, to] : [from, decoded]
+  return true
+}
+
+const fromLine = (files: ParsedFile[], file: ParsedFile | undefined, line: string): boolean => {
+  const from = sidePath(line)
+  if (from === undefined) return false
+  if (!file || file.hunks.length || file.from !== undefined) files.push({ hunks: [] })
+  files.at(-1)!.from = from
+  return true
+}
+
+const hunkHeaderLine = (file: ParsedFile, line: string, left: number[]): boolean => {
+  const hunk = HUNK_HEAD.exec(line)
+  if (!hunk) return false
+  file.hunks.push({ oldStart: Number(hunk[1]), newStart: Number(hunk[3]), lines: [] })
+  left[0] = hunk[2] === undefined ? 1 : Number(hunk[2])
+  left[1] = hunk[4] === undefined ? 1 : Number(hunk[4])
+  return true
+}
+
+const fileLine = (files: ParsedFile[], line: string, left: number[]): boolean => {
+  const file = files.at(-1)
+  if (line.startsWith('diff --git ')) {
+    const head = gitHeader(line)
+    return head ? files.push({ prefixed: head.prefixed, hunks: [] }) > 0 : false
+  }
+  if (line.startsWith('--- ')) return fromLine(files, file, line)
+  if (!file) return false
+  if (line.startsWith('+++ ')) return (file.to = sidePath(line)) !== undefined
+  if (hunkHeaderLine(file, line, left)) return true
+  if (line.startsWith('\\')) return (file.hunks.at(-1)?.lines.push(line) ?? 0) > 0
+  return line === '' || (file.hunks.length === 0 && fileMeta(file, line))
+}
+
+const parseDiff = (lines: string[]): { head: string[]; files: ParsedFile[] } | undefined => {
+  const head: string[] = []
+  const files: ParsedFile[] = []
+  const left = [0, 0]
+  for (const line of lines) {
+    if (left[0]! > 0 || left[1]! > 0) {
+      if (!hunkLine(files.at(-1)!.hunks.at(-1)!, line, left)) return undefined
+    } else if (!fileLine(files, line, left)) {
+      if (files.length || line.startsWith('diff --git ') || line.startsWith('--- ')) return undefined
+      head.push(line)
+    }
+  }
+  return left[0] || left[1] || files.length === 0 ? undefined : { head, files }
+}
+
+const sideName = (raw: string | null | undefined, prefixed: boolean, prefix: string): string | null | undefined =>
+  raw && prefixed && raw.startsWith(prefix) ? raw.slice(2) : raw
+
+const wholeSide = (kind: 'created' | 'deleted', path: string, rows: DiffLine[], mark: '+' | '-'): FileChange | undefined =>
+  rows.some(r => r.mark === '\\') ? undefined : { kind, path, lines: rows.filter(r => r.mark === mark).map(r => r.text) }
+
+const parsedChange = (file: ParsedFile): FileChange | undefined => {
+  const prefixed = file.prefixed ?? (Boolean(file.from?.startsWith('a/')) && Boolean(file.to?.startsWith('b/')))
+  const [from, to] = [sideName(file.from, prefixed, 'a/'), sideName(file.to, prefixed, 'b/')]
+  const path = to ?? from ?? file.renamed?.[1]
+  if (!path || (file.renamed && file.hunks.length > 0)) return undefined
+  if (file.hunks.length === 0) return file.renamed?.[0] && file.renamed[1] ? { kind: 'renamed', path: file.renamed[0], to: file.renamed[1] } : undefined
+  const rows = diffLines({ structuredPatch: file.hunks })
+  if (!rows) return undefined
+  if (from === null) return wholeSide('created', path, rows, '+')
+  if (to === null) return wholeSide('deleted', path, rows, '-')
+  return { kind: 'modified', path, rows }
+}
+
+const withoutEndBreaks = (text: string): string => {
+  let end = text.length
+  while (end > 0 && text[end - 1] === '\n') end--
+  return text.slice(0, end)
+}
+
+export const diffOutput = (text: string): DiffOutput | undefined => {
+  if (text.length > TINT_CHARS || hasAnsi(text)) return undefined
+  const parsed = parseDiff(withoutEndBreaks(text.replace(CONTROL, '')).replace(/^\n+/, '').split('\n'))
+  if (!parsed) return undefined
+  const files = parsed.files.map(parsedChange)
+  if (!files.every((f): f is FileChange => f !== undefined)) return undefined
+  return { head: parsed.head, edits: { files, more: 0, shared: false } }
+}
+
+const HEAD_LINES = 6
+const HEAD_OPEN = 200
+
+const DIFF_OUTPUT_NODES = 12000
+
+const inWorkspace = (path: string): boolean => !/^([/\\~]|[a-z]:)/i.test(path) && !path.split(/[/\\]/).includes('..')
+
+const fittedCards = (el: ElementTable, style: Style, files: FileChange[], fold: Fold, id: string, columns?: number): RenderElement[] => {
+  const budget = { left: DIFF_EXTRA }
+  const cards: RenderElement[] = []
+  let left = DIFF_OUTPUT_NODES
+  files.every((file, i) => {
+    const card = editCard(el, inWorkspace(file.path) ? style : { ...style, pathLinks: false }, file, fold, id, i, budget, columns)
+    left -= nodesIn(card)
+    return (left >= 0 || cards.length === 0) && cards.push(card) > 0
+  })
+  return [...cards, ...moreFiles(el, files.length - cards.length)]
+}
+
+export const renderDiffOutput = (el: ElementTable, style: Style, diff: DiffOutput, fold: Fold, id: string, columns?: number, open = false): RenderElement => {
+  const shown = diff.head.slice(0, open ? HEAD_OPEN : HEAD_LINES)
+  const hidden = diff.head.length - shown.length
+  const more = `… +${hidden} ${hidden === 1 ? 'line' : 'lines'}${open ? '' : ' (ctrl+o to expand)'}`
+  const label = (i: number) => (i ? '     ' : '  ⎿  ')
+  return (
+    <el.Box flexDirection="column">
+      {shown.map((text, i) => heldRow(el, style, `h${i}`, label(i), text, outputCell(el, { text, color: style.theme.codeText }, 'truncate-end')))}
+      {hidden > 0 ? heldRow(el, style, 'hmore', '     ', '', <el.Text dimColor>{more}</el.Text>) : null}
+      {diffRow(el, style, fittedCards(el, style, diff.edits.files, fold, id, columns), shown.length > 0)}
+    </el.Box>
+  )
+}
+
 const DIFF_LINES = 20
 const DIFF_MAX = 400
 const DIFF_EXTRA = 5000
@@ -2310,7 +2578,18 @@ export const tint = (base: string | undefined, color: string | undefined, share:
   return `#${b.map((v, i) => Math.round(v * (1 - share) + c[i]! * share).toString(16).padStart(2, '0')).join('')}`
 }
 
+const luminances = new Map<string, number>()
+
 const luminance = (hex: string): number => {
+  const known = luminances.get(hex)
+  if (known !== undefined) return known
+  if (luminances.size > 4096) luminances.clear()
+  const value = freshLuminance(hex)
+  luminances.set(hex, value)
+  return value
+}
+
+const freshLuminance = (hex: string): number => {
   const [r, g, b] = channels(hex).map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
 }
@@ -2376,7 +2655,12 @@ const ownTint = (text: string, color: string, dark: boolean): string => {
   return fromOklch(Math.min(1, Math.max(0, lightness)), chroma, hue)
 }
 
-export const diffTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined => {
+const diffTints = new Map<string, string | undefined>()
+
+export const diffTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined =>
+  remember(diffTints, `${text}|${color}|${hued}`, () => freshDiffTint(text, color, hued))
+
+const freshDiffTint = (text: string | undefined, color: string | undefined, hued: boolean): string | undefined => {
   if (!text || !color || !HEX.test(text) || !HEX.test(color)) return undefined
   const dark = contrast(text, '#000000') >= contrast(text, '#ffffff')
   if (!hued) return ownTint(text, color, dark)
@@ -2400,7 +2684,7 @@ export const diffLines = (output: unknown): DiffLine[] | undefined => {
   const rows: DiffLine[] = []
   for (const [index, hunk] of (out.structuredPatch as { oldStart?: unknown; newStart?: unknown; lines?: unknown }[]).entries()) {
     if (typeof hunk?.oldStart !== 'number' || typeof hunk.newStart !== 'number' || !Array.isArray(hunk.lines)) return undefined
-    rows.push(...hunkRows(hunk.lines, hunk.oldStart, hunk.newStart, index))
+    for (const row of hunkRows(hunk.lines, hunk.oldStart, hunk.newStart, index)) rows.push(row)
   }
   return rows
 }
@@ -2482,7 +2766,12 @@ const WORD_SHARE = 0.3
 
 const WORD_STEP = 0.06
 
-export const wordTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined => {
+const wordTints = new Map<string, string | undefined>()
+
+export const wordTint = (text: string | undefined, color: string | undefined, hued = true): string | undefined =>
+  remember(wordTints, `${text}|${color}|${hued}`, () => freshWordTint(text, color, hued))
+
+const freshWordTint = (text: string | undefined, color: string | undefined, hued: boolean): string | undefined => {
   const row = diffTint(text, color, hued)
   if (!row || hued || !text || !color) return row && tint(row, color, WORD_SHARE)
   const [, chroma, hue] = oklch(color)
@@ -3310,15 +3599,18 @@ const otherFiles = (el: ElementTable, style: Style, edits: BashEdits): RenderEle
   ]
 }
 
+const editCard = (el: ElementTable, style: Style, file: FileChange, fold: Fold, id: string, i: number, budget: Budget, columns: number | undefined): RenderElement =>
+  file.kind === 'modified' ? diffBox(el, style, file.rows, fold, `${id}:${i}`, String(i), file.path, budget, columns, shortPath(style, file.path))
+  : file.kind === 'renamed' ? renamedLine(el, style, file.path, file.to, String(i))
+  : wholeFileCard(el, style, file, fold, `${id}:${i}`, String(i), budget, columns)
+
+const moreFiles = (el: ElementTable, more: number): RenderElement[] => (more ? [<el.Text key="more" dimColor>{`… +${more} more ${more === 1 ? 'file' : 'files'}`}</el.Text>] : [])
+
 export const renderBashEdits = (el: ElementTable, style: Style, edits: BashEdits, fold: Fold, id: string, below = false, notes: readonly string[] = [], columns?: number): RenderElement => {
   if (style.shellEdits === 'list') return diffRow(el, style, [...edits.files.map((file, i) => listedFile(el, style, file, String(i))), ...otherFiles(el, style, edits), ...editNoteLines(el, notes)], below)
   const budget = { left: DIFF_EXTRA }
-  const cards = edits.files.map((file, i) =>
-    file.kind === 'modified' ? diffBox(el, style, file.rows, fold, `${id}:${i}`, String(i), file.path, budget, columns, shortPath(style, file.path))
-    : file.kind === 'renamed' ? renamedLine(el, style, file.path, file.to, String(i))
-    : wholeFileCard(el, style, file, fold, `${id}:${i}`, String(i), budget, columns))
-  const more = edits.more ? [<el.Text key="more" dimColor>{`… +${edits.more} more ${edits.more === 1 ? 'file' : 'files'}`}</el.Text>] : []
-  return diffRow(el, style, [...cards, ...more, ...editNoteLines(el, notes)], below)
+  const cards = edits.files.map((file, i) => editCard(el, style, file, fold, id, i, budget, columns))
+  return diffRow(el, style, [...cards, ...moreFiles(el, edits.more), ...editNoteLines(el, notes)], below)
 }
 
 const editNoteLines = (el: ElementTable, notes: readonly string[]): RenderElement[] => notes.map((note, i) => <el.Text key={`note${i}`} dimColor>{`(${note})`}</el.Text>)
@@ -4143,7 +4435,7 @@ const promptInk = (style: Style): string | undefined => {
 
 const isChatPrompt = (style: Style): boolean => style.promptStyle === 'bubble' || style.promptStyle === 'framed'
 
-const promptRoom = (style: Style, columns: number): number => (isChatPrompt(style) ? Math.floor(columns * CHAT_SHARE) : columns)
+const promptRoom = (style: Style, columns: number): number => (isChatPrompt(style) && style.promptWidth !== 'full' ? Math.floor(columns * CHAT_SHARE) : columns)
 
 const chatWidth = (lines: readonly string[], room: number, stamp: number, pasted: boolean): number =>
   pasted ? room : Math.min(room, Math.max(...lines.map(width)) + stamp + 4)
@@ -4157,14 +4449,15 @@ const chatRoom = (style: Style, size: number | '100%') => (hugsText(style, size)
 
 const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%'): RenderElement => {
   const color = youColor(style.theme)
+  const width = style.promptWidth === 'full' ? '100%' : size
   const side = style.promptAlign === 'left' ? ('flex-start' as const) : ('flex-end' as const)
   const bubble = (
-    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, size)}>{content}</el.Box>
+    <el.Box borderStyle="round" borderColor={color} {...(style.promptStyle === 'bubble' ? { backgroundColor: promptFill(style.theme, style.background, color) } : {})} paddingX={1} {...chatRoom(style, width)}>{content}</el.Box>
   )
   return (
     <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
       {style.bubbleLabels === 'off' ? null : <el.Text color={color} bold>{youHead(style)}</el.Text>}
-      {hugsText(style, size) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
+      {hugsText(style, width) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
     </el.Box>
   )
 }

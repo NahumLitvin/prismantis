@@ -1,4 +1,4 @@
-import type { Inline } from './markdown'
+import { DIRECTION, type Inline } from './markdown'
 
 type Dir = 'R' | 'L'
 export type Flow = { base: Dir; lines: Inline[][] }
@@ -65,6 +65,13 @@ const flatten = (nodes: Inline[], wrap: Fmt['wrap'] = []): Unit[] =>
         return units(n.text, { wrap, leaf: n.kind })
     }
   })
+
+const DIRECTIONS = new RegExp(DIRECTION.source, 'g')
+
+export const dropsMarks = (shape: Shape) => shape === 'engine' || shape === 'mirror'
+
+export const undirected = (nodes: Inline[]): Inline[] =>
+  nodes.map(n => ('children' in n ? { ...n, children: undirected(n.children) } : n.kind === 'link' || !DIRECTION.test(n.text) ? n : { ...n, text: n.text.replace(DIRECTIONS, '') }))
 
 const sameFmt = (a: Fmt, b: Fmt) => a.leaf === b.leaf && a.href === b.href && a.wrap.length === b.wrap.length && a.wrap.every((k, i) => k === b.wrap[i])
 
@@ -233,7 +240,7 @@ const HELD_EDGES: Fmt['leaf'][] = [...ISOLATED, 'link']
 
 const isolate = (all: Unit[]): Unit[] =>
   all.flatMap((u, i) => {
-    if (!ISOLATED.includes(u.fmt.leaf)) return [u]
+    if (!ISOLATED.includes(u.fmt.leaf) || bidiClass(u.ch) === 'L') return [u]
     const mark = { ch: LRM, fmt: u.fmt }
     const opens = i === 0 || !sameFmt(all[i - 1]!.fmt, u.fmt)
     const closes = i === all.length - 1 || !sameFmt(all[i + 1]!.fmt, u.fmt)
@@ -290,7 +297,7 @@ const breakLines = (all: Unit[]): Unit[][] => all.reduce<Unit[][]>((rows, u) => 
 
 export const flow = (nodes: Inline[], columns: number, measure: (s: string) => number, shape: Shape = 'visual', mark = true): Flow | null => {
   if (!containsRtl(nodes)) return null
-  const all = flatten(nodes)
+  const all = flatten(dropsMarks(shape) ? undirected(nodes) : nodes)
   const base = shape === 'mirror' ? 'R' : baseOf(all)
   const marked = mark && asWritten(shape) && base === 'R' && all.some(u => bidiClass(u.ch) === 'L')
   const logical = base === 'R' ? breakLines(all).flatMap(line => wrapUnits(line, columns - (marked ? measure(ROW_MARK_TEXT) : 0), measure)) : [all]

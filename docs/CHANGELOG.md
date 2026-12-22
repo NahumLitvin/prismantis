@@ -2,6 +2,51 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.55.1] - 2026-12-14
+
+Tree-style tool rows stay inside the window.
+
+### Fixed
+
+- With `toolStyle` set to `tree-dim` or `tree-bold`, a long tool row, or a group of calls drawn as one row, ends in `…` at the window edge instead of running past it. Thanks @hllqkb for the report, the cause and the fix ([#699](https://github.com/NahumLitvin/prismantis/pull/699)).
+
+## [0.55.0] - 2026-12-10
+
+Full-width prompts, diff colors in fenced blocks, and `/prismantis setup` saving again.
+
+### Added
+
+- `promptWidth`, `fit` by default: `full` draws a `bubble` or `framed` prompt across the whole width, with the same fill, frame color and `You ⬤` label, so each prompt marks where a turn starts when you scroll back. A long right-to-left prompt wraps at that full width too. It has a step in `/prismantis setup`. Thanks @pyrrej97 for the idea and the sketch ([#697](https://github.com/NahumLitvin/prismantis/pull/697)).
+
+### Fixed
+
+- A fenced `diff` block draws added and removed lines in the theme's diff green and red, the colors tool diffs use, instead of its number and flag colors. A theme with no diff colors keeps the old ones. Thanks @dorshinar for the report and the cause ([#696](https://github.com/NahumLitvin/prismantis/pull/696)).
+- `/prismantis setup` and `/prismantis theme` save to the `/config` row Claude Code names for prismantis, so they no longer fail with `no /config row with key prismantis.…` when two copies of prismantis load in one session. Thanks @inphic for the report ([#696](https://github.com/NahumLitvin/prismantis/pull/696)).
+
+## [0.54.0] - 2026-12-10
+
+Message navigation, diff cards for `git diff`, Slack app links and named file links.
+
+### Added
+
+- `messageNav`, off by default: in fullscreen, `▲` and `▼` at the right end of the band above the prompt scroll to the message before or after the one at the top of the screen, yours or Claude's. ctrl+x tab focuses them, and `k` and `j` press them. Thanks @bentzy ([#682](https://github.com/NahumLitvin/prismantis/pull/682)).
+- With `highlightOutput` on, `git diff` and `git show` output in a Bash result draws as diff cards, the same cards an Edit draws, with line numbers and the changed words marked. Output the cards can't place keeps the colored diff text, and a very large diff stops at a node budget with `… +N more files`. Thanks @samhvw8 ([#662](https://github.com/NahumLitvin/prismantis/pull/662)).
+- `slackTeams` takes `host=id` pairs, and a Slack message link to one of those hosts opens the message, or its thread, in the Slack app. The text and the copied link stay the web link. Thanks @tomerbr1 ([#664](https://github.com/NahumLitvin/prismantis/pull/664)).
+- `namedFileLinks`, off by default: a link to a file under your home folder shows only its name and still opens the file. A link outside home, or a label that names another file, still shows its target ([#664](https://github.com/NahumLitvin/prismantis/pull/664)).
+
+### Fixed
+
+- In the desktop app, a table cell of long Chinese or Japanese text with no spaces wraps inside its column instead of running over the next one and off the edge. Thanks @Boring206 for the report ([#686](https://github.com/NahumLitvin/prismantis/pull/686)).
+
+## [0.53.1] - 2026-12-10
+
+Flowchart edge fixes.
+
+### Fixed
+
+- Two edges in opposite directions between the same nodes each keep their own line, label and arrowhead, in every direction, so a request and response pair reads as a loop instead of one line with its labels written into each other. A long label on an edge routed back around the nodes sits on the long middle run, so the line leaving the box stays visible, and a label stays off a run too short to hold it and the arrowhead. Thanks @aav-sg for the report and the label idea ([#673](https://github.com/NahumLitvin/prismantis/pull/673)).
+- An inline label with no spaces, like `A -.optional.-> B`, `A --text--> B` or `A ==text==> B`, draws like its spaced form instead of dropping the edge and its target node. Thanks @Applemoon for the report ([#673](https://github.com/NahumLitvin/prismantis/pull/673)).
+
 ## [0.53.0] - 2026-12-10
 
 Long prose can draw shaped into clauses, the bubble or framed prompt can sit on the left, and CJK text fills each line in the terminal.

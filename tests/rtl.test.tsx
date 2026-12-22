@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 
 import type { Inline } from '../hooks/markdown'
-import { inlineText } from '../hooks/markdown'
+import { DIRECTION, inlineText } from '../hooks/markdown'
 import { rtlShowcaseText } from '../hooks/help'
 import { PRESETS } from '../hooks/presets'
 import { ROW_MARK, ROW_MARK_TEXT, TERMINALS, WALL, commentTail, flow, holdEngine, holdRow, holdVisual, terminalLine } from '../hooks/rtl'
@@ -526,10 +526,75 @@ test('an English-majority line with a Hebrew tail stays left and gets no mark', 
   expect(f?.lines[0]?.[0]).not.toEqual(ROW_MARK)
 })
 
-test('Windows Terminal leaves the order to Claude Code: inline code is held left to right by LRMs and right-to-left brackets come mirrored', async () => {
+test('Windows Terminal leaves the order to Claude Code: inline code is held left to right by an LRM at its weak edge and right-to-left brackets come mirrored', async () => {
   const f = flow([{ kind: 'text', text: 'ואז ' }, { kind: 'code', text: '/reload-plugins' }, { kind: 'text', text: ' (עכשיו)' }], 100, measure, TERMINALS['windows-terminal'])
   expect(f?.base).toBe('R')
-  expect(inlineText(f!.lines[0]!)).toBe('ואז \u200E/reload-plugins\u200E )עכשיו(')
+  expect(inlineText(f!.lines[0]!)).toBe('ואז \u200E/reload-plugins )עכשיו(')
+})
+
+const engine = (nodes: Inline[]) => inlineText(flow(nodes, 100, measure, 'engine')!.lines[0]!)
+
+test('Windows Terminal drops the direction marks a reply carries, so none sits beside an LRM of ours and shows as a tag', async () => {
+  expect(engine([{ kind: 'text', text: 'תו לפני קוד: \u200F' }, { kind: 'code', text: 'dpmpp_2m' }, { kind: 'text', text: ' סוף.' }])).toBe('תו לפני קוד: dpmpp_2m סוף.')
+  expect(engine([{ kind: 'text', text: 'שלום \u200Eעולם\u202B ו\u2067עוד\u2069 \u061Cסוף' }])).toBe('שלום עולם ועוד סוף')
+})
+
+test('Windows Terminal drops the direction marks a reply carries in a table cell with no Hebrew of its own', { options: { rtl: 'windows-terminal' } }, async $ => {
+  const ui = await $.ui.mount(mount('| שלב | סמפלר |\n|---|---|\n| ראשון | \u200F`dpmpp_2m`\u200F |\n| שני | \u200F`euler`\u200F |'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('dpmpp_2m')
+  expect(texts).not.toMatch(DIRECTION)
+  await ui.unmount()
+})
+
+test('Windows Terminal drops the direction marks inside a code span of a table cell with no Hebrew', { options: { rtl: 'windows-terminal' } }, async $ => {
+  const ui = await $.ui.mount(mount('| שלב | סמפלר |\n|---|---|\n| שני | `\u200Feuler\u200F` |'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('euler')
+  expect(texts).not.toMatch(DIRECTION)
+  await ui.unmount()
+})
+
+test('Windows Terminal keeps its own LRM before inline code that opens with a symbol', { options: { rtl: 'windows-terminal' } }, async $ => {
+  const ui = await $.ui.mount(mount('ואז \u200F`/reload-plugins`\u200F (עכשיו)'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('\u200E/reload-plugins')
+  expect(texts).not.toContain('\u200F')
+  await ui.unmount()
+})
+
+test('Windows Terminal keeps a vowel point that follows a direction mark', async () => {
+  expect(engine([{ kind: 'text', text: 'מילה ' }, { kind: 'code', text: 'ק\u200F\u05B8' }, { kind: 'text', text: ' סוף' }])).toContain('ק\u05B8')
+})
+
+test('iTerm drops the direction marks a reply carries, so none shows as a tag', async () => {
+  const line = inlineText(flow([{ kind: 'text', text: 'תו לפני קוד: \u200F' }, { kind: 'code', text: 'dpmpp_2m' }, { kind: 'text', text: ' סוף.' }], 100, measure, TERMINALS.iterm)!.lines[0]!)
+  expect(line).not.toMatch(DIRECTION)
+  expect(line).toContain('dpmpp_2m')
+})
+
+test('iTerm drops an RLM at the start of a bold list item that opens in English', { options: { rtl: 'iterm' } }, async $ => {
+  const ui = await $.ui.mount(mount('- **\u200Fcentra-stream-factory** 🔴 שלושה sinks נכשלים'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('centra-stream-factory')
+  expect(texts).not.toMatch(DIRECTION)
+  await ui.unmount()
+})
+
+test('a terminal that lays out bidi itself keeps the direction marks a reply carries', { options: { rtl: 'gnome' } }, async $ => {
+  const ui = await $.ui.mount(mount('יתרה \u2066-5\u2069 ש"ח'))
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  expect(texts).toContain('\u2066-5\u2069')
+  await ui.unmount()
+})
+
+test('Windows Terminal puts no LRM between two letters, where Claude Code shows it as a tag', async () => {
+  expect(engine([{ kind: 'text', text: 'הרץ ' }, { kind: 'code', text: 'n' }, { kind: 'text', text: 'n עכשיו' }])).toBe('הרץ nn עכשיו')
+  expect(engine([{ kind: 'text', text: 'הקובץ ' }, { kind: 'code', text: 'a.ts' }, { kind: 'text', text: ' נשמר' }])).toBe('הקובץ a.ts נשמר')
+  for (const text of ['ב-', 'ראה ', 'הקובץ']) {
+    const line = engine([{ kind: 'text', text }, { kind: 'code', text: 'feature/video-button' }, { kind: 'text', text: 'ים סוף' }])
+    expect(line).not.toMatch(/\p{L}\u200E\p{L}/u)
+  }
 })
 
 test('Windows Terminal mirrors brackets around English inside a Hebrew row and still marks a row that opens with Latin', async () => {

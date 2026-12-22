@@ -42,6 +42,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|
 | ![your prompt on the left under You in a green bubble, above Claude's reply](prompts/left-bubble.png) | ![a prompt on the left under You in a green frame with no fill, above Claude's reply](prompts/left-framed.png) |
 
+`promptWidth: full` draws a `bubble` or `framed` prompt across the whole width, with the same fill, frame color and label, so each prompt marks where a turn starts when you scroll back. `fit`, the default, keeps it as wide as its longest line.
+
+| `full` with `bubble` | `full` with `framed` |
+|---|---|
+| ![your prompt in a green bubble across the whole width under You on the right, above Claude's reply](prompts/full-bubble.png) | ![a prompt in a green frame with no fill across the whole width under You on the right, above Claude's reply](prompts/full-framed.png) |
+
 `clock` adds the time: each prompt shows when you sent it, and the line that closes each turn when it finished (`✻ Baked for 1m 55s · 14:32`). It reads `24h` or `12h`, and a time from another day gets its date. With `promptStyle: off` the time goes in front of Claude Code's own prompt row. Off by default.
 
 | `clock` | on a prompt | and on a turn's last line |
@@ -60,6 +66,10 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 | `large` (default) | `small` | `off` |
 |---|---|---|
 | ![You and Claude labels with the large dot over the prompt and reply bubbles](prompts/bubble.png) | ![You and Claude labels with a small dot over the prompt and reply bubbles](prompts/labels-small.png) | ![the prompt and reply bubbles with no labels over them](prompts/labels-off.png) |
+
+`messageNav` draws `▲` and `▼` at the right end of the band above the prompt in fullscreen. `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, or to the start of that one when its top is scrolled off, and `▼` scrolls on to the next. Tool rows are passed over. When that message is further away than Claude Code has drawn yet, the press pages toward it and the next press lands on it. Quick clicks count as a double-click, which Claude Code turns into a text selection, so for fast steps press ctrl+x tab to focus the band, then `k` for `▲` and `j` for `▼`, and Esc to go back to the prompt. The buttons stay out of the classic main-screen renderer, where your terminal does the scrolling, and out of an agent's transcript. Off by default.
+
+![the transcript scrolled back to Claude's previous reply, with the up and down buttons at the right end of the band above the prompt](prompts/message-nav.png)
 
 ## Code
 
@@ -91,6 +101,10 @@ Paths open their file or folder on click, as do `file://` links that show their 
 Links that open a file in an editor are clickable from Claude Code 2.1.294 on: `vscode://file/…`, `vscode-insiders://file/…`, `cursor://file/…`, `windsurf://file/…` and `zed://file/…`, with an optional `:line` or `:line:column`. Other links of these editors stay text, the label then the target, since they reach extensions or actions such as cloning a repository or opening settings.
 
 Obsidian links that open a note, `obsidian://open` and `obsidian:///path`, open Obsidian on click from Claude Code 2.1.294 on, outside fullscreen mode, where the terminal opens the click. In fullscreen mode Claude Code opens the click itself and refuses `obsidian:`, so these links stay text there. One that carries `append` or `prepend` or targets a file Obsidian would hand to another app, such as a `.app` or `.command`, any other Obsidian action such as `new` or a plugin's `adv-uri`, and links to any other app stay text, so a click cannot write a note or run a command.
+
+With `namedFileLinks` on, a `file://` link to a file under your home folder or the session's project folder, such as `[the draft](file:///Users/me/drafts/x.txt)`, draws as its name alone and still opens the file on click, in a terminal that draws hyperlinks. Without it, a file link whose name is not its own path draws as its name and target, so it cannot hide where a click goes. A link outside both folders, one with `..` or `.` in its path, one whose text is itself a path, a launcher, and every file link in a terminal that draws no hyperlinks keep showing the target. The check reads the written path, so a symbolic link under either folder that points elsewhere still counts as under it. On Windows the drive letter matches in either case, and folder names only as written.
+
+With `slackTeams` set to `host=id` pairs, such as `example.slack.com=T0123456789` (the enterprise id `E...` for an Enterprise Grid host like `acme.enterprise.slack.com`), a message link to one of those hosts, such as `https://example.slack.com/archives/C0123456789/p1700000000000100`, opens the message in the Slack app on click, in fullscreen mode too, from Claude Code 2.1.294 on in a terminal that draws hyperlinks. A reply's link opens its thread. The link keeps its text and color and copies as the web link. Links to other hosts, links on desktop, and every link while `slackTeams` is empty stay web links. Find the id in a `slack://` link Slack gives you, or ask your Slack admin.
 
 Programs and launchers never link, so a click on one cannot run it. A path, a tool row's file or a `file://` link whose last name ends in one of these extensions stays text, a path in the path color and a `file://` link as its text and target, and so does anything inside an `.app` bundle: on macOS `.app`, `.command`, `.tool`, `.terminal`, `.pkg`, `.mpkg`, `.mobileconfig`, `.prefPane`, `.workflow`, `.action`, `.fileloc`, `.inetloc` and `.webloc`; on Windows `.exe`, `.com`, `.scr`, `.pif`, `.cpl`, `.msi`, `.msp`, `.msu`, `.msix`, `.msixbundle`, `.appx`, `.appxbundle`, `.appinstaller`, `.application`, `.appref-ms`, `.vsix`, `.bat`, `.cmd`, `.ps1`, `.psc1`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.wsc`, `.hta`, `.chm`, `.msc`, `.reg`, `.xll`, `.wsb`, `.diagcab`, `.ahk`, `.au3`, `.lnk`, `.url`, `.scf` and `.settingcontent-ms`; on Linux `.desktop`, `.sh`, `.bash`, `.zsh`, `.csh`, `.ksh`, `.run`, `.AppImage`, `.deb`, `.rpm`, `.snap`, `.flatpak` and `.flatpakref`; and anywhere `.jar`, `.jnlp`, `.py`, `.pyw`, `.pyz`, `.pyzw`, `.pyc`, `.pl`, `.rb` and `.rbw`. Case does not matter, and neither does a trailing slash, a `?query` or `#fragment`, percent-encoding, trailing dots or spaces, or an NTFS `:stream` after the name. So `.js`, `.sh` and `.py` files in a reply or a tool row do not open on click. The check reads names only: a program without one of these extensions, such as a Unix executable with no extension, still links, and an `.html` file still opens in the browser, scripts and all.
 

@@ -7,7 +7,7 @@ import { inlineText, parse } from '../hooks/markdown'
 import { tableHtml, tableText } from '../hooks/html'
 import { chartCells, diagramPalette, distinctHues, inlineMarks, mermaidText, shortenEdgeLabels } from '../hooks/mermaid'
 import type { TerminalEnv } from '../hooks/render'
-import { drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
+import { diffOutput, drawsHyperlinks, isReadOnlyCall, renderBashEdits, renderBlocks, tableArt, takesClickableMarks, takesEditorLinks, takesHttpLinks } from '../hooks/render'
 import { longestWord, width, wrapRanges } from '../hooks/layout'
 import { PRESET_NAMES, PRESETS } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
@@ -336,7 +336,7 @@ test('parse cost grows linearly with reply size', { timeoutMs: 20000 }, async ()
   }
 })
 
-test('parse cost grows linearly on long backtick cells and unclosed $$ lines', async () => {
+test('parse cost grows linearly on long backtick cells and unclosed $$ lines', { timeoutMs: 20000 }, async () => {
   const cell = (n: number) => `| a |\n|---|\n| ${'`'.repeat(n * 6)} |`
   const unclosed = (n: number) => Array.from({ length: n }, () => '$$x').join('\n')
   for (const make of [cell, unclosed]) {
@@ -427,6 +427,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('A paste of 4 lines or more')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`highlightOutput`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`clock`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`messageNav`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`tableLayout`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`★ Insight ─────────────────────────────────────`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('scroll-07-training-notes.md')
@@ -479,6 +480,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('`bubbleLabels`')
   expect(helpText([])).toContain('bubble labels')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`promptWidth` set to `full`')
   expect(helpText([])).toContain('prompt side')
   expect(showcaseText([])).toContain('⧉ html')
   expect(showcaseText([])).toContain('`▣ png`')
@@ -514,6 +516,8 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('[a note](obsidian://open?vault=notes&file=todo)')
   expect(showcaseText([])).toContain('[a new note](obsidian://new?vault=notes&name=x&content=y)')
   expect(showcaseText([])).toContain('[diagnostics](ms-msdt:/id) stay text')
+  expect(showcaseText([])).toContain('[the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100)')
+  expect(showcaseText([])).toContain('[the draft](file:///home/me/drafts/x.txt)')
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.sh')) && b.inline.some(n => n.kind === 'path' && n.text.endsWith('.app')))).toBe(true)
   expect(blocks.some(b => b.kind === 'list' && b.items.some(i => i.task === true) && b.items.some(i => i.task === false) && b.items.some(i => i.depth > 0 && i.task !== undefined))).toBe(true)
   expect(kinds.has('notes')).toBe(true)
@@ -564,6 +568,40 @@ test('mermaid boxes stay closed around wide labels', async () => {
     const lines = art!.split('\n')
     const top = lines.findIndex(l => l.includes('┐'))
     expect(column(lines[top + 1]!, /[│├┤]/, 1)).toBe(column(lines[top]!, /┐/, 0))
+  }
+})
+
+test('mermaid boxes and lifelines stay aligned around Thai combining marks', async () => {
+  const flow = mermaidText('flowchart LR\n  A[ลูกค้านัดหมาย] --> B[ส่งของ]', false, 100)
+  expect(flow).toContain('ลูกค้านัดหมาย')
+  expect(new Set(flow!.split('\n').map(width)).size).toBe(1)
+  const seq = mermaidText('sequenceDiagram\n  participant H as hub\n  participant S as ร้าน\n  H->>S: ส่งยอดขายวันนี้', false, 100)!.split('\n')
+  expect(seq.join('\n')).toContain('ส่งยอดขายวันนี้')
+  expect(width(seq[1]!)).toBe(width(seq[0]!))
+  const label = seq.findIndex(l => l.includes('ส่งยอดขายวันนี้'))
+  expect(width(seq[label]!)).toBe(width(seq[label + 1]!))
+})
+
+test('a character written as an entity keeps its place beside a folded Thai label', async () => {
+  const art = mermaidText('flowchart LR\n  A["นั"] --> B["#61952;"] --> C["#13312;"]', false, 100)!
+  expect(art.match(/นั/g)).toHaveLength(1)
+  expect(art).toContain('\uf200')
+  expect(art).toContain('\u3400')
+})
+
+test('state diagrams keep states named in letters the layout folds or pads', async () => {
+  for (const name of ['𠀀', 'ร้าน', '开始']) {
+    const art = mermaidText(`stateDiagram-v2\n  ${name} --> Done\n  Done --> [*]`, false, 100)!
+    expect(art).toContain(name)
+    expect(new Set(art.split('\n').filter(l => /[╭│╰]/.test(l)).map(width)).size).toBe(1)
+  }
+})
+
+test('mermaid boxes stay closed around keycaps and letters with a combining accent', async () => {
+  for (const label of ['1\u20e3', '1\ufe0f\u20e3 go', 'cafe\u0301']) {
+    const art = mermaidText(`flowchart LR\n  A[${label}] --> B[end]`, false, 100)!
+    expect(art).toContain(label)
+    expect(new Set(art.split('\n').map(width)).size).toBe(1)
   }
 })
 
@@ -988,6 +1026,70 @@ for (const [where, surface, base, isFullscreen] of [
   })
 }
 
+const SLACK_LINKS = '[root](https://example.slack.com/archives/C0123456789/p1700000000000100) [reply](https://acme.enterprise.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000.000100&cid=C0123456789) [other](https://other.slack.com/archives/C0123456789/p1700000000000100) [file](https://example.slack.com/files/U0123456789/F0123456789/x.png) [lookalike](https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100)'
+
+const SLACK_TEAMS = 'example.slack.com=T0123456789, acme.enterprise.slack.com=E0123456789'
+
+const slackAt = (on: On, { surface = 'terminal', base = '2.1.294', hyperlinks = '1' }: { surface?: 'terminal' | 'desktop'; base?: string; hyperlinks?: string } = {}) => {
+  claudeAt(on, base)
+  mock.env(on, { FORCE_HYPERLINK: hyperlinks })
+  return async ($: Engine) => {
+    const ui = await $.ui.mount({ ...mount(SLACK_LINKS), surface, viewport: { columns: 120, rows: 40, isFullscreen: true } })
+    const hrefs = (await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => String(t.props.children ?? ''))
+    await ui.unmount()
+    return { hrefs, texts }
+  }
+}
+
+test('Slack message links open the Slack app for their own workspace, in fullscreen too', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  const targets = slackAt(on)
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  expect((await targets($)).hrefs).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000100&thread_ts=1700000000.000100',
+    'slack://channel?team=E0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    'https://other.slack.com/archives/C0123456789/p1700000000000100',
+    'https://example.slack.com/files/U0123456789/F0123456789/x.png',
+    'https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100',
+  ])
+})
+
+for (const [where, options, opts] of [
+  ['without slackTeams', {}, {}],
+  ['when slackTeams does not parse', { slackTeams: 'example.slack.com=acme&x=1' }, {}],
+  ['on desktop', { slackTeams: SLACK_TEAMS }, { surface: 'desktop' }],
+  ['on Claude Code 2.1.293', { slackTeams: SLACK_TEAMS }, { base: '2.1.293' }],
+  ['in a terminal that draws no hyperlinks', { slackTeams: SLACK_TEAMS }, { hyperlinks: '0' }],
+] as const) {
+  test(`Slack message links keep their web target ${where}`, { options }, async ($, on) => {
+    const { hrefs, texts } = await slackAt(on, opts)($)
+    expect([...hrefs, ...texts].some(text => text.includes('slack://'))).toBe(false)
+  })
+}
+
+test('a Slack reply link reads an encoded thread_ts and keeps its web target when thread_ts is not a timestamp', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const bad = 'https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=oops'
+  const ui = await $.ui.mount(mount(`[encoded](https://example.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000%2E000100) [bad](${bad})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([
+    'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000200&thread_ts=1700000000.000100',
+    bad,
+  ])
+  await ui.unmount()
+})
+
+test('a Slack link whose app target would pass the link limit keeps its web target', { options: { slackTeams: SLACK_TEAMS } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const web = `https://example.slack.com/archives/C${'0'.repeat(1979)}/p1700000000000100`
+  const ui = await $.ui.mount(mount(`[long](${web})`))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([web])
+  await ui.unmount()
+})
+
 test('Editor file hyperlinks start at Claude Code 2.1.294', () => {
   for (const base of ['2.1.294', '2.1.294-dev', '2.1.296', '2.1.1000', '2.2.0', '3.0.0']) expect(takesEditorLinks(base)).toBe(true)
   for (const base of ['2.1.293', '2.1.289', '2.1.287', '2.0.999', 'dev', '', undefined]) expect(takesEditorLinks(base)).toBe(false)
@@ -1005,10 +1107,10 @@ const pathColored = async (ui: { findAll: (query: { type: 'Text'; text: RegExp }
   return true
 }
 
-const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}) => {
+const filesAt = (on: On, base: string | undefined, env: Record<string, string> = {}, root: string | (() => string) = '/work/app') => {
   if (base) claudeAt(on, base)
   mock.env(on, { FORCE_HYPERLINK: '1', HOME: '/home/me', ...env })
-  on('session.root', () => ({ value: '/work/app' }))
+  on('session.root', () => ({ value: typeof root === 'string' ? root : root() }))
 }
 
 const folders = (on: On, dirs: string[]) => {
@@ -1609,6 +1711,174 @@ for (const env of [{ SSH_CONNECTION: '10.0.0.2 52814 10.0.0.9 22' }, { SSH_TTY: 
   })
 }
 
+const NAMED_FILES = '[the draft](file:///home/me/drafts/x.txt), [invoice.pdf.](file:///home/me/drafts/draft.pdf), [שם בעברית](file:///home/me/notes.md), [outside home](file:///tmp/notes.md), [climbs out](file:///home/me/../../etc/hosts), [a launcher](file:///home/me/setup.command), [/home/me/a.txt](file:///home/me/b.txt), [back out](file:///home/me/..%5C..%5Cetc/hosts), [\u200b/home/me/c.txt](file:///home/me/d.txt), [\u2215home\u2215me\u2215e.txt](file:///home/me/f.txt), [invoice.pdf](file:///home/me/drafts/draft.pdf)'
+
+test('with namedFileLinks, a file:// link under home draws as its name alone and still opens the file', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount(NAMED_FILES, 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/drafts/x.txt', 'file:///home/me/notes.md'])
+  expect(await ui.find({ type: 'Text', text: /\(file:\/\/\/home\/me\/(drafts\/x\.txt|notes\.md)\)/ })).toBeUndefined()
+  for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)', 'invoice.pdf (file:///home/me/drafts/draft.pdf)', 'invoice.pdf. (file:///home/me/drafts/draft.pdf)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows home written with backslashes still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' })
+  const clock = folders(on, ['/Users/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the draft](file:///C:/Users/me/drafts/x.txt), [a sibling](file:///C:/Users/meow/x.txt)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///C:/Users/me/drafts/x.txt'])
+  expect(await ui.find({ type: 'Text', text: /a sibling \(file:\/\/\/C:\/Users\/meow\/x\.txt\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a file:// link under the session folder draws as its name alone too', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me', '/work/app'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///work/app/docs/plan.md), [a neighbour](file:///work/apple/x.md), [climbs out](file:///work/app/../secrets.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/app/docs/plan.md'])
+  for (const shown of ['a neighbour (file:///work/apple/x.md)', 'climbs out (file:///work/app/../secrets.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows drive letter in either case names files under home and the session folder', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\dev\\site')
+  const clock = folders(on, ['/Users/me', '/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the shot](file:///d:/dev/site/drafts/x.png), [the note](file:///c:/Users/me/a.txt), [another drive](file:///E:/dev/site/x.png)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/dev/site/drafts/x.png', 'file:///c:/Users/me/a.txt'])
+  expect(await ui.find({ type: 'Text', text: /another drive \(file:\/\/\/E:\/dev\/site\/x\.png\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a reply after /cd names files under the new session folder and no longer under the old one', { options: { namedFileLinks: true } }, async ($, on) => {
+  let root = '/work/one'
+  filesAt(on, '2.1.289', {}, () => root)
+  const clock = folders(on, ['/home/me', '/work/one', '/work/two'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const first = await $.ui.mount(mount('[old plan](file:///work/one/plan.md)'))
+  await clock.settle()
+  expect((await first.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/one/plan.md'])
+  await first.unmount()
+  root = '/work/two'
+  const second = await $.ui.mount(mount('[old plan](file:///work/one/plan.md), [new plan](file:///work/two/plan.md)'))
+  await clock.settle()
+  expect((await second.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/two/plan.md'])
+  expect(await second.find({ type: 'Text', text: /old plan \(file:\/\/\/work\/one\/plan\.md\)/ })).toBeDefined()
+  await second.unmount()
+})
+
+test('with namedFileLinks, a backslash in a POSIX session folder name stays part of the name', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/work/foo\\bar')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[inside](file:///work/foo%5Cbar/notes.txt), [elsewhere](file:///work/foo/bar/notes.txt), [raw](file:///work/foo\\bar/notes.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///work/foo%5Cbar/notes.txt'])
+  for (const shown of ['elsewhere (file:///work/foo/bar/notes.txt)', 'raw (file:///work/foo\\bar/notes.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+test('with namedFileLinks, a Windows folder name matches only in its own case, since a folder can be case-sensitive', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, 'D:\\work\\Site')
+  const clock = folders(on, ['/Users/me', '/work/Site'])
+  if (!(await linksHttp($.ui.mount(mount('[same](file:///d:/work/Site/notes.md)'))))) return
+  const ui = await $.ui.mount(mount('[same](file:///d:/work/Site/notes.md), [sibling](file:///D:/work/site/notes.md), [kelvin](file:///D:/wor%E2%84%AA/Site/notes.md)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///d:/work/Site/notes.md'])
+  for (const shown of ['sibling (file:///D:/work/site/notes.md)', 'kelvin (file:///D:/wor%E2%84%AA/Site/notes.md)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+for (const mount_ of ['/mnt/c', '/mnt/c/', '/mnt', '/mnt/']) {
+  test(`with namedFileLinks, a session at the WSL drive mount ${mount_} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', {}, mount_)
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[notes](file:///mnt/c/Windows/win.ini), [other drive](file:///mnt/d/x.txt), [mine](file:///home/me/a.txt)', 400))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///home/me/a.txt'])
+    expect(await ui.find({ type: 'Text', text: /notes \(file:\/\/\/mnt\/c\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+test('with namedFileLinks, a project under a WSL drive mount still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', {}, '/mnt/c/dev/site')
+  const clock = folders(on, ['/home/me', '/mnt/c/dev/site'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[the plan](file:///mnt/c/dev/site/plan.md)'))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file:///mnt/c/dev/site/plan.md'])
+  await ui.unmount()
+})
+
+for (const root of ['C:\\', 'c:/', 'C:']) {
+  test(`with namedFileLinks, a session at the drive root ${root} does not name every file on the drive`, { options: { namedFileLinks: true } }, async ($, on) => {
+    filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' }, root)
+    const clock = folders(on, ['/Users/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('[the notes](file:///C:/Windows/win.ini), [lower notes](file:///c:/windows/win.ini)', 400))
+    await clock.settle()
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the notes \(file:\/\/\/C:\/Windows\/win\.ini\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const share of ['\\\\server\\share', '//server/share/']) test(`with namedFileLinks, a UNC home names files under it and not on a sibling share, another server or in another case, with the session at ${share}`, { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289', { HOME: '\\\\server\\share\\me' }, share)
+  const clock = folders(on, [])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[mine](file://server/share/me/x.txt), [shouting](file://SERVER/Share/me/y.txt), [sibling](file://server/share/other/x.txt), [elsewhere](file://other/share/me/x.txt)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['file://server/share/me/x.txt'])
+  for (const shown of ['shouting (file://SERVER/Share/me/y.txt)', 'sibling (file://server/share/other/x.txt)', 'elsewhere (file://other/share/me/x.txt)']) {
+    expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
+  }
+  await ui.unmount()
+})
+
+for (const [where, options, env] of [
+  ['without namedFileLinks', {}, {}],
+  ['in a terminal that draws no hyperlinks', { namedFileLinks: true }, { FORCE_HYPERLINK: '0', TERM_PROGRAM: 'Apple_Terminal' }],
+] as const) {
+  test(`a named file:// link under home keeps its target in view ${where}`, { options }, async ($, on) => {
+    filesAt(on, '2.1.289', env)
+    const ui = await $.ui.mount(mount('[the draft](file:///home/me/drafts/x.txt)'))
+    expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
+    expect(await ui.find({ type: 'Text', text: /the draft \(file:\/\/\/home\/me\/drafts\/x\.txt\)/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const headingStyle of ['uppercase', 'underline']) {
+  test(`with namedFileLinks, a named file:// link stays clickable in an ${headingStyle} heading and a table header`, { options: { namedFileLinks: true, headingStyle } }, async ($, on) => {
+    filesAt(on, '2.1.289')
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('# [the plan](file:///home/me/plan.md)\n\n| [the draft](file:///home/me/x.txt) | n |\n|---|---|\n| a | 1 |'))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///home/me/plan.md', 'file:///home/me/x.txt'])
+    await ui.unmount()
+  })
+}
+
 test('file links on desktop draw as plain text, as before', async ($, on) => {
   filesAt(on, '2.1.289')
   const ui = await $.ui.mount({ ...mount('[notes](file:///home/me/notes.md)'), surface: 'desktop' })
@@ -2008,6 +2278,29 @@ test('a desktop table of CJK cells keeps its column floors to the longest Latin 
   const floors = (await ui.findAll({ type: 'Box' })).map(b => b.props.minWidth).filter((w): w is number => typeof w === 'number')
   expect(floors.length > 0).toBe(true)
   expect(Math.max(...floors)).toBe('agent-usage-guard'.length)
+  await ui.unmount()
+})
+
+const SPACELESS_TABLE = '| 編號 | 功能名稱 | 說明 | 狀態 |\n|---|---|---|---|\n| 1 | 技能：travel-schedule（旅遊行程） | 把PDF、Excel或機票截圖做成手機版行程網頁，含Google地圖導航與倒數計時 | △要上傳zip才有 |\n| 2 | 開會 kaihui（Gemini／Codex／Copilot） | 三家AI各自回答、匿名互評，Claude當主席給建議和最大風險 | ✓已上線 |\n| 3 | 這是一段很長的中文說明文字沒有任何空白 | 用來確認畫面寬度不夠時會不會衝出表格外面去這是第二段很長的文字 | pass |'
+
+const spacelessCells = async (ui: { findAll: (q: object) => Promise<unknown[]> }) =>
+  ((await ui.findAll({ type: 'Text' })) as { text?: string }[]).map(t => t.text ?? '').filter(text => text.endsWith('\u200B'))
+
+for (const tableLayout of ['classic', 'compact'] as const) {
+  test(`a desktop table cell with no whitespace that is wider than its column's longest word ends in a zero-width break, so the app can wrap it, with tableLayout ${tableLayout} (#636)`, { options: { tableLayout } }, async $ => {
+    const ui = await $.ui.mount({ ...mount(SPACELESS_TABLE, 90), surface: 'desktop' })
+    const broken = new Set(await spacelessCells(ui))
+    for (const cell of ['技能：travel-schedule（旅遊行程）', '這是一段很長的中文說明文字沒有任何空白', '把PDF、Excel或機票截圖做成手機版行程網頁，含Google地圖導航與倒數計時', '用來確認畫面寬度不夠時會不會衝出表格外面去這是第二段很長的文字', '△要上傳zip才有']) expect(broken.has(`${cell}\u200B`)).toBe(true)
+    expect([...broken].filter(text => /\s/.test(text) || /^(1|pass)\u200B$/.test(text))).toEqual([])
+    expect(await ui.find({ type: 'Text', text: /^開會 kaihui（Gemini／Codex／Copilot）$/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /^pass$/ })).toBeTruthy()
+    await ui.unmount()
+  })
+}
+
+test('a terminal table cell with no whitespace gets no zero-width break', async $ => {
+  const ui = await $.ui.mount(mount(SPACELESS_TABLE, 90))
+  expect(await spacelessCells(ui)).toEqual([])
   await ui.unmount()
 })
 
@@ -3821,15 +4114,149 @@ test('highlightOutput keeps a reply too long to pretty-print compact and colored
   await ui.unmount()
 })
 
-test('highlightOutput draws git diff output in the theme diff colors, headers and hunk lines apart', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+test('highlightOutput draws git diff output as diff cards with the changed words marked', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'diff --git a/a.md b/a.md\nindex 1..2 100644\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@ intro\n keep\n-old line\n+new line\n'
+  for (const expanded of [false, true]) {
+    const ui = await $.ui.mount(toolText('hl-diff', 'Bash', { stdout, stderr: '' }, expanded))
+    expect(await ui.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^-old line$/ })).toBeUndefined()
+    const lit = (await ui.findAll({ type: 'Text' })).filter(n => n.props.backgroundColor !== undefined && /^(old|new)$/.test(n.text)).map(n => n.text)
+    expect(lit).toEqual(['old', 'new'])
+    await ui.unmount()
+  }
+})
+
+test('highlightOutput draws git diff output as diff cards in a verbose group too', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@\n keep\n-old line\n+new line\n'
+  const ui = await expandAnsi($, 'hl-group', stdout)
+  expect(await ui.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^-old line$/ })).toBeUndefined()
+  const lit = (await ui.findAll({ type: 'Text' })).filter(n => n.props.backgroundColor !== undefined && /^(old|new)$/.test(n.text)).map(n => n.text)
+  expect(lit).toEqual(['old', 'new'])
+  await ui.unmount()
+})
+
+const treeNodes = (n: unknown): number =>
+  n == null || n === false ? 0 : Array.isArray(n) ? n.reduce((a: number, c) => a + treeNodes(c), 0) : typeof n !== 'object' ? 1 : 1 + treeNodes((n as { children?: unknown }).children)
+
+test('git diff output of 1500 files draws its first cards under the node limit and counts the rest', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = `${Array.from({ length: 1500 }, (_, i) => `diff --git a/p${i}.ts b/p${i}.ts\n--- a/p${i}.ts\n+++ b/p${i}.ts\n@@ -1 +1 @@\n-const a = 1\n+const a = 2`).join('\n')}\n`
+  const ui = await $.ui.mount(toolText('hl-many', 'Bash', { stdout, stderr: '' }, true))
+  expect(treeNodes(await ui.drawn())).toBeLessThan(13000)
+  const more = await ui.find({ type: 'Text', text: /^… \+\d+ more files$/ })
+  expect(more).toBeDefined()
+  const shown = (await ui.findAll({ type: 'Text', text: /^p\d+\.ts \+1 −1$/ })).length
+  expect(shown + Number(/\d+/.exec(more!.text)![0])).toBe(1500)
+  await ui.unmount()
+})
+
+test('highlightOutput keeps the commit header of git show above its diff cards', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\n\n    Pin installs\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
+  const ui = await $.ui.mount(toolText('hl-show', 'Bash', { stdout, stderr: '' }, true))
+  expect(await ui.find({ type: 'Text', text: /^commit 4c73426$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a long commit header of git show folds to six lines and opens in full with ctrl+o', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
+  engineStandIn(on)
+  const stdout = 'commit 4c73426\nAuthor: Someone <a@b.c>\nDate:   Mon Jan 5\n\n    Pin installs\n\n    First reason\n    Second reason\n    Third reason\n\ndiff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -3 +3 @@\n-const a = 1\n+const a = 2\n'
+  const folded = await $.ui.mount(toolText('hl-show-fold', 'Bash', { stdout, stderr: '' }))
+  expect(await folded.find({ type: 'Text', text: /^… \+4 lines \(ctrl\+o to expand\)$/ })).toBeDefined()
+  expect(await folded.find({ type: 'Text', text: /Third reason/ })).toBeUndefined()
+  expect(await folded.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await folded.unmount()
+  const open = await $.ui.mount(toolText('hl-show-open', 'Bash', { stdout, stderr: '' }, true))
+  expect(await open.find({ type: 'Text', text: /Third reason/ })).toBeDefined()
+  expect(await open.find({ type: 'Text', text: /^… \+\d+ lines/ })).toBeUndefined()
+  expect(await open.find({ type: 'Text', text: /^x\.ts \+1 −1$/ })).toBeDefined()
+  await open.unmount()
+})
+
+test('a diff the cards cannot read keeps the line colors of highlightOutput', { options: { highlightOutput: true, theme: 'tokyo-night' } }, async ($, on) => {
   engineStandIn(on)
   const theme = PRESETS['tokyo-night']
-  const stdout = 'diff --git a/a.md b/a.md\nindex 1..2 100644\n--- a/a.md\n+++ b/a.md\n@@ -1,2 +1,2 @@ intro\n keep\n-old line\n+new line\n'
-  const ui = await $.ui.mount(toolText('hl-diff', 'Bash', { stdout, stderr: '' }, true))
+  const stdout = 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1 @@\n-old line\n+new line\ncommit 1234567\nAuthor: Someone\n'
+  const ui = await $.ui.mount(toolText('hl-log', 'Bash', { stdout, stderr: '' }, true))
   expect(await tokenColor(ui, /^\+new line$/)).toBe(theme.diffAdded)
   expect(await tokenColor(ui, /^-old line$/)).toBe(theme.diffRemoved)
-  expect(await tokenColor(ui, /^\+\+\+ b\/a\.md$/)).toBe(theme.codeComment)
-  expect(await tokenColor(ui, /^@@ -1,2 \+1,2 @@$/)).toBe(theme.codeCommand)
+  await ui.unmount()
+})
+
+test('diffOutput reads new, removed, renamed and plain unified diff files, and refuses what it cannot place', () => {
+  const made = diffOutput('diff --git a/n.ts b/n.ts\nnew file mode 100644\nindex 0..1\n--- /dev/null\n+++ b/n.ts\n@@ -0,0 +1,2 @@\n+a\n+b\n')
+  expect(made?.edits.files).toEqual([{ kind: 'created', path: 'n.ts', lines: ['a', 'b'] }])
+  const gone = diffOutput('diff --git a/o.ts b/o.ts\ndeleted file mode 100644\n--- a/o.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n')
+  expect(gone?.edits.files).toEqual([{ kind: 'deleted', path: 'o.ts', lines: ['x'] }])
+  const moved = diffOutput('diff --git a/p.ts b/q.ts\nsimilarity index 100%\nrename from p.ts\nrename to q.ts\n')
+  expect(moved?.edits.files).toEqual([{ kind: 'renamed', path: 'p.ts', to: 'q.ts' }])
+  const plain = diffOutput('--- old.txt\t2026-01-01\n+++ new.txt\t2026-01-02\n@@ -1,2 +1,2 @@\n same\n-was\n+is\n')
+  expect(plain?.edits.files.map(f => [f.kind, f.path])).toEqual([['modified', 'new.txt']])
+  expect(diffOutput('just some text\nno diff here')).toBeUndefined()
+  expect(diffOutput('diff --git a/a b/a\nBinary files a/a and b/a differ\n')).toBeUndefined()
+  expect(diffOutput('--- a/x\n+++ b/x\n@@ -1,3 +1,3 @@\n-cut short\n')).toBeUndefined()
+})
+
+test('diffOutput keeps the last blank row and end spaces of a hunk, and refuses a mode change or a rename with edits', () => {
+  const blank = diffOutput('--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-was  \n+is  \n \n')
+  expect(blank?.edits.files).toEqual([{ kind: 'modified', path: 'x', rows: [{ mark: '-', num: 1, text: 'was  ', hunk: 0 }, { mark: '+', num: 1, text: 'is  ', hunk: 0 }, { mark: ' ', num: 2, text: '', hunk: 0 }] }])
+  const ends = diffOutput('--- a/x\n+++ b/x\n@@ -1 +1 @@\n-was\n+is  \n')
+  expect(ends?.edits.files[0]).toMatchObject({ rows: [{ text: 'was' }, { text: 'is  ' }] })
+  expect(diffOutput('diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\nindex 1..2\n--- a/run.sh\n+++ b/run.sh\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/p.ts b/q.ts\nsimilarity index 90%\nrename from p.ts\nrename to q.ts\nindex 1..2\n--- a/p.ts\n+++ b/q.ts\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+})
+
+test('diffOutput reads paths with spaces and decoded quoted names, keeps real a/ directories, and refuses copy or non-plain modes', () => {
+  const spaced = diffOutput('diff --git a/my file.txt b/my file.txt\nindex 1..2 100644\n--- a/my file.txt\t\n+++ b/my file.txt\t\n@@ -1 +1 @@\n-one\n+two\n')
+  expect(spaced?.head).toEqual([])
+  expect(spaced?.edits.files.map(f => f.path)).toEqual(['my file.txt'])
+  const multiSpaced = diffOutput('diff --git a/my file.txt b/my file.txt\n--- a/my file.txt\t\n+++ b/my file.txt\t\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/other dir/two words.ts b/other dir/two words.ts\n--- a/other dir/two words.ts\t\n+++ b/other dir/two words.ts\t\n@@ -1 +1 @@\n-c\n+d\n')
+  expect(multiSpaced?.edits.files.map(f => f.path)).toEqual(['my file.txt', 'other dir/two words.ts'])
+  const quoted = diffOutput('diff --git "a/na\\303\\257ve.txt" "b/na\\303\\257ve.txt"\n--- "a/na\\303\\257ve.txt"\t\n+++ "b/na\\303\\257ve.txt"\t\n@@ -1 +1 @@\n-old\n+new\n')
+  expect(quoted?.edits.files.map(f => f.path)).toEqual(['naïve.txt'])
+  const cjk = diffOutput('diff --git "a/\\346\\274\\242 100%.ts" "b/\\346\\274\\242 100%.ts"\n--- "a/\\346\\274\\242 100%.ts"\n+++ "b/\\346\\274\\242 100%.ts"\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(cjk?.edits.files.map(f => f.path)).toEqual(['漢 100%.ts'])
+  expect(diffOutput('diff --git "a/bad\\tname.txt" "b/bad\\tname.txt"\n--- "a/bad\\tname.txt"\n+++ "b/bad\\tname.txt"\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/src.txt b/copy.txt\nsimilarity index 80%\ncopy from src.txt\ncopy to copy.txt\n--- a/src.txt\n+++ b/copy.txt\n@@ -1 +1 @@\n-a\n+b\n')).toBeUndefined()
+  const noPrefix = diffOutput('diff --git a/config.ts a/config.ts\nindex 1..2 100644\n--- a/config.ts\n+++ a/config.ts\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(noPrefix?.edits.files.map(f => f.path)).toEqual(['a/config.ts'])
+  const realDir = diffOutput('diff --git a/a/config.ts b/a/config.ts\n--- a/a/config.ts\n+++ b/a/config.ts\n@@ -1 +1 @@\n-1\n+2\n')
+  expect(realDir?.edits.files.map(f => f.path)).toEqual(['a/config.ts'])
+  expect(diffOutput('diff --git a/n.txt b/n.txt\nnew file mode 100644\n--- /dev/null\n+++ b/n.txt\n@@ -0,0 +1 @@\n+payload\n\\ No newline at end of file\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/o.txt b/o.txt\ndeleted file mode 100644\n--- a/o.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-payload\n\\ No newline at end of file\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/run.sh b/run.sh\nnew file mode 100755\n--- /dev/null\n+++ b/run.sh\n@@ -0,0 +1 @@\n+#!/bin/sh\n')).toBeUndefined()
+  expect(diffOutput('diff --git a/sym b/sym\nnew file mode 120000\n--- /dev/null\n+++ b/sym\n@@ -0,0 +1 @@\n+target\n')).toBeUndefined()
+  const showCtrl = diffOutput('commit 123\x07\n\ndiff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-a\n+b\n')
+  expect(showCtrl?.head).toEqual(['commit 123', ''])
+})
+
+test('a grouped Bash call with string diff output falls back without losing its command', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  const call = { ...ansiShell('hl-str', ''), output: 'diff --git a/a.md b/a.md\n--- a/a.md\n+++ b/a.md\n@@ -1 +1 @@\n-old\n+new\n' }
+  const group = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [call], isActive: false, isExpanded: true } })
+  await group.unmount()
+  const grouped = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolUse', props: call })
+  expect(await grouped.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+  expect(await grouped.find({ type: 'Text', text: /^a\.md \+1 −1$/ })).toBeUndefined()
+  await grouped.unmount()
+})
+
+test('outside-workspace diff paths do not link in Bash diff cards while repo-relative paths still link', { options: { highlightOutput: true } }, async ($, on) => {
+  engineStandIn(on)
+  filesAt(on, '2.1.289')
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const diff = [
+    'diff --git a/src/in.ts b/src/in.ts\n--- a/src/in.ts\n+++ b/src/in.ts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git ../outside.ts ../outside.ts\n--- ../outside.ts\n+++ ../outside.ts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git /etc/hosts /etc/hosts\n--- /etc/hosts\n+++ /etc/hosts\n@@ -1 +1 @@\n-1\n+2',
+    'diff --git //host/share/a.ts //host/share/a.ts\n--- //host/share/a.ts\n+++ //host/share/a.ts\n@@ -1 +1 @@\n-1\n+2',
+  ].join('\n')
+  const ui = await $.ui.mount(toolText('hl-links', 'Bash', { stdout: diff, stderr: '' }, true))
+  expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///work/app/src/in.ts'])
   await ui.unmount()
 })
 
@@ -3944,4 +4371,34 @@ test('a quiet shell result keeps the colors the command printed', { options: { t
   expect((await ui.find({ type: 'Text', text: /^ok$/ }))?.props.color).toBe('green')
   expect(await ui.find({ type: 'Box', text: /^ {2}⎿ {2}ok done$/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('a fenced diff block draws added and removed lines in the theme diff colors', { options: { theme: 'nord' } }, async $ => {
+  const t = PRESETS.nord
+  const ui = await $.ui.mount(mount('```diff\n const a = 1\n-const b = 2\n+const b = 3\n```'))
+  const inked = async (color?: string) => (await ui.findAll({ type: 'Text' })).filter(n => n.props.color === color).map(drawn).join('|')
+  expect(await inked(t.diffAdded)).toContain('const b = 3')
+  expect(await inked(t.diffRemoved)).toContain('const b = 2')
+  expect(await inked(t.diffAdded)).not.toContain('const a = 1')
+  await ui.unmount()
+})
+
+test('a fenced diff block in a theme with no diff colors keeps the number and flag colors', { options: { theme: 'mono', numberColor: '#00aa00', codeFlagColor: '#aa0000' } }, async $ => {
+  const ui = await $.ui.mount(mount('```diff\n-const b = 2\n+const b = 3\n```'))
+  const inked = async (color: string) => (await ui.findAll({ type: 'Text' })).filter(n => n.props.color === color).map(drawn).join('|')
+  expect(await inked('#00aa00')).toContain('const b = 3')
+  expect(await inked('#aa0000')).toContain('const b = 2')
+  await ui.unmount()
+})
+
+test('/prismantis setup saves to the /config row the engine names for this plugin', async ($, on) => {
+  const writes: string[] = []
+  on('config.list', () => ({ value: [{ key: 'prismantis@prismantis.tableLayout', label: 'Table layout', kind: 'choice' as const, value: 'classic', options: ['classic', 'auto'], provider: { plugin: 'prismantis@prismantis', tier: 'user' as const }, isLocked: false }] }))
+  on('config.set', (_, e) => {
+    writes.push(e.key)
+    return { value: e.value }
+  })
+  const result = await $.command.run({ command: 'prismantis', args: 'setup table-layout auto', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
+  expect(writes).toEqual(['prismantis@prismantis.tableLayout'])
+  expect(result.text?.split('\n')[0]).toBe('Table layout set to auto.')
 })

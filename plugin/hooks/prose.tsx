@@ -1,7 +1,7 @@
 import type { ElementTable, RenderElement } from 'claude-code'
 import { textRows, width } from './layout'
 import type { Inline } from './markdown'
-import { displayText, inlineText } from './markdown'
+import { displayText, DRIVE_PATH, inlineText, pathSpellings } from './markdown'
 import type { Style } from './theme'
 
 export type ProseStyle = 'off' | 'shaped' | 'clauses' | 'highlight'
@@ -213,10 +213,14 @@ const matchKind = (groups: Record<string, string | undefined>, prefix: string, s
   return 'plain'
 }
 
+const pathSpans = (text: string) => [...text.matchAll(DRIVE_PATH), ...pathSpellings(text)].map(m => ({ start: m.index, end: m.index + m[0].length }))
+
 const tokenizeChunk = (text: string, startOfSentence: boolean, out: ProseSpan[]) => {
+  const paths = pathSpans(text)
   let at = 0
   for (const m of text.matchAll(TOKEN_RE)) {
     const idx = m.index
+    if (!m.groups!.quote && paths.some(p => idx < p.end && idx + m[0].length > p.start)) continue
     const kind = matchKind(m.groups!, text.slice(0, idx), startOfSentence)
     if (kind === 'plain') continue
     if (idx > at) pushSpan(out, 'plain', text.slice(at, idx))
