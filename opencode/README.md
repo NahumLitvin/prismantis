@@ -11,10 +11,21 @@ OpenCode lets a plugin draw its own fenced blocks, so prismantis in OpenCode dra
 Needs OpenCode 2.2.5 or later.
 
 ```bash
-opencode plugin add 'github:NahumLitvin/prismantis#v0.56.1::path:opencode'
+opencode plugin add 'github:NahumLitvin/prismantis#v0.56.2::path:opencode'
 ```
 
 Run `/prismantis-themes` to install the themes, and pick one in settings > Theme. `/prismantis` prints the demo.
+
+## Update
+
+Adding a new version does not replace the old one, and OpenCode keeps using the old one. Remove it first. On macOS and Linux:
+
+```bash
+grep -oh 'github:NahumLitvin/prismantis#[^"]*' ~/.config/opencode/opencode.json* | xargs -n1 opencode plugin remove
+opencode plugin add 'github:NahumLitvin/prismantis#v0.56.2::path:opencode'
+```
+
+On Windows, copy the old source from `opencode plugin list`, run `opencode plugin remove` with it, then run the `add` line.
 
 ## What works
 

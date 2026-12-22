@@ -12,7 +12,9 @@ Codex has no way for a plugin to redraw replies, so prismantis in Codex does two
 codex plugin marketplace add NahumLitvin/prismantis && codex plugin add prismantis@prismantis
 ```
 
-Trust its hook once in `/hooks`, run `$prismantis-themes` to install the themes, and pick one with `/theme`. `$prismantis` prints the demo.
+Start Codex and trust the prismantis hook when Codex asks, or in `/hooks`. The hook sends the session note. Then run `$prismantis-themes` to install the themes, and pick one with `/theme`. `$prismantis` prints the demo.
+
+Codex asks again when an update changes the files of this plugin. Trust the hook again then: until you do, replies come without the session note, in `codex exec` too.
 
 ## What works
 
