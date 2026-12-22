@@ -26,6 +26,19 @@ To go back, run `/prismantis setup desktop off` (or set it to `off` in `/config`
 
 There's one desktop theme per session, so with `match` on, prismantis and another mod that sets desktop colors or a backdrop replace each other; use one at a time. The terminal, VS Code and older Claude Code versions keep their own colors, and prismantis skips the call there without a message.
 
+### A backdrop for the desktop app
+
+`backdrop` draws something behind the conversation in the Claude Code desktop and mobile apps, in the colors of your theme. It's off until you pick one, with `/prismantis setup backdrop glow` or in `/config`, and needs Claude Code **2.1.325** or later.
+
+| `backdrop` | What it draws | |
+|---|---|---|
+| `off` (default) | nothing, the app's own background | |
+| `still` | a gradient in the theme's colors | ![A reply over the still backdrop in the Claude Code desktop app](desktop/backdrop-still.png) |
+| `grid` | a faint grid that moves slowly, over a low light | ![A reply over the grid backdrop in the Claude Code desktop app](desktop/backdrop-grid.png) |
+| `glow` | two soft lights that drift | ![A reply over the glow backdrop in the Claude Code desktop app](desktop/backdrop-glow.png) |
+
+It works with `desktopColors` on or off. With `match`, the text colors move just enough to keep their contrast over the backdrop. With `off`, the app keeps its own text colors and only its light or dark mode follows the theme. `grid` and `glow` stop moving when your system asks for reduced motion, and a tinted layer over them keeps text readable. A reply drawn as a card covers the backdrop, so it shows around the card. `/prismantis setup backdrop off` takes it away.
+
 ## Your prompts
 
 ![Your prompts: plain Claude Code on the left, prismantis on the right](compare/prompts.png)

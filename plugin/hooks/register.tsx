@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderPropsOf, RenderSurface } from 'claude-code'
+import type { EngineInterface, PluginOptions, PromptOrigin, Register, RenderElement, RenderInput, RenderPropsOf, RenderSurface, ThemeSetArgs } from 'claude-code'
 
 import { clockText, endedAt, promptKey, sentAt, withRecord } from './clock'
 import type { Formula } from './latex'
@@ -17,6 +17,7 @@ import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScri
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
+import { backdropOf, colorsOver, sceneOf, sceneSvg } from './backdrop'
 import { desktopLook } from './desktop'
 import { textRows } from './layout'
 import type { Style } from './theme'
@@ -648,14 +649,29 @@ const saveOption = ($: EngineInterface, key: SetupStep['key'], value: string): P
     (e: unknown) => `${e instanceof Error ? e.message : String(e)}. Set "${key}": "${value}" by hand in the ${$.plugin.name} options under pluginConfigs in ~/.claude/settings.json, then restart.`,
   )
 
+const paintsDesktop = (options: PluginOptions): boolean => {
+  const { desktopColors, backdrop } = resolveStyle(options)
+  return desktopColors === 'match' || backdrop !== 'off'
+}
+
+const DESKTOP_KEYS = ['desktopColors', 'backdrop'] as const
+
 const paintDesktop = async ($: EngineInterface, options: PluginOptions, name: string): Promise<boolean> => {
-  if (options.desktopColors !== 'match') return false
-  const look = desktopLook(name, resolveStyle({ ...options, theme: name }).theme)
-  try {
-    return (await $.theme.set({ colors: look.colors, overrideColorScheme: look.scheme })).isDrawn
-  } catch {
-    return false
+  if (!paintsDesktop(options)) return false
+  const style = resolveStyle({ ...options, theme: name })
+  const look = desktopLook(name, style.theme)
+  const matches = style.desktopColors === 'match'
+  const backdrop = backdropOf(style.backdrop, name, look)
+  const set = async (args: ThemeSetArgs) => {
+    try {
+      return (await $.theme.set({ ...args, overrideColorScheme: look.scheme })).isDrawn
+    } catch {
+      return undefined
+    }
   }
+  const drawn = backdrop && (await set({ backdrop, ...(matches ? { colors: colorsOver(style.backdrop, look) } : {}) }))
+  if (drawn !== undefined) return drawn
+  return matches ? ((await set({ colors: look.colors })) ?? false) : false
 }
 
 const clearDesktop = async ($: EngineInterface): Promise<void> => {
@@ -1166,6 +1182,14 @@ export const register: Register = (on, options) => {
     })
   }
 
+  on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
+    const scene = e.props.plugin === $.plugin.name ? sceneOf(e.props.scene) : undefined
+    if (!scene || (e.surface !== 'desktop' && e.surface !== 'mobile')) return next(e)
+    const { Svg } = $.ui.resolve(e)
+    const look = desktopLook(scene.name, resolveStyle({ ...options, theme: scene.name }).theme)
+    return <Svg source={sceneSvg(scene.kind, look)} alt="" />
+  })
+
   on('session.start', async ($, e, next) => {
     await probe($, style, probes)
     void latexEngine($, latex)
@@ -1178,9 +1202,12 @@ export const register: Register = (on, options) => {
   })
 
   on('config.set', async ($, e, next) => {
-    if (!ownRow($.plugin.name, e.key, 'desktopColors')) return next(e)
+    const key = DESKTOP_KEYS.find(k => ownRow($.plugin.name, e.key, k))
+    if (!key) return next(e)
     const written = await next(e)
-    if ('value' in written && options.desktopColors === 'match' && written.value !== 'match') await clearDesktop($)
+    if (!('value' in written)) return written
+    const after = { ...options, [key]: written.value } as PluginOptions
+    if (paintsDesktop(options) && !paintsDesktop(after)) await clearDesktop($)
     return written
   })
 

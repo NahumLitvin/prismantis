@@ -2,6 +2,7 @@ import type { BenchTable } from './bench-table'
 import type { PluginOptions, RenderSurface } from 'claude-code'
 
 import type { ClipboardBackend } from './clipboard'
+import type { Backdrop } from './backdrop'
 import type { DesktopColors } from './desktop'
 import type { PresetName } from './presets'
 import { PRESET_BACKGROUNDS, PRESET_NAMES, PRESETS } from './presets'
@@ -35,6 +36,7 @@ export type Style = {
   ownColors?: readonly string[]
   background?: string
   desktopColors: DesktopColors
+  backdrop: Backdrop
   headingStyle: 'bold' | 'underline' | 'uppercase' | 'banner'
   tableStyle: 'box' | 'rules' | 'grid' | 'minimal'
   tableLayout: 'classic' | 'auto' | 'compact' | 'stacked'
@@ -160,6 +162,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     ownColors: Object.keys(fromFields),
     ...(PRESET_BACKGROUNDS[preset] ? { background: PRESET_BACKGROUNDS[preset] } : {}),
     desktopColors: pick(options.desktopColors, ['off', 'match'] as const, 'off'),
+    backdrop: pick(options.backdrop, ['off', 'still', 'grid', 'glow'] as const, 'off'),
     headingStyle: pick(options.headingStyle, ['bold', 'underline', 'uppercase', 'banner'] as const, 'banner'),
     tableStyle: pick(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
     tableLayout: pick(options.tableLayout, ['classic', 'auto', 'compact', 'stacked'] as const, 'classic'),

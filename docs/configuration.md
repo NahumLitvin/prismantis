@@ -34,6 +34,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `surfaces` | `all`, or a comma-separated list of `terminal`, `desktop`, `vscode`, `mobile` (like `terminal,vscode`); the rest use Claude Code's own renderer | `all` |
 | `theme` | see [Themes](appearance.md#themes), or `random` for a new dark color preset each time the mod loads | `catppuccin-mocha` |
 | `desktopColors` | `match` (the Claude Code desktop app takes the theme's colors, light mode for a light theme; Claude Code 2.1.324+, see [Full app themes for Claude Code desktop](appearance.md#full-app-themes-for-claude-code-desktop)), `off` (the default, the app keeps its own look) | `off` |
+| `backdrop` | `off` (the default), `still` (a gradient in the theme's colors), `grid` (a faint grid that moves slowly), `glow` (two soft lights that drift); what the desktop and mobile apps draw behind the conversation, Claude Code 2.1.325+, see [A backdrop for the desktop app](appearance.md#a-backdrop-for-the-desktop-app) | `off` |
 | `tableStyle` | `box`, `rules`, `grid`, `minimal` | `box` |
 | `tableLayout` | `classic` (today's look, the default), `auto` (stack to cards when the longest words do not fit), `compact` (columns at their longest word), `stacked` (always cards) | `classic` |
 | `statusMatrix` | `color` (status cells in theme colors), `summary` (adds a count line under the table), `group` (also reorders rows by status with a heavy rule), `off` (the default) | `off` |
