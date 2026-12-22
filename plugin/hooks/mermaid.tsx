@@ -63,7 +63,7 @@ const padWide = (source: string): Padded => {
 const unquoteCategories = (source: string) =>
   source.replace(/^(\s*x-axis\b[^[\n]*\[)([^\]\n]*)\]/m, (_, head: string, items: string) => `${head}${items.replace(/"([^"]*)"/g, (_q, s: string) => s.replaceAll(',', ' '))}]`)
 
-const BLOCK = /[█▀▄]/
+const BLOCK = /[▀▁-█]/
 
 const labelBars = (art: string, source: string): string => {
   const series = source.match(/^\s*(bar|line)\b.*$/gm) ?? []
@@ -302,7 +302,7 @@ const paint = (art: string, t: Theme, series?: number[][]): Painted => {
   })
   const tops = bars.map(x => {
     const r = grid.findIndex(row => BLOCK.test(row[x] ?? ''))
-    return r * 2 + (grid[r]![x] === '▄' ? 1 : 0)
+    return r * 8 + Math.max(0, 8 - ' ▁▂▃▄▅▆▇█'.indexOf(grid[r]![x]!)) % 8
   })
   const single = bars.length > 1 && bars.every((x, i) => i === 0 || x - ends[i - 1]! > 2)
   const barColor = (i: number) => (single ? (tops[i] === Math.min(...tops) ? t.emphasis ?? t.accent : t.quote) : next(i))

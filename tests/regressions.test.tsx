@@ -2580,7 +2580,8 @@ test('chart y-axis ticks sit an even number of rows apart', async () => {
 })
 
 const barColumns = (axis: string) => [...axis.matchAll(/┬|▀+/g)].map(m => m.index + Math.floor(m[0].length / 2))
-const block = (ch = '') => /[█▀▄]/.test(ch)
+const block = (ch = '') => /[▀▁-█]/.test(ch)
+const reaches = (ch = '') => /[▀▄-█]/.test(ch)
 
 for (const [values, axisRange] of [[[400, 1200, 1900, 2500, 800], '0 --> 2500'], [[12, 10, 8], '0 --> 14']] as const) {
   test(`a bar stands on the axis line, reaches the gridlines at or below its value and stops on its own, with its value centered on top: ${values.join(', ')}`, () => {
@@ -2596,7 +2597,7 @@ for (const [values, axisRange] of [[[400, 1200, 1900, 2500, 800], '0 --> 2500'],
         const tick = line.match(/^\s*(\d+)┤/)?.[1]
         if (tick === undefined) continue
         bars.forEach((c, i) => {
-          expect(block(line[c])).toBe(Number(tick) <= values[i]!)
+          expect(reaches(line[c])).toBe(Number(tick) <= values[i]!)
           if (Number(tick) === values[i]) expect(line[c]).toBe('▄')
         })
       }
@@ -2634,7 +2635,7 @@ for (const values of [[-5, 3, 8, -2, 0], [-6, 6, -2, 2], [-5, -3, -8]]) {
       bars.forEach((c, i) => expect(lines[baseRow]![c]).toBe(values[i] === base ? '─' : values[i]! > base ? '▀' : '▄'))
       for (const { r, tick } of ticks.filter(t => t.r !== axis && t.r !== baseRow)) {
         bars.forEach((c, i) => {
-          expect(block(lines[r]![c])).toBe((base < tick && tick <= values[i]!) || (values[i]! <= tick && tick < base))
+          expect(reaches(lines[r]![c])).toBe((base < tick && tick <= values[i]!) || (values[i]! <= tick && tick < base))
           if (tick === values[i]) expect(lines[r]![c]).toBe(tick > base ? '▄' : '▀')
         })
       }
@@ -2647,6 +2648,22 @@ for (const values of [[-5, 3, 8, -2, 0], [-6, 6, -2, 2], [-5, -3, -8]]) {
     }
   })
 }
+
+test('a bar stops within an eighth of a row of its value (#700)', () => {
+  const values = [71, 96, 128, 90, 88]
+  const chart = `xychart-beta\n  x-axis [a, b, c, d, e]\n  y-axis 0 --> 140\n  bar [${values.join(', ')}]`
+  for (const columns of [60, 120, 200]) {
+    const lines = mermaidText(chart, false, columns)!.split('\n')
+    const ticks = lines.flatMap((l, r) => (/^\s*\d+[┤┼]/.test(l) ? [{ r, tick: Number.parseInt(l, 10) }] : []))
+    const [high, axis] = [ticks[0]!, ticks.at(-1)!]
+    const perRow = (high.tick - axis.tick) / (axis.r - high.r)
+    barColumns(lines[axis.r]!).forEach((c, i) => {
+      const top = lines.findIndex(l => block(l[c]))
+      const height = axis.r - top - 0.5 + ' ▁▂▃▄▅▆▇█'.indexOf(lines[top]![c]!) / 8
+      expect(Math.abs(height - values[i]! / perRow)).toBeLessThanOrEqual(0.125)
+    })
+  }
+})
 
 test('a line at 0 runs along the axis line', () => {
   for (const columns of [60, 120, 200]) {
@@ -2665,7 +2682,7 @@ test('a line over a bar chart passes behind the bars and leaves their heights al
       const lines = mermaidText(chart, ascii, columns)!.split('\n')
       const top = lines.findIndex(l => /^\s*\d+[┤+]/.test(l))
       const axis = lines.findIndex(l => /^\s*0[┼+]/.test(l))
-      return lines.slice(top, axis + 1).flatMap((l, r) => [...l].flatMap((ch, c) => (/[█▀▄#]/.test(ch) ? [`${axis - top - r}:${c}`] : [])))
+      return lines.slice(top, axis + 1).flatMap((l, r) => [...l].flatMap((ch, c) => (/[▀▁-█#]/.test(ch) ? [`${axis - top - r}:${c}`] : [])))
     }
     for (const line of ['line [20, 50, 80, 40]', 'line [0, 50, 100, 25]']) expect(cells(`${bars}\n  ${line}`)).toEqual(cells(bars))
   }
@@ -2822,7 +2839,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
         if (kind === 'bar') {
           for (const row of rows) {
             const tick = row.match(/^\s*(\d+)┤/)?.[1]
-            if (tick !== undefined) columns.forEach((c, i) => expect(block(row[c])).toBe(Number(tick) <= values[i]!))
+            if (tick !== undefined) columns.forEach((c, i) => expect(reaches(row[c])).toBe(Number(tick) <= values[i]!))
           }
         } else {
           const got = columns.map(c => rows.length - 1 - rows.findIndex(r => /[╭╮╯╰│─]/.test(r[c] ?? '')))

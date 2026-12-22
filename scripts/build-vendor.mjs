@@ -97,7 +97,8 @@ const BAR_SCALE = [
         }
 `,
     `        const exact = level(entry.data[i]!)
-        const value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * 2 + 1e-9) / 2
+        const step = ch === ASC || exact < base ? 2 : 8
+        const value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * step + 1e-9) / step
         const from = Math.max(0, Math.min(base, value))
         const to = Math.min(plotH, Math.max(base, value))
 
@@ -105,10 +106,12 @@ const BAR_SCALE = [
           const low = from <= row + 0.5 + 1e-9 && to >= row + 1 - 1e-9
           const high = from <= row + 1 + 1e-9 && to >= row + 1.5 - 1e-9
           const glyph = ch === ASC ? (value < base ? high : low) && ch.bar : low && high ? ch.bar : low ? '▄' : high && '▀'
-          if (!glyph) continue
+          const part = step === 8 && value > base ? Math.round((value - row - 0.5) * 8) : 8
+          const drawn = part > 0 && part < 8 && row >= from - 0.5 - 1e-9 ? ' ▁▂▃▄▅▆▇'[part] : glyph
+          if (!drawn) continue
           const displayRow = plotTop + (plotH - 1 - row)
           for (let c = bx; c < bx + singleBarW; c++) {
-            set(canvas, roles, displayRow, c, glyph, 'arrow', hexColors, hexColor)
+            set(canvas, roles, displayRow, c, drawn, 'arrow', hexColors, hexColor)
           }
         }
 `,
@@ -120,7 +123,7 @@ const BAR_SCALE = [
 `,
     `  const drawAt = (col: number, row: number, char: string) => {
     const displayRow = plotTop + (plotH - 1 - row)
-    if (displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && ![ch.bar, '▀', '▄'].includes(get(canvas, displayRow, col))) {
+    if (displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && !(ch.bar + '▀▁▂▃▄▅▆▇').includes(get(canvas, displayRow, col))) {
 `,
   ],
 ]

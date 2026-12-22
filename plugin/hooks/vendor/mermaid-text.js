@@ -3213,13 +3213,13 @@ function renderVertical(chart, ch, colorMode, theme) {
     for (let bIdx = 0; bIdx < barEntries.length; bIdx++) {
       let entry = barEntries[bIdx], hexColor = seriesColors[entry.globalIdx];
       for (let i = 0; i < entry.data.length; i++) {
-        let bx = bandCenter(i) - Math.floor(groupW / 2) + bIdx * (singleBarW + 1), exact = level(entry.data[i]), value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * 2 + 1e-9) / 2, from = Math.max(0, Math.min(base, value)), to = Math.min(plotH, Math.max(base, value));
+        let bx = bandCenter(i) - Math.floor(groupW / 2) + bIdx * (singleBarW + 1), exact = level(entry.data[i]), step2 = ch === ASC || exact < base ? 2 : 8, value = exact < base ? Math.ceil(exact * 2 - 1e-9) / 2 : Math.floor(exact * step2 + 1e-9) / step2, from = Math.max(0, Math.min(base, value)), to = Math.min(plotH, Math.max(base, value));
         for (let row = -1; row < plotH; row++) {
-          let low = from <= row + 0.5 + 1e-9 && to >= row + 1 - 1e-9, high = from <= row + 1 + 1e-9 && to >= row + 1.5 - 1e-9, glyph = ch === ASC ? (value < base ? high : low) && ch.bar : low && high ? ch.bar : low ? "\u2584" : high && "\u2580";
-          if (!glyph) continue;
+          let low = from <= row + 0.5 + 1e-9 && to >= row + 1 - 1e-9, high = from <= row + 1 + 1e-9 && to >= row + 1.5 - 1e-9, glyph = ch === ASC ? (value < base ? high : low) && ch.bar : low && high ? ch.bar : low ? "\u2584" : high && "\u2580", part = step2 === 8 && value > base ? Math.round((value - row - 0.5) * 8) : 8, drawn = part > 0 && part < 8 && row >= from - 0.5 - 1e-9 ? " \u2581\u2582\u2583\u2584\u2585\u2586\u2587"[part] : glyph;
+          if (!drawn) continue;
           let displayRow = plotTop + (plotH - 1 - row);
           for (let c = bx; c < bx + singleBarW; c++)
-            set(canvas, roles, displayRow, c, glyph, "arrow", hexColors, hexColor);
+            set(canvas, roles, displayRow, c, drawn, "arrow", hexColors, hexColor);
         }
       }
     }
@@ -3300,7 +3300,7 @@ function drawStaircaseLine(canvas, roles, data, bandCenter, valueToRow, plotTop,
     row: valueToRow(v)
   })), drawAt = (col, row, char) => {
     let displayRow = plotTop + (plotH - 1 - row);
-    displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && ![ch.bar, "\u2580", "\u2584"].includes(get(canvas, displayRow, col)) && set(canvas, roles, displayRow, col, char, "arrow", hexCanvas, hexColor);
+    displayRow >= 0 && col >= plotLeft && col < plotLeft + plotTotalW && !(ch.bar + "\u2580\u2581\u2582\u2583\u2584\u2585\u2586\u2587").includes(get(canvas, displayRow, col)) && set(canvas, roles, displayRow, col, char, "arrow", hexCanvas, hexColor);
   };
   if (points.length === 1) {
     drawAt(points[0].col, points[0].row, ch.hLine);
