@@ -147,6 +147,9 @@ export const pickTheme = (value: unknown, random = Math.random): string => {
   return (PRESET_NAMES as readonly unknown[]).includes(name) ? String(name) : 'catppuccin-mocha'
 }
 
+export const pickLightTheme = (value: unknown): string | undefined =>
+  (PRESET_NAMES as readonly unknown[]).includes(value) ? String(value) : undefined
+
 const slackTeamsOf = (value: unknown): ReadonlyMap<string, string> =>
   new Map(typeof value !== 'string' ? [] : value.split(',').flatMap(pair => {
     const m = /^\s*([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\s*=\s*([ET][A-Z0-9]{8,})\s*$/.exec(pair)

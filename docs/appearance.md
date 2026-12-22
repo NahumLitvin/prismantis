@@ -14,6 +14,18 @@ Light: `catppuccin-latte`, `gruvbox-light`, `rose-pine-dawn`, `github-light`, `s
 
 `mono` drops the palette for bold and dim; alerts keep their colors. Switch with `/prismantis theme nord`, or run `/prismantis` for the help screen with every theme. Every palette is MIT licensed and credited in [THIRD_PARTY_NOTICES.md](../plugin/THIRD_PARTY_NOTICES.md).
 
+### Follow light and dark
+
+Set `themeLight` in `/config` to draw a second theme while macOS is in light mode. `theme` is then the one for dark mode:
+
+```json
+{ "theme": "catppuccin-mocha", "themeLight": "catppuccin-latte" }
+```
+
+A running session switches by itself, replies already on screen included, usually within 10 seconds: that is how long macOS can take to save the setting to its preferences file. Claude Code watches that file and tells prismantis when it changes, so nothing runs in between. Turned on in the middle of a session, it follows when you send a prompt, and by itself from the next session on. `/prismantis theme` shows both themes and the one drawing now, and `/prismantis theme <name>` sets the one for dark mode. Your `*Color` overrides apply to both.
+
+It follows the system setting, on macOS only. A terminal with a light or dark setting of its own can differ from it, and on Linux and Windows, or when the file can't be read, `theme` draws. It's off by default, and nothing is read while it is off.
+
 ### Full app themes for Claude Code desktop
 
 In the Claude Code desktop app, prismantis can paint the whole Code tab in the theme, not only the replies: background, panels, text, borders, accent, and the success, warning and danger colors. A light theme switches the app to light mode, a dark one to dark mode. It's off until you turn it on:

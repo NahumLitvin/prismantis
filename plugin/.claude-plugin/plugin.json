@@ -60,6 +60,35 @@
         "random"
       ]
     },
+    "themeLight": {
+      "type": "string",
+      "title": "Theme while macOS is light",
+      "description": "The theme to draw while macOS is in light mode, such as catppuccin-latte; theme is then the one for dark mode. A running session follows a switch by itself, once macOS has saved the setting, which takes up to about 10 seconds. While this is on, prismantis reads macOS's preferences file when it changes and when you send a prompt. It follows the system setting, not a light or dark setting of the terminal itself. On Linux and Windows theme always draws. off draws theme in both.",
+      "default": "off",
+      "options": [
+        "off",
+        "catppuccin-mocha",
+        "catppuccin-latte",
+        "dracula",
+        "nord",
+        "tokyo-night",
+        "gruvbox-dark",
+        "gruvbox-light",
+        "rose-pine",
+        "rose-pine-dawn",
+        "everforest",
+        "github-dark",
+        "github-light",
+        "one-dark",
+        "solarized-dark",
+        "solarized-light",
+        "neon",
+        "kanagawa-wave",
+        "morning-haze",
+        "bailu-light",
+        "mono"
+      ]
+    },
     "desktopColors": {
       "type": "string",
       "title": "Desktop app colors",
