@@ -19,4 +19,5 @@
 - Widths count CJK and emoji as two columns. Terminals disagree on a few emoji, so those can still be off by one.
 - Languages outside the 24 listed under [Code](appearance.md#code) draw in `codeText`.
 - `desktopColors` needs Claude Code 2.1.324+ and paints only the desktop app's Code tab; it shares the one desktop theme per session with other mods.
+- `backdrop` needs Claude Code 2.1.325+ and shares that same theme. An older desktop app draws no backdrop, and keeps the colors if `desktopColors` is `match`.
 - Tested by hand in the macOS terminal; CI runs the tests on macOS, Linux and Windows. The desktop app, VS Code and mobile use the same mod API but are not checked by hand yet.

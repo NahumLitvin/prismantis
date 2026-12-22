@@ -69,6 +69,18 @@
         "match"
       ]
     },
+    "backdrop": {
+      "type": "string",
+      "title": "Desktop app backdrop",
+      "description": "Draws a ground in the theme's colors behind the conversation in the Claude Code desktop and mobile apps: still is a gradient, grid a slowly moving grid, glow two drifting lights. Motion stops under Reduce Motion. Needs Claude Code 2.1.325 or later; the terminal and VS Code draw none. It replaces any other mod's desktop theme. off leaves the app as it is.",
+      "default": "off",
+      "options": [
+        "off",
+        "still",
+        "grid",
+        "glow"
+      ]
+    },
     "headingStyle": {
       "type": "string",
       "title": "Heading style",

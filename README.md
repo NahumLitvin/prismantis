@@ -83,7 +83,7 @@ Side by side: [docs/compatibility.md](docs/compatibility.md).
 | `diagramHints` | `true` | tells Claude the terminal draws charts, so it reaches for them (about 630 tokens per prompt) |
 | `desktopColors` | `off` | `match` paints the whole desktop app Code tab in the theme (2.1.324+) |
 
-Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options` in `~/.claude/settings.json`. All 80 options: [docs/configuration.md](docs/configuration.md).
+Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options` in `~/.claude/settings.json`. Every option: [docs/configuration.md](docs/configuration.md).
 
 ## FAQ
 
