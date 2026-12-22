@@ -343,8 +343,10 @@ const locate = async ($: EngineInterface, style: Style) => {
   style.home ||= (await $.env.get('HOME').catch(() => undefined)) ?? (await $.env.get('USERPROFILE').catch(() => undefined)) ?? ''
 }
 
+const WEZTERM_SERVER = /wezterm-mux-server(\.exe)?$/i
+
 const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null> => {
-  if (await $.env.get('SSH_CONNECTION') || await $.env.get('SSH_TTY')) return null
+  if (await overSsh($) || WEZTERM_SERVER.test(await $.env.get('WEZTERM_EXECUTABLE') ?? '')) return null
   if (await $.env.get('OS') === 'Windows_NT') return 'windows'
   const helper = await $.fs.stat('/usr/bin/osascript').catch(() => null)
   if (helper?.kind === 'file') return 'macos'
