@@ -145,19 +145,28 @@ const scheduleThinkingRefresh = ($: EngineInterface, store: ThinkingStore) => {
   $.clock.after(0, () => void refreshThinking($, store).catch(() => { store.busy = false }))
 }
 
+const readNormMessages = ($: EngineInterface): Promise<NormMessage[] | null> =>
+  ($.session.messages as (args?: Record<string, unknown>) => Promise<unknown>)({ last: THINKING_MESSAGES_LIMIT })
+    .catch(() => $.session.messages())
+    .then(rows => (Array.isArray(rows) ? (rows as NormMessage[]) : null), () => null)
+
+const readApiMessages = ($: EngineInterface): Promise<ApiMessage[] | null> =>
+  $.session.messages({ as: 'api' }).then(rows => (Array.isArray(rows) ? (rows as ApiMessage[]) : null), () => null)
+
 const refreshThinking = async ($: EngineInterface, store: ThinkingStore) => {
   const epoch = store.epoch
-  const [norm, api] = await Promise.all([
-    $.session.messages({ last: THINKING_MESSAGES_LIMIT }).catch(() => [] as NormMessage[]),
-    $.session.messages({ as: 'api' }).catch(() => [] as ApiMessage[]),
-  ])
+  const [normList, apiList] = await Promise.all([readNormMessages($), readApiMessages($)])
   if (epoch !== store.epoch) {
     store.busy = false
     if (store.queued) scheduleThinkingRefresh($, store)
     return
   }
-  const normList = Array.isArray(norm) ? (norm as NormMessage[]) : []
-  const apiList = Array.isArray(api) ? (api as ApiMessage[]) : []
+  if (!normList || !apiList) {
+    store.busy = false
+    store.checkedIds.clear()
+    if (store.queued) scheduleThinkingRefresh($, store)
+    return
+  }
   store.index = buildThinkingIndex(normList, apiList)
   store.loaded = true
   store.busy = false
@@ -165,10 +174,17 @@ const refreshThinking = async ($: EngineInterface, store: ThinkingStore) => {
   if (store.queued) scheduleThinkingRefresh($, store)
 }
 
-const thinkingToggle = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, open: readonly string[], faces: boolean): ThinkingToggle => (id, _folded, label, face) => {
-  if (!faces) return <el.Box key={id}>{face}</el.Box>
+const thinkingToggle = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, open: readonly string[], faces: boolean): ThinkingToggle => (id, folded, label, face) => {
   const toggled = open.includes(id)
   const onPress = () => update($, unfolded, ids => (toggled ? ids.filter(x => x !== id) : [...ids, id].slice(-500)))
+  if (!faces) {
+    return (
+      <el.Box key={`${id}.box`} flexDirection="column">
+        {face}
+        <el.Button key={id} plain label={folded ? 'expand' : 'collapse'} onPress={onPress} />
+      </el.Box>
+    )
+  }
   return <el.Button key={id} plain label={label} onPress={onPress}>{face}</el.Button>
 }
 
@@ -195,29 +211,37 @@ const groupThinking = async ($: EngineInterface, e: RenderInput<'ToolGroup'>, st
   return thinkingForGroup(store.index, e.requestId, callIds, store.seenAssistants, store.seenGroups, store.durations)
 }
 
-const flushLiveThinking = async ($: EngineInterface, live: Map<number, string>, stepStart: number, store: ThinkingStore): Promise<number> => {
+type LiveThinkingBlock = { start: number; text: string }
+
+const flushLiveThinking = async ($: EngineInterface, live: Map<number, LiveThinkingBlock>, store: ThinkingStore): Promise<number> => {
   const now = await $.clock.now()
-  const elapsed = now - stepStart
-  for (const text of live.values()) recordThinkingDuration(store, text, elapsed)
+  for (const block of live.values()) recordThinkingDuration(store, block.text, now - block.start)
   live.clear()
   return now
 }
 
-type ThinkingStepTracker = { live: Map<number, string>; stepStart: number; hadThinking: boolean }
+type ThinkingStepTracker = { live: Map<number, LiveThinkingBlock>; stepStart: number; activeIndex: number | null; hadThinking: boolean }
 
 const trackThinkingChunk = async ($: EngineInterface, tracker: ThinkingStepTracker, chunk: { kind: string; index?: number; text?: string }, store: ThinkingStore) => {
   if (chunk.kind === 'thinking' && typeof chunk.index === 'number' && typeof chunk.text === 'string') {
-    tracker.live.set(chunk.index, (tracker.live.get(chunk.index) ?? '') + chunk.text)
+    if (tracker.activeIndex !== null && tracker.activeIndex !== chunk.index && tracker.live.size > 0) {
+      tracker.stepStart = await flushLiveThinking($, tracker.live, store)
+    }
+    const existing = tracker.live.get(chunk.index)
+    if (existing) existing.text += chunk.text
+    else tracker.live.set(chunk.index, { start: tracker.stepStart, text: chunk.text })
+    tracker.activeIndex = chunk.index
     tracker.hadThinking = true
     return
   }
   if (tracker.live.size > 0 && chunk.kind !== 'engine') {
-    tracker.stepStart = await flushLiveThinking($, tracker.live, tracker.stepStart, store)
+    tracker.stepStart = await flushLiveThinking($, tracker.live, store)
+    tracker.activeIndex = null
   }
 }
 
 const finishThinkingStep = async ($: EngineInterface, tracker: ThinkingStepTracker, store: ThinkingStore) => {
-  if (tracker.live.size > 0) await flushLiveThinking($, tracker.live, tracker.stepStart, store)
+  if (tracker.live.size > 0) await flushLiveThinking($, tracker.live, store)
   if (!tracker.hadThinking) return
   store.checkedIds.clear()
   scheduleThinkingRefresh($, store)
@@ -1393,8 +1417,8 @@ export const register: Register = (on, options) => {
   })
   on('turn.step', async function* ($, e, next) {
     let asked = style.unreadPrompts && e.agentId === undefined ? [...blinker.ready] : undefined
-    const tracker = toolRowsOn && style.thinkingStyle !== 'native' && e.agentId === undefined
-      ? { live: new Map<number, string>(), stepStart: await $.clock.now(), hadThinking: false }
+    const tracker: ThinkingStepTracker | null = toolRowsOn && style.thinkingStyle !== 'native' && e.agentId === undefined
+      ? { live: new Map<number, LiveThinkingBlock>(), stepStart: await $.clock.now(), activeIndex: null, hadThinking: false }
       : null
     for await (const chunk of next(e)) {
       if (asked) await markRead($, asked, blinker)

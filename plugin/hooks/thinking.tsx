@@ -312,7 +312,7 @@ export const renderThinkingList = (
   columns = DEFAULT_COLUMNS,
 ): RenderElement[] =>
   items.map(item => {
-    const foldId = `think:${item.id}`
+    const foldId = `think:${style}:${item.id}`
     const toggled = open.includes(foldId)
     const folded = style === 'full' ? toggled : !toggled
     const drawn = folded ? renderCollapsedThinking(el, item, columns) : renderExpandedThinking(el, item)

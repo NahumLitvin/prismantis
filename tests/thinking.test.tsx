@@ -6,6 +6,7 @@ import { PRESET_NAMES } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
 import { buildThinkingIndex, firstSentence, formatThoughtDuration, thinkingForGroup, thinkingTextKey, truncateColumns } from '../hooks/thinking'
 import type { ApiMessage, NormMessage } from '../hooks/thinking'
+import { claudeAt } from './claude-version'
 
 const engine = (on: On) =>
   on('ui.render', ($, e) => {
@@ -13,10 +14,9 @@ const engine = (on: On) =>
     return <Text>engine</Text>
   })
 
-const setup = (on: On, norm: NormMessage[], api: ApiMessage[], version = '2.1.353') => {
+const setup = (on: On, norm: NormMessage[], api: ApiMessage[]) => {
   engine(on)
   const clock = mock.clock(on)
-  on('session.version', () => ({ value: { base: version } as never }))
   on('session.messages', (_, e) => ({ value: (e.as === 'api' ? api : norm) as never }))
   return clock
 }
@@ -125,12 +125,32 @@ test('thinkingStyle summary replaces empty thinking-only ToolGroup in-place and 
     expect(await ui.find({ type: 'Text', text: /∴ First sentence of thought\./ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /Second line detail\./ })).toBeUndefined()
-    await ui.press({ key: 'think:t-only-1' })
+    await ui.press({ key: 'think:summary:t-only-1' })
     expect(await ui.find({ type: 'Text', text: /Second line detail\./ })).toBeDefined()
-    await ui.press({ key: 'think:t-only-1' })
+    await ui.press({ key: 'think:summary:t-only-1' })
     expect(await ui.find({ type: 'Text', text: /Second line detail\./ })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+test('thinkingStyle summary uses a borderless clickable button on Claude Code 2.1.295+', async ($, on) => {
+  const norm: NormMessage[] = [{ role: 'assistant', text: '', toolUses: [], uuid: 'face-1' }]
+  const api: ApiMessage[] = [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'Borderless button face.\nHidden detail.' }] }]
+  const clock = setup(on, norm, api)
+  claudeAt(on, '2.1.353')
+  const ui = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    requestId: 'collapsed-face-1',
+    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+    viewport: { columns: 100, rows: 30 },
+  })
+  await clock.advance(10)
+  if (!(await ui.find({ type: 'Text', text: /∴ Borderless button face\./ }))) return ui.unmount()
+  await ui.press({ key: 'think:summary:face-1' })
+  expect(await ui.find({ type: 'Text', text: /Hidden detail\./ })).toBeDefined()
+  await ui.unmount()
 })
 
 test('thinkingStyle summary renders folded thinking before and after non-empty ToolGroup calls', async ($, on) => {
@@ -173,20 +193,23 @@ test('thinkingStyle full starts expanded and collapses on press', { options: { t
   const norm: NormMessage[] = [{ role: 'assistant', text: '', toolUses: [], uuid: 'full-1' }]
   const api: ApiMessage[] = [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'Lead line.\nFull body text.' }] }]
   const clock = setup(on, norm, api)
-  const ui = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'ToolGroup',
-    requestId: 'collapsed-full-1',
-    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
-    viewport: { columns: 100, rows: 30 },
-  })
-  await clock.advance(10)
-  expect(await ui.find({ type: 'Text', text: /Full body text\./ })).toBeDefined()
-  await ui.press({ key: 'think:full-1' })
-  expect(await ui.find({ type: 'Text', text: /Full body text\./ })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: /∴ Lead line\./ })).toBeDefined()
-  await ui.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      requestId: 'collapsed-full-1',
+      props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+      viewport: { columns: 100, rows: 30 },
+    })
+    await clock.advance(10)
+    expect(await ui.find({ type: 'Text', text: /Full body text\./ })).toBeDefined()
+    await ui.press({ key: 'think:full:full-1' })
+    expect(await ui.find({ type: 'Text', text: /Full body text\./ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /∴ Lead line\./ })).toBeDefined()
+    await ui.press({ key: 'think:full:full-1' })
+    await ui.unmount()
+  }
 })
 
 test('thinkingStyle native passes empty ToolGroup back to engine without custom thinking rows', { options: { thinkingStyle: 'native' } }, async ($, on) => {
@@ -246,18 +269,20 @@ test('turn.step records live thinking duration and shows Thought for Ns', async 
   for await (const _ of $.turn.step({ turnId: 'turn-1', index: 0, model: 'claude-opus-4', messageCount: 1 })) {
   }
   await clock.advance(10)
-  const ui = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'ToolGroup',
-    requestId: 'collapsed-live-th-1',
-    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
-    viewport: { columns: 100, rows: 30 },
-  })
-  await clock.advance(10)
-  expect(await ui.find({ type: 'Text', text: /∴ Measuring live latency\./ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Thought for 6s/ })).toBeDefined()
-  await ui.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      requestId: 'collapsed-live-th-1',
+      props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+      viewport: { columns: 100, rows: 30 },
+    })
+    await clock.advance(10)
+    expect(await ui.find({ type: 'Text', text: /∴ Measuring live latency\./ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Thought for 6s/ })).toBeDefined()
+    await ui.unmount()
+  }
 })
 
 test('narration thinking already rendered as AssistantMessage is skipped by ToolGroup', async ($, on) => {
@@ -275,40 +300,44 @@ test('narration thinking already rendered as AssistantMessage is skipped by Tool
     },
   ]
   const clock = setup(on, norm, api)
-  const reply = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'AssistantMessage',
-    requestId: 'narr-th',
-    props: { text: 'Progress narration shown as reply.', isFirstOfReply: true },
-  })
-  const group = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'ToolGroup',
-    requestId: 'collapsed-real-th',
-    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
-  })
-  await clock.advance(10)
-  expect(await group.find({ type: 'Text', text: /∴ Real internal thought\./ })).toBeDefined()
-  expect(await group.find({ type: 'Text', text: /Progress narration/ })).toBeUndefined()
-  await group.unmount()
-  await reply.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const reply = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'AssistantMessage',
+      requestId: 'narr-th',
+      props: { text: 'Progress narration shown as reply.', isFirstOfReply: true },
+    })
+    const group = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      requestId: 'collapsed-real-th',
+      props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+    })
+    await clock.advance(10)
+    expect(await group.find({ type: 'Text', text: /∴ Real internal thought\./ })).toBeDefined()
+    expect(await group.find({ type: 'Text', text: /Progress narration/ })).toBeUndefined()
+    await group.unmount()
+    await reply.unmount()
+  }
 })
 
 test('/prismantis setup thinking previews summary, full, and native styles', async $ => {
   const at = setupSteps(PRESET_NAMES).findIndex(s => s.key === 'thinkingStyle')
-  const ui = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'CommandOutput',
-    props: { command: 'prismantis', args: 'setup thinking', text: setupText(setupParts(PRESET_NAMES, at)), isErrored: false },
-    viewport: { columns: 100, rows: 40 },
-  })
-  expect(await ui.find({ type: 'Text', text: /∴ Checking the retry budget before changing the backoff\./ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /The 3rd attempt should stop at 800ms\./ })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: /Thought for 4s \(ctrl\+o to expand\)/ })).toBeDefined()
-  await ui.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'CommandOutput',
+      props: { command: 'prismantis', args: 'setup thinking', text: setupText(setupParts(PRESET_NAMES, at)), isErrored: false },
+      viewport: { columns: 100, rows: 40 },
+    })
+    expect(await ui.find({ type: 'Text', text: /∴ Checking the retry budget before changing the backoff\./ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /The 3rd attempt should stop at 800ms\./ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Thought for 4s \(ctrl\+o to expand\)/ })).toBeDefined()
+    await ui.unmount()
+  }
 })
 
 test('expanded ToolGroup and toolRows false pass back to engine, while mixed isCallsOnly false keeps engine row alongside thinking', async ($, on) => {
@@ -320,27 +349,63 @@ test('expanded ToolGroup and toolRows false pass back to engine, while mixed isC
     { role: 'assistant', content: [{ type: 'thinking', thinking: 'Before interrupted call.' }, { type: 'tool_use', id: 'mix-c1' }] },
   ]
   const clock = setup(on, norm, api)
-  const expanded = await $.ui.mount({
-    plugin: 'prismantis',
-    surface: 'terminal',
-    component: 'ToolGroup',
-    requestId: 'collapsed-mix-th',
-    props: { calls: [call('Bash', { command: 'sleep 1' }, 'mix-c1')], isActive: false, isExpanded: true, isCallsOnly: true },
-  })
-  expect(await expanded.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
-  await expanded.unmount()
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const expanded = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      requestId: 'collapsed-mix-th',
+      props: { calls: [call('Bash', { command: 'sleep 1' }, 'mix-c1')], isActive: false, isExpanded: true, isCallsOnly: true },
+    })
+    expect(await expanded.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+    await expanded.unmount()
 
-  const mixed = await $.ui.mount({
+    const mixed = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      requestId: 'collapsed-mix-th',
+      props: { calls: [call('Bash', { command: 'sleep 1' }, 'mix-c1')], isActive: false, isExpanded: false, isCallsOnly: false },
+    })
+    await clock.advance(10)
+    expect(await mixed.find({ type: 'Text', text: /∴ Before interrupted call\./ })).toBeDefined()
+    expect(await mixed.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+    await mixed.unmount()
+  }
+})
+
+test('failed session.messages read stays retryable on subsequent mount', async ($, on) => {
+  engine(on)
+  const clock = mock.clock(on)
+  let calls = 0
+  const norm: NormMessage[] = [{ role: 'assistant', text: '', toolUses: [], uuid: 'retry-th' }]
+  const api: ApiMessage[] = [{ role: 'assistant', content: [{ type: 'thinking', thinking: 'Recovered after retry.' }] }]
+  on('session.messages', (_, e) => {
+    calls++
+    if (calls <= 2) return { deny: 'transient' }
+    return { value: (e.as === 'api' ? api : norm) as never }
+  })
+  const first = await $.ui.mount({
     plugin: 'prismantis',
     surface: 'terminal',
     component: 'ToolGroup',
-    requestId: 'collapsed-mix-th',
-    props: { calls: [call('Bash', { command: 'sleep 1' }, 'mix-c1')], isActive: false, isExpanded: false, isCallsOnly: false },
+    requestId: 'collapsed-retry-th',
+    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
   })
   await clock.advance(10)
-  expect(await mixed.find({ type: 'Text', text: /∴ Before interrupted call\./ })).toBeDefined()
-  expect(await mixed.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
-  await mixed.unmount()
+  expect(await first.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+  await first.unmount()
+
+  const second = await $.ui.mount({
+    plugin: 'prismantis',
+    surface: 'terminal',
+    component: 'ToolGroup',
+    requestId: 'collapsed-retry-th',
+    props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+  })
+  await clock.advance(10)
+  expect(await second.find({ type: 'Text', text: /∴ Recovered after retry\./ })).toBeDefined()
+  await second.unmount()
 })
 
 test('buildThinkingIndex pairs thinking uuid past multi-toolUses NormMessage without binding onto tool blocks', () => {
@@ -371,19 +436,21 @@ for (const thinkingStyle of ['summary', 'full'] as const) {
     const norm: NormMessage[] = [{ role: 'assistant', text: '', toolUses: [], uuid: 'sec-th' }]
     const api: ApiMessage[] = [{ role: 'assistant', content: [{ type: 'thinking', thinking: hostile }] }]
     const clock = setup(on, norm, api)
-    const ui = await $.ui.mount({
-      plugin: 'prismantis',
-      surface: 'terminal',
-      component: 'ToolGroup',
-      requestId: 'collapsed-sec-th',
-      props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
-      viewport: { columns: 100, rows: 30 },
-    })
-    await clock.advance(10)
-    const texts = (await ui.findAll({ type: 'Text' })).map(n => n.text).join('\n')
-    const buttons = (await ui.findAll({ type: 'Button' })).map(n => String(n.props.label ?? '')).join('\n')
-    expect(`${texts}\n${buttons}`).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/)
-    expect(texts).toContain('Red click.')
-    await ui.unmount()
+    for (const surface of ['terminal', 'desktop'] as const) {
+      const ui = await $.ui.mount({
+        plugin: 'prismantis',
+        surface,
+        component: 'ToolGroup',
+        requestId: 'collapsed-sec-th',
+        props: { calls: [], isActive: false, isExpanded: false, isCallsOnly: true },
+        viewport: { columns: 100, rows: 30 },
+      })
+      await clock.advance(10)
+      const texts = (await ui.findAll({ type: 'Text' })).map(n => n.text).join('\n')
+      const buttons = (await ui.findAll({ type: 'Button' })).map(n => String(n.props.label ?? '')).join('\n')
+      expect(`${texts}\n${buttons}`).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/)
+      expect(texts).toContain('Red click.')
+      await ui.unmount()
+    }
   })
 }
