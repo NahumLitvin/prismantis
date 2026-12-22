@@ -4467,7 +4467,10 @@ const chatRoom = (style: Style, size: number | '100%') => (hugsText(style, size)
 
 const textSide = (style: Style, size: number | '100%') => (style.promptTextAlign === 'right' && size !== '100%' ? { justifyContent: 'flex-end' as const } : {})
 
-const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%'): RenderElement => {
+const placeTime = (style: Style, sent: string | undefined): { time?: string; below?: string } =>
+  isChatPrompt(style) && style.clockPosition === 'below' ? { below: sent } : { time: sent }
+
+const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size: number | '100%', below?: string): RenderElement => {
   const color = youColor(style.theme)
   const width = style.promptWidth === 'full' ? '100%' : size
   const side = style.promptAlign === 'left' ? ('flex-start' as const) : ('flex-end' as const)
@@ -4478,6 +4481,7 @@ const chatPrompt = (el: ElementTable, style: Style, content: RenderElement, size
     <el.Box flexDirection="column" width="100%" {...(size === '100%' ? {} : { alignItems: side })}>
       {style.bubbleLabels === 'off' ? null : <el.Text color={color} bold>{youHead(style)}</el.Text>}
       {hugsText(style, width) ? <el.Box flexDirection="row" justifyContent={side} width={`${Math.round(CHAT_SHARE * 100)}%`}>{bubble}</el.Box> : bubble}
+      {below === undefined ? null : <el.Text color={style.theme.number}>{below}</el.Text>}
     </el.Box>
   )
 }
@@ -4489,8 +4493,9 @@ const promptMark = (el: ElementTable, style: Style, rtl: boolean, tall: number):
 
 const linesEnd = (style: Style, hebrew: boolean, rtl: boolean): boolean => (hebrew ? rtl : isChatPrompt(style) && style.promptTextAlign === 'right')
 
-export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, columns: number, time?: string, paste?: DrawPaste): RenderElement => {
+export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, columns: number, sent?: string, paste?: DrawPaste): RenderElement => {
   const { Box, Text } = el
+  const { time, below } = placeTime(style, sent)
   const pastes: string[] = []
   const text = typed.replace(PASTE, (_, _id, body: string) => `\0${pastes.push(body) - 1}\0`).replace(/^\n+|\n+$/g, '')
   const own = (line: string) => paste && /^\0\d+\0$/.test(line) ? pastes[Number(line.slice(1, -1))]! : undefined
@@ -4514,7 +4519,7 @@ export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, 
   )
   const stamp = time === undefined ? null : <Box flexShrink={0}><Text color={t.codeComment}>{rtl ? ` ${time}` : `${time} `}</Text></Box>
   const content = stamp === null ? body : <Box flexDirection="row">{rtl ? body : stamp}{rtl ? stamp : body}</Box>
-  if (isChatPrompt(style)) return chatPrompt(el, style, content, chatSize(style, hebrew, marked.map(inlineText), columns, time, rows.some(line => own(line) !== undefined)))
+  if (isChatPrompt(style)) return chatPrompt(el, style, content, chatSize(style, hebrew, marked.map(inlineText), columns, time, rows.some(line => own(line) !== undefined)), below)
   if (style.promptStyle === 'wide') {
     return <Box borderStyle="round" borderColor={t.accent} paddingX={1} alignSelf={rtl ? 'flex-end' : 'flex-start'} width="100%">{content}</Box>
   }

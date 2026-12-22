@@ -1040,6 +1040,9 @@ const promptSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: S
 const promptLinesSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] =>
   [<el.Box key={id}>{renderUserPrompt(el, style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, 'fix the failing test in parse.ts\nthen push', columns)}</el.Box>]
 
+const promptTimeSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] =>
+  [<el.Box key={id}>{renderUserPrompt(el, style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, 'fix the failing test', columns, clockText(SETUP_SENT, SETUP_SENT, style.clock === '12h' ? '12h' : '24h'))}</el.Box>]
+
 const SETUP_REPLY = 'The failing test passes now: `retries` was read before the config loaded.'
 
 const replySample = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] => {
@@ -1130,6 +1133,7 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
     shellEdits: (style, _, id) => shellEditsSample(el, style, id, columns),
     copyButtonStyle: (style, value, id) => copySample(el, style, value, id, columns),
     clock: (style, value, id) => clockSample(el, style, value, id, columns),
+    clockPosition: (style, _, id) => promptTimeSample(el, style, id, columns),
     replyStyle: (style, _, id) => replySample($, el, style, id, columns),
     bubbleLabels: chatSample,
     promptAlign: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),

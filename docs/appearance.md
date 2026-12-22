@@ -74,6 +74,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 | `24h` | ![a prompt bubble that starts with the time it was sent](clock/prompt.png) | ![a turn line that ends with the time it finished](clock/turn.png) |
 | `12h` | ![a prompt bubble that starts with 5:45 PM](clock/prompt-12h.png) | ![a turn line that ends with 5:45 PM](clock/turn-12h.png) |
 
+`clockPosition: below` moves the time of a `bubble` or `framed` prompt under it, on the side the prompt sits on, like a chat app, so your text gets the whole bubble. `inside`, the default, keeps it before your text. The other styles ignore it.
+
+| `below` with `bubble` | `below` with `framed` |
+|---|---|
+| ![a prompt in a green bubble with the time under its right edge](clock/below-bubble.png) | ![a prompt in a green frame with no fill and the time under its right edge](clock/below-framed.png) |
+
 `replyStyle` does the same for Claude's replies, so the two sides of the conversation read apart at a glance. Its default, `auto`, draws them as `bubble` while your prompts are a `bubble` and as `off` with any other `promptStyle`. `bubble` heads a reply with `⬤ Claude` and draws it in a rounded frame of Claude's orange, as Claude Code's theme draws it, on a midnight blue fill a step off the background, `solid` fills it to the edge with half blocks top and bottom and no frame, `framed` keeps the frame with no fill. A reply that calls tools between its sentences draws one bubble per block of text, and only the first gets `⬤ Claude`. In a theme with no colors to fill with, such as `mono`, `solid` draws the frame. `off` keeps the dot before the first line. `bubbleLabels` sets the `You ⬤` and `⬤ Claude` labels over the bubbles: `large` (the default), `small` with the dot `●`, or `off` for frames alone.
 
 | `bubble` (with `auto`) | `solid` | `framed` |
