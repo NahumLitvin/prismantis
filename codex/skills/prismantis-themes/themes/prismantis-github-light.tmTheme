@@ -19,7 +19,7 @@
 		<dict><key>scope</key><string>constant.language</string><key>settings</key><dict><key>foreground</key><string>#0550ae</string></dict></dict>
 		<dict><key>scope</key><string>constant, variable.other.constant</string><key>settings</key><dict><key>foreground</key><string>#0550ae</string></dict></dict>
 		<dict><key>scope</key><string>constant.other.symbol</string><key>settings</key><dict><key>foreground</key><string>#0550ae</string></dict></dict>
-		<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#0550ae</string></dict></dict>
+		<dict><key>scope</key><string>markup.inserted</string><key>settings</key><dict><key>foreground</key><string>#1a7f37</string></dict></dict>
 		<dict><key>scope</key><string>keyword, storage, storage.type, storage.modifier</string><key>settings</key><dict><key>foreground</key><string>#cf222e</string></dict></dict>
 		<dict><key>scope</key><string>keyword.other.important</string><key>settings</key><dict><key>foreground</key><string>#cf222e</string></dict></dict>
 		<dict><key>scope</key><string>keyword.control.at-rule</string><key>settings</key><dict><key>foreground</key><string>#cf222e</string></dict></dict>

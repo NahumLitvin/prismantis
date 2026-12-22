@@ -3,7 +3,7 @@ import type { ElementTable, RenderElement } from 'claude-code'
 import type { Ink } from './clipboard'
 import { cells, graphemes, width } from './layout'
 import { artFace, heldLtr, mirrored, remember } from './render'
-import { FIGURE_ROLES } from './markdown'
+import { DIRECTION, FIGURE_ROLES } from './markdown'
 import { asIs, hasRtl, holdEngine, holdText, holdVisual, led } from './rtl'
 import type { Style, Theme } from './theme'
 
@@ -39,7 +39,6 @@ const TEXT_FORMS: Record<string, string> = { '▶': '►', '◀': '◄' }
 const ROLE_TOKENS: Record<FigureRole, keyof Theme> = { accent: 'diagram', warn: 'codeFlag', ok: 'codeString', note: 'heading', dim: 'codeComment', strong: 'strong' }
 const EMOJI_CAPABLE = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|\u20e3/u
 const CONTROL = /[\0-\x08\x0b-\x1f\x7f-\x9f]/
-const DIRECTION_MARK = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/
 const INVISIBLE = /[\u00ad\u200b-\u200d\u2028\u2029\ufeff]/
 const isRole = (name: string | undefined): name is FigureRole => FIGURE_ROLES.some(role => role === name)
 
@@ -102,7 +101,7 @@ const lineMessages = (line: string): string[] => {
     ...(columns > FIGURE_MAX_COLUMNS ? [`${columns} columns wide, at most ${FIGURE_MAX_COLUMNS}`] : []),
     ...(text.includes('\t') ? ['tab, use spaces'] : []),
     ...(CONTROL.test(text) ? ['control character, use plain text'] : []),
-    ...(DIRECTION_MARK.test(text) ? ['direction mark, use plain text'] : []),
+    ...(DIRECTION.test(text) ? ['direction mark, use plain text'] : []),
     ...(INVISIBLE.test(text) ? ['invisible character, use plain text'] : []),
     ...(emoji.length ? [`${quoted(emoji)} may draw as an emoji, use a text glyph`] : []),
     ...markupMessages(line),
