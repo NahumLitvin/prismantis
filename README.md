@@ -19,7 +19,7 @@
   <a href="docs/CHANGELOG.md">Changelog</a>
 </p>
 
-Claude Code prints mermaid as source, tables as pipes and tool calls as walls of text. **prismantis draws them**: real charts and flowcharts, colored tables and code, chat bubbles and quiet tool rows, in 18 themes. Built for Claude Code, and it also runs in OpenCode, Codex and Antigravity.
+Claude Code prints mermaid as source, tables as pipes and tool calls as walls of text. **prismantis draws them**: real charts and flowcharts, colored tables and code, chat bubbles and quiet tool rows, in 19 themes. Built for Claude Code, and it also runs in OpenCode, Codex and Antigravity.
 
 ![The same Claude Code reply, first as plain markdown with mermaid source, then drawn by prismantis: a line chart, a colored table, a flowchart and a figure](docs/tour.gif)
 
@@ -47,12 +47,12 @@ Then `/prismantis setup` picks a theme and the five main styles from drawn sampl
 - **Chat layout**: your prompts on the right in a bubble, Claude's replies on the left.
 - **Tool rows** that say what Claude did, `Ran npm test`, `Read src/app.ts`, with diff cards for edits.
 - **Copy buttons** on tables, code, diagrams and replies: markdown, text art, HTML or PNG.
-- Also [figures](docs/diagrams.md#figures), [LaTeX math](docs/diagrams.md#latex-math) in kitty and Ghostty, [right-to-left text](docs/appearance.md#right-to-left) and [full desktop app themes](docs/appearance.md#full-app-themes-for-claude-code-desktop).
+- Also [figures](docs/diagrams.md#figures), [LaTeX math](docs/diagrams.md#latex-math) in kitty, Ghostty and iTerm2, [right-to-left text](docs/appearance.md#right-to-left) and [full desktop app themes](docs/appearance.md#full-app-themes-for-claude-code-desktop).
 
 ![Tool rows: plain Claude Code on the left, prismantis on the right](docs/compare/tools.png)
 
 <details>
-<summary><strong>All 18 themes</strong>, thirteen dark and five light</summary>
+<summary><strong>All 19 themes</strong>, thirteen dark and six light</summary>
 
 ![The same reply in all 18 color themes, thirteen dark and five light: a tip box, a task list, a flowchart and a bar chart](docs/themes.png)
 
@@ -76,14 +76,14 @@ Side by side: [docs/compatibility.md](docs/compatibility.md).
 
 | Option | Default | What it does |
 |---|---|---|
-| `theme` | `catppuccin-mocha` | one of 18 palettes, `mono` or `random`; `/prismantis theme nord` switches on the spot |
+| `theme` | `catppuccin-mocha` | one of 19 palettes, `mono` or `random`; `/prismantis theme nord` switches on the spot |
 | `promptStyle` | `bubble` | your prompts on the right like a chat app; also `framed`, `wide`, `bar`, `chevron` or `off` |
 | `tableStyle` | `box` | `box`, `rules`, `grid` or `minimal` |
 | `toolOutput` | `full` | `quiet` hides what reads and searches returned; `rows` also hides the output of calls that worked. Both keep edit diffs and errors |
 | `diagramHints` | `true` | tells Claude the terminal draws charts, so it reaches for them (about 630 tokens per prompt) |
 | `desktopColors` | `off` | `match` paints the whole desktop app Code tab in the theme (2.1.324+) |
 
-Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options` in `~/.claude/settings.json`. All 80 options: [docs/configuration.md](docs/configuration.md).
+Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options` in `~/.claude/settings.json`. Every option: [docs/configuration.md](docs/configuration.md).
 
 ## FAQ
 
@@ -93,7 +93,7 @@ Set them in `/config`, or under `pluginConfigs["prismantis@prismantis"].options`
 
 **Will it slow Claude Code down?** No. prismantis lays out the full demo reply in about 5 ms cold and 1 ms warm on an M4 Pro. Check it on your machine with `npm --prefix scripts run bench`.
 
-**Which terminals work?** Any terminal Claude Code runs in; CI tests on macOS, Linux and Windows. The desktop app, VS Code and mobile use the same mod API. LaTeX math needs kitty or Ghostty outside tmux; round pies draw as an image there and as text elsewhere. A diagram too big for the window falls back to its source, never to garbage.
+**Which terminals work?** Any terminal Claude Code runs in; CI tests on macOS, Linux and Windows. The desktop app, VS Code and mobile use the same mod API. LaTeX math needs kitty, Ghostty or iTerm2 3.5 or later in fullscreen outside tmux; round pies draw as an image in kitty and Ghostty and as text elsewhere. A diagram too big for the window falls back to its source, never to garbage.
 
 **How do I update, turn it off or remove it?** Update with the command below, then `/reload` in each open session. Turn it off in `/plugin` and Claude Code's own renderer comes back at once. Remove it with `claude plugin uninstall prismantis@prismantis`.
 

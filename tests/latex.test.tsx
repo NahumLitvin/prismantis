@@ -95,6 +95,22 @@ test('an unclosed $$ stays paragraph text', async () => {
   expect(blocks.map(b => b.kind)).toEqual(['paragraph'])
 })
 
+test('display math stays text in iTerm2 outside fullscreen, where Claude Code draws no picture', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.5.0', TMPDIR: '/tmp/' })
+  const clock = mock.clock(on)
+  ratex(on)
+  const mounted = (isFullscreen: boolean) => ({ ...reply(REPLY), viewport: { columns: 120, rows: 40, isFullscreen } })
+
+  const fullscreen = await $.ui.mount(mounted(true))
+  await clock.settle()
+  expect(await fullscreen.find({ type: 'Image' })).toBeDefined()
+  await fullscreen.unmount()
+  const classic = await $.ui.mount(mounted(false))
+  await clock.settle()
+  expect(await classic.find({ type: 'Image' })).toBeUndefined()
+  await classic.unmount()
+})
+
 test('display math draws as an image that keeps the formula aspect', async ($, on) => {
   mock.env(on, KITTY)
   const clock = mock.clock(on)

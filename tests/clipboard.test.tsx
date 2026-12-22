@@ -125,6 +125,8 @@ const hidden = {
   'over SSH_TTY': { platform: 'macos', env: { SSH_TTY: '/dev/ttys001' }, surface: 'terminal' },
   'over SSH with a forwarded display': { platform: 'other', env: { SSH_CONNECTION: 'remote connection', DISPLAY: 'localhost:10.0' }, surface: 'terminal' },
   'over SSH on Windows': { platform: 'other', env: { OS: 'Windows_NT', SSH_CONNECTION: 'remote connection' }, surface: 'terminal' },
+  'in a WezTerm multiplexer pane': { platform: 'macos', env: { TERM_PROGRAM: 'WezTerm', WEZTERM_EXECUTABLE: '/usr/local/bin/wezterm-mux-server' }, surface: 'terminal' },
+  'in a WezTerm multiplexer pane on Windows': { platform: 'other', env: { OS: 'Windows_NT', WEZTERM_EXECUTABLE: 'C:\\Program Files\\WezTerm\\wezterm-mux-server.exe' }, surface: 'terminal' },
   'without a graphical session': { platform: 'other', env: {}, surface: 'terminal' },
   'on desktop': { platform: 'macos', env: {}, surface: 'desktop' },
   'on desktop in Linux': { platform: 'other', env: { WAYLAND_DISPLAY: 'wayland-0' }, surface: 'desktop' },

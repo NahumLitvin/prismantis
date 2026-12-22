@@ -22,7 +22,7 @@ const artRows = async (ui: { findAll: (q: { type: 'Text' }) => Promise<{ text: s
   (await ui.findAll({ type: 'Text' })).filter(t => t.props.color === undefined && /[┌└│]/.test(t.text) && !t.text.includes('\n'))
 
 for (const [kind, source] of Object.entries(ART)) {
-  test(`a ${kind} on desktop from Claude Code 2.1.299 draws its rows in the monospaced face; older engines refuse the prop`, async ($, on) => {
+  if (kind !== 'figure') test(`a ${kind} on desktop from Claude Code 2.1.299 draws its rows in the monospaced face; older engines refuse the prop`, async ($, on) => {
     claudeAt(on, '2.1.299')
     const mounting = $.ui.mount(reply(source, 'desktop'))
     const refused = await mounting.then(() => '', (error: unknown) => String(error))
@@ -37,7 +37,7 @@ for (const [kind, source] of Object.entries(ART)) {
     await ui.unmount()
   })
 
-  for (const [surface, base] of [['desktop', '2.1.296'], ['terminal', '2.1.299']] as const) test(`a ${kind} on ${surface} with Claude Code ${base} keeps the face of the reply`, async ($, on) => {
+  for (const [surface, base] of [['desktop', '2.1.296'], ['terminal', '2.1.299']] as const) if (kind !== 'figure' || surface === 'terminal') test(`a ${kind} on ${surface} with Claude Code ${base} keeps the face of the reply`, async ($, on) => {
     claudeAt(on, base)
     const ui = await $.ui.mount(reply(source, surface))
     const rows = await artRows(ui)
@@ -59,11 +59,13 @@ for (const [surface, base, note] of [['terminal', '2.1.299', undefined], ['deskt
   await ui.unmount()
 })
 
-for (const [kind, source] of Object.entries(ART)) for (const surface of ['terminal', 'desktop', 'vscode'] as const) test(`a ${kind} on ${surface} ${surface === 'vscode' ? 'draws as one picture in a monospaced face, its glyphs pinned to their columns' : 'draws its rows as text'}`, async ($, on) => {
+const pictured = (kind: string, surface: string) => surface === 'vscode' || (surface === 'desktop' && kind === 'figure')
+
+for (const [kind, source] of Object.entries(ART)) for (const surface of ['terminal', 'desktop', 'vscode'] as const) test(`a ${kind} on ${surface} ${pictured(kind, surface) ? 'draws as one picture in a monospaced face, its glyphs pinned to their columns' : 'draws its rows as text'}`, async ($, on) => {
   claudeAt(on, '2.1.296')
   const ui = await $.ui.mount(reply(source, surface))
   const pictures = await ui.findAll({ type: 'Svg' })
-  if (surface === 'vscode') {
+  if (pictured(kind, surface)) {
     expect(pictures).toHaveLength(1)
     const svg = String(pictures[0]!.props.source)
     expect(svg).toMatch(/^<svg [^>]*font-family="[^"]*monospace"/)
@@ -89,4 +91,16 @@ for (const surface of ['terminal', 'desktop', 'vscode'] as const) test(`two diag
   const shrink = surface === 'vscode' ? 1 : 0
   expect([(await ui.find({ key: 'f0' }))?.props.flexShrink, (await ui.find({ key: 'f1' }))?.props.flexShrink]).toEqual([shrink, shrink])
   await ui.unmount()
+})
+
+test('figures on desktop draw at one text size, so a short one is not blown up to the width of the reply', async ($, on) => {
+  claudeAt(on, '2.1.299')
+  const sizes: number[][] = []
+  for (const line of ['a {ok:->} b', 'ue1 to Karpenter {warn:48 left} of 96, the rest reverted']) {
+    const ui = await $.ui.mount(reply(`\`\`\`figure\n${line}\n\`\`\``, 'desktop'))
+    const [, width, height, box] = String((await ui.findAll({ type: 'Svg' }))[0]!.props.source).match(/^<svg [^>]*width="([\d.]+)" height="([\d.]+)" viewBox="0 0 ([\d.]+) /)!
+    sizes.push([Number(width) / Number(box), Number(height)])
+    await ui.unmount()
+  }
+  expect(sizes).toEqual([[2.5, 60], [2.5, 60]])
 })

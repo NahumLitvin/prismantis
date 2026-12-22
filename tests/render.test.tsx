@@ -219,6 +219,7 @@ test('picks a named theme and falls back on unknown names', async () => {
   expect(resolveStyle({ theme: 'neon' }).theme.tableHeader).toBe('#00e5ff')
   expect(resolveStyle({ theme: 'kanagawa-wave' }).theme.tableHeader).toBe('#e6c384')
   expect(resolveStyle({ theme: 'morning-haze' }).theme.tableHeader).toBe('#f8e6d2')
+  expect(resolveStyle({ theme: 'bailu-light' }).theme.tableHeader).toBe('#8a6414')
   expect(resolveStyle({ theme: 'nope' }).theme.tableHeader).toBe(PRESETS['catppuccin-mocha'].tableHeader)
 })
 
@@ -694,6 +695,26 @@ test('tableLayout auto stacks in the terminal when not even the longest words fi
   expect(await narrow.find({ type: 'Text', text: /^┌[─┬]+┐$/ })).toBeUndefined()
   await narrow.unmount()
 })
+
+for (const surface of ['terminal', 'desktop'] as const) for (const headingStyle of ['uppercase', 'underline', 'banner', 'bold']) {
+  test(`a link in a heading drawn ${headingStyle} keeps its link on ${surface}`, { options: { headingStyle } }, async $ => {
+    const ui = await $.ui.mount({ ...draw('# Read [the plan](https://example.com/plan) first\n\n## And [the **notes**](https://example.com/notes)'), surface })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan', 'https://example.com/notes'])
+    expect(links[0]!.text).toBe(`https://example.com/plan${headingStyle === 'uppercase' ? 'THE PLAN' : 'the plan'}`)
+    await ui.unmount()
+  })
+}
+
+for (const [layout, options, columns] of [['grid', { tableStyle: 'grid' }, 120], ['minimal', { tableStyle: 'minimal' }, 120], ['stacked', { tableLayout: 'stacked' }, 60], ['wrapped', { tableLayout: 'compact' }, 40]] as const) {
+  test(`a link in a ${layout} table header keeps its link`, { options }, async $ => {
+    const ui = await $.ui.mount({ ...draw('| [the plan](https://example.com/plan) | the long column of notes about it |\n|---|---|\n| a | some words that are long enough to wrap |'), surface: 'terminal', viewport: { columns, rows: 40 } })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan'])
+    expect(links[0]!.text).toBe('https://example.com/planthe plan')
+    await ui.unmount()
+  })
+}
 
 test('tableLayout stacked on desktop falls back to the shared percent layout', { options: { tableLayout: 'stacked' } }, async $ => {
   const ui = await $.ui.mount({ ...draw(TABLE), surface: 'desktop' })

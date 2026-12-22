@@ -2,6 +2,7 @@ import type { BenchTable } from './bench-table'
 import type { PluginOptions, RenderSurface } from 'claude-code'
 
 import type { ClipboardBackend } from './clipboard'
+import type { Backdrop } from './backdrop'
 import type { DesktopColors } from './desktop'
 import type { PresetName } from './presets'
 import { PRESET_BACKGROUNDS, PRESET_NAMES, PRESETS } from './presets'
@@ -36,6 +37,7 @@ export type Style = {
   ownColors?: readonly string[]
   background?: string
   desktopColors: DesktopColors
+  backdrop: Backdrop
   headingStyle: 'bold' | 'underline' | 'uppercase' | 'banner'
   tableStyle: 'box' | 'rules' | 'grid' | 'minimal'
   tableLayout: 'classic' | 'auto' | 'compact' | 'stacked'
@@ -56,6 +58,7 @@ export type Style = {
   promptStyle: 'bubble' | 'framed' | 'wide' | 'bar' | 'chevron' | 'off'
   promptAlign: 'right' | 'left'
   promptWidth: 'fit' | 'full'
+  promptTextAlign: 'left' | 'right'
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
   clock: Clock
@@ -97,6 +100,7 @@ export type Style = {
   gridFace?: boolean
   monoFace?: boolean
   svgArt?: boolean
+  svgFigures?: boolean
   smallDot?: boolean
   httpLinks: boolean
   editorLinks: boolean
@@ -162,6 +166,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     ownColors: Object.keys(fromFields),
     ...(PRESET_BACKGROUNDS[preset] ? { background: PRESET_BACKGROUNDS[preset] } : {}),
     desktopColors: pick(options.desktopColors, ['off', 'match'] as const, 'off'),
+    backdrop: pick(options.backdrop, ['off', 'still', 'grid', 'glow'] as const, 'off'),
     headingStyle: pick(options.headingStyle, ['bold', 'underline', 'uppercase', 'banner'] as const, 'banner'),
     tableStyle: pick(options.tableStyle, ['box', 'rules', 'grid', 'minimal'] as const, 'box'),
     tableLayout: pick(options.tableLayout, ['classic', 'auto', 'compact', 'stacked'] as const, 'classic'),
@@ -182,6 +187,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     promptStyle: pick(options.promptStyle, ['bubble', 'framed', 'wide', 'bar', 'chevron', 'off'] as const, 'bubble'),
     promptAlign: pick(options.promptAlign, ['right', 'left'] as const, 'right'),
     promptWidth: pick(options.promptWidth, ['fit', 'full'] as const, 'fit'),
+    promptTextAlign: pick(options.promptTextAlign, ['left', 'right'] as const, 'left'),
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),

@@ -28,7 +28,7 @@ Programs and launchers stay plain text, so a click never runs one: ./install.sh,
 
 Obsidian links that open a note open on click, like [a note](obsidian://open?vault=notes&file=todo), while one that writes, like [a new note](obsidian://new?vault=notes&name=x&content=y), and other app links like [diagnostics](ms-msdt:/id) stay text.
 
-With \`namedFileLinks\` on, a link to a file under your home folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
+With \`namedFileLinks\` on, a link to a file under your home or project folder like [the draft](file:///home/me/drafts/x.txt) shows its name alone.
 
 With \`slackTeams\` set, a Slack message link like [the release thread](https://example.slack.com/archives/C0123456789/p1700000000000100) opens in the Slack app.
 
@@ -41,7 +41,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | \`/prismantis\` | This screen |
 | \`/prismantis theme <name>\` | Switch theme on the spot (\`/prismantis <name>\` works too), \`random\` for a new dark one now and each time the mod loads |
 | \`/prismantis copy\` | Copy the last reply, or \`copy code\` for its last code block |
-| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side and width, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
 | \`/config\` | Edit any option |
 
 > [!NOTE]
@@ -60,7 +60,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 3. Plain
    - mono
 
-In the desktop app, set \`desktopColors\` to \`match\` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+).
+In the desktop app, set \`desktopColors\` to \`match\` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+). \`backdrop\` draws a \`still\` gradient, a moving \`grid\` or a drifting \`glow\` behind the conversation there.
 
 > [!TIP]
 > Any color slot beats the theme. Set \`headingColor\` or \`numberColor\` to a hex value in \`/config\`.
@@ -235,7 +235,7 @@ Set \`proseStyle\` in \`/config\` to \`shaped\`, \`clauses\` or \`highlight\` to
 
 ### Your prompts
 
-Scroll up: what you typed sits on the right under \`You ⬤\` and Claude's replies on the left under \`⬤ Claude\`, each in a bubble of its own, like a chat app. \`promptStyle\` switches to \`framed\`, \`wide\`, \`bar\`, \`chevron\` or \`off\` in \`/config\`, which also brings back the dot before Claude's replies; \`replyStyle\` picks \`solid\`, \`framed\` or \`off\` for Claude's side, \`promptAlign\` set to \`left\` moves your bubble to the left under \`⬤ You\`, \`promptWidth\` set to \`full\` stretches it across the whole width, and \`bubbleLabels\` draws both labels with a \`small\` dot or turns them \`off\`. Set \`clock\` to \`24h\` or \`12h\` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set \`messageNav\` in \`/config\` and fullscreen draws \`▲\` and \`▼\` at the right end of the band above the prompt: \`▲\` scrolls back to the message before the one at the top of the screen, yours or Claude's, and \`▼\` on to the next; ctrl+x tab focuses them, and \`k\` and \`j\` press them.
+Scroll up: what you typed sits on the right under \`You ⬤\` and Claude's replies on the left under \`⬤ Claude\`, each in a bubble of its own, like a chat app. \`promptStyle\` switches to \`framed\`, \`wide\`, \`bar\`, \`chevron\` or \`off\` in \`/config\`, which also brings back the dot before Claude's replies; \`replyStyle\` picks \`solid\`, \`framed\` or \`off\` for Claude's side, \`promptAlign\` set to \`left\` moves your bubble to the left under \`⬤ You\`, \`promptWidth\` set to \`full\` stretches it across the whole width, \`promptTextAlign\` set to \`right\` lines up each line of it on the right, and \`bubbleLabels\` draws both labels with a \`small\` dot or turns them \`off\`. Set \`clock\` to \`24h\` or \`12h\` and each prompt shows when you sent it, and each turn's last line when it finished. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set \`messageNav\` in \`/config\` and fullscreen draws \`▲\` and \`▼\` at the right end of the band above the prompt: \`▲\` scrolls back to the message before the one at the top of the screen, yours or Claude's, and \`▼\` on to the next; ctrl+x tab focuses them, and \`k\` and \`j\` press them.
 
 ### Tool rows
 
@@ -344,7 +344,7 @@ $$
 
 #### Images
 
-In kitty and Ghostty a PNG on a line of its own draws as a picture: a local path, \`~/\`, \`file://\` or a \`data:\` URL. Web images stay links, prismantis downloads nothing. Other terminals show the alt text in link color.
+In kitty, Ghostty and iTerm2 3.5 or later in fullscreen a PNG on a line of its own draws as a picture: a local path, \`~/\`, \`file://\` or a \`data:\` URL. Web images stay links, prismantis downloads nothing. Other terminals show the alt text in link color.
 
 ![prism band](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAAAoCAIAAAAAIrR+AAACdElEQVR42u3TewcQBgAA8ZNkkkySJEmSJJOWrW3t/cyWJJlMkmQmSZIkSSaTJEmSJEmStLS0trX3smVLkiRJkiTJZCZJdrNvsP0xNu73Fc4hOBAfwyH4OA7HkTgax+J4nIiTcQpOw+k4A1/EV/FNfBtn41x8F9/DhbgY38eluBxX4mpci+vxQ/wIN+NW3I47cTfuxf14EA/jUTyOJ/EUfo3f44/4M57DC3gJr+A1vIG38A7+ir/hfXyIf/BIHsjvck/uym25KdflqlyWi3JezsoZOS3fyVfyuZyQY3JEDskB2Sd7ZJfskG2yRTbJRtkg62SNrJIVskw+kCWySBbIfJknc2SWzJQ35BV5QZ6Vp2SqPCGTZIKMkzEySkbIMBkqg2WQDPgrwAAchINxKA7DETgKx+A4nICT8Amcik/hM/g8voyv40ychXNwHs7HBbgIl+AHuAxX4Cpcg+twA27ETbgFt+EO3IV7cB8ewEN4BI/hCfwMv8Rv8TSewbN4Hi/iZbyK1/Em3sa7eA9/xwf4iD/kodyX3+RXuSO35IZckytySS7IOflFfpIf5Bs5JSfluByVw3JQ9ste2S07Zbtslc3ykXwo62WtrJaVslyWyvuyWBbKe/KuzJXZ8o68Ja/JSzJDpss0mSKTZaKMl7EyWkbKcHlchshjMvDvHvAkPo3P/TsHfIyf4Kf4xT88YABJ/rcaOGngJA2cpIGTBk7SwEkaOEkDJw2cpIGTNHDSwEkaOEkDJ2ngpIGTNHCSBk7SwEkDJ2ngJA2cNHCSBk7SwEkaOGngJA2cpIGTNHDSwEkaOEkDJw2cpIGTNHCSBk4aOMl/yZ8SRd1gPq93WQAAAABJRU5ErkJggg==)
 
@@ -566,7 +566,7 @@ export const helpText = (themes: readonly string[]): string => `
 |---------|------|
 | \`/prismantis theme <name>\` | Switch theme on the spot (\`/prismantis <name>\` works too), \`random\` for a new dark one now and each time the mod loads |
 | \`/prismantis copy\` | Copy the last reply, or \`copy code\` for its last code block |
-| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side and width, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
 | \`/prismantis demo\` | Full showcase, every element and diagram, plus a section in your language (Korean so far, or \`demo ko\`) |
 | \`/prismantis demo-rtl\` | Hebrew right-to-left showcase |
 
@@ -575,7 +575,7 @@ export const helpText = (themes: readonly string[]): string => `
 - Dark: ${themes.filter(t => RANDOM_THEMES.includes(t)).join(', ')}
 - Light: ${themes.filter(t => /latte|light|dawn/.test(t)).join(', ')}
 - Plain: mono, no color, only bold and dim
-- Desktop app: set \`desktopColors\` to \`match\` and the Code tab takes the theme too (Claude Code 2.1.324+)
+- Desktop app: set \`desktopColors\` to \`match\` and the Code tab takes the theme too (Claude Code 2.1.324+); \`backdrop\` (\`still\`, \`grid\`, \`glow\`) draws behind the conversation
 
 Docs and issues: https://github.com/NahumLitvin/prismantis
 
@@ -687,7 +687,7 @@ flowchart LR
 
 export const languageShowcase = (lang: string): string => (/^ko/i.test(lang) ? KOREAN_SHOWCASE : '')
 
-export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'scriptStyle' | 'thinkingStyle'; title: string; note: string; options: readonly string[]; sample: string }
+export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'promptTextAlign' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'toolStyle' | 'toolOutput' | 'thinkingStyle' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'backdrop' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
 
 export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'theme', key: 'theme', title: 'Theme', note: 'Each theme draws the same line. `random` picks a new dark one each time the mod loads.', options: themes, sample: '**Bold**, `inline code`, 250ms and ~/src/app.ts.' },
@@ -706,6 +706,7 @@ export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'labels', key: 'bubbleLabels', title: 'Bubble labels', note: 'The `You ⬤` label above your prompts and the `⬤ Claude` label above Claude\'s replies. `large` draws the ⬤ as Claude Code does, `small` draws the dot ●, `off` drops both labels and keeps the frames. `You` needs `promptStyle: bubble` or `framed`, `Claude` a `replyStyle` other than `off`.', options: ['large', 'small', 'off'], sample: '' },
   { name: 'prompt-side', key: 'promptAlign', title: 'Prompt side', note: 'Which side your prompts sit on with `promptStyle: bubble` or `framed`. `right` puts them on the right like a chat app, under `You ⬤`. `left` puts them on the left under `⬤ You`, still as wide as their text, on the same side as Claude\'s replies.', options: ['right', 'left'], sample: '' },
   { name: 'prompt-width', key: 'promptWidth', title: 'Prompt width', note: 'How wide your prompts draw with `promptStyle: bubble` or `framed`. `fit` keeps them as wide as their longest line, at most three quarters of the window. `full` draws them across the whole width with the same fill, frame and label, so each prompt marks where a turn starts when you scroll back.', options: ['fit', 'full'], sample: '' },
+  { name: 'prompt-text', key: 'promptTextAlign', title: 'Prompt text side', note: 'Which side each line of your prompt lines up on inside a `bubble` or `framed` prompt. `left` starts every line at the left edge, as Claude Code writes it. `right` ends every line at the right edge, so a short line under a long one sits against the side the prompt is on instead of floating in the middle, which shows most with a frame color that matches the background.', options: ['left', 'right'], sample: '' },
   { name: 'clock', key: 'clock', title: 'Times', note: 'Whether your prompts show when you sent them and the line that closes each turn when it finished. A time from another day gets its date.', options: ['off', '24h', '12h'], sample: '' },
   { name: 'pies', key: 'pieStyle', title: 'Pie charts', note: 'How mermaid `pie` charts draw. `round` draws a smooth picture in kitty and Ghostty and text elsewhere, and falls back to bars in ascii mode, with more slices than the theme has distinct colors (mono always) or in a narrow terminal.', options: ['round', 'bars'], sample: '```mermaid\npie title Time per reply stage\n    "Draw" : 9\n    "Paint" : 5\n    "Parse" : 3\n```' },
   { name: 'status-matrix', key: 'statusMatrix', title: 'Status matrix', note: 'How the status cells of a table draw: the column whose cells are things like ✓, passed, failed or pending. `off` keeps tables as written. `color` draws them in theme colors, `summary` adds a count line under the table, and `group` also reorders rows by status and draws a heavy rule where the status changes.', options: ['color', 'summary', 'group', 'off'], sample: '| Suite | Cases | Result |\n|:------|------:|:-------|\n| Unit | 412 | ✓ |\n| Propagation | 88 | failed |\n| Smoke | 24 | pending |' },
@@ -720,6 +721,7 @@ export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'tree-table', key: 'treeTable', title: 'Tree', note: 'How a table that nests its rows draws: a column of areas beside a column of services and their tasks. `off` keeps tables as written. `branch` labels each run once in the accent color and prefixes the rows under it with `├─` or `└─`, the last row taking the corner; when the next column repeats too it merges the same way and carries one `│` per continuing parent, so three levels draw as a tree. `full` also draws a heavy rule where one top-level group ends and the next begins.', options: ['full', 'branch', 'off'], sample: '| Area | Service | Task |\n|:-----|:--------|:-----|\n| core | api | boot |\n| core | api | sync |\n| core | worker | draw |\n| web | ui | paint |\n| web | ui | route |' },
   { name: 'pivot-table', key: 'pivotTable', title: 'Pivot', note: 'How a table of metrics and periods draws. `off` keeps tables as written. `transpose` swaps its rows and columns: a first column of metric labels beside a header of period labels, with at least 60% numbers and fewer rows than periods, draws with the periods as rows and the metrics as columns. It adds no totals and no averages, so a table copied as markdown keeps exactly what was written.', options: ['transpose', 'off'], sample: '| Metric | Q1 | Q2 | Q3 | Q4 |\n|:-------|----:|----:|----:|----:|\n| Revenue | 120 | 148 | 162 | 190 |\n| Cost | 80 | 96 | 101 | 118 |\n| Margin | 40 | 52 | 61 | 72 |' },
   { name: 'desktop', key: 'desktopColors', title: 'Desktop app colors', note: 'Whether the Claude Code desktop app (Code tab) takes the theme too: its background, text, borders and accent. `match` paints it in the theme you picked, in light mode for a light theme, and needs Claude Code 2.1.324 or later. `off` leaves the app as it is, and going back to it restores the app\'s own look. The terminal and VS Code keep their colors either way.', options: ['match', 'off'], sample: '**Bold**, `inline code` and a [link](https://example.com).' },
+  { name: 'backdrop', key: 'backdrop', title: 'Desktop app backdrop', note: 'What the Claude Code desktop and mobile apps draw behind the conversation, in the theme you picked. `off` leaves the app as it is. `still` is a gradient from the theme\'s background toward its accent. `grid` is a faint grid that moves slowly, `glow` two soft lights that drift. Motion stops under Reduce Motion. Needs Claude Code 2.1.325 or later. The terminal and VS Code draw none.', options: ['glow', 'grid', 'still', 'off'], sample: '**Bold**, `inline code` and a [link](https://example.com).' },
   { name: 'plans', key: 'planStyle', title: 'Plans', note: 'How a plan you approve in plan mode draws in the transcript. `off` keeps Claude Code\'s own plain text. `bare` draws it like a reply under Claude Code\'s header and saved-path line, with tables, code and diagrams, and a `copy plan` button for the whole markdown. `card` draws the same in a rounded frame, so a plan stands apart from replies. The approval dialog keeps Claude Code\'s look.', options: ['off', 'bare', 'card'], sample: '````plan\n## Plan: retry failed uploads\n\n| File | Change |\n|:-----|:-------|\n| src/upload.ts | retry 3 times |\n\n```ts\nconst retries = 3\n```\n````' },
   { name: 'scripts', key: 'scriptStyle', title: 'Code Mode scripts', note: 'How a Code Mode script draws above the tool calls it makes. `frame` puts it in a rounded box with `Code · N lines` in the top border and the copy button at the top right. `rail` draws a colored `▌` before every line on a background. `bar` heads it with a filled strip that says whether it is running, done or failed. `chip` folds it to one line with its first line of code, which opens on a click. Needs `toolRows` on.', options: ['frame', 'rail', 'bar', 'chip'], sample: '' },
   { name: 'shell-edits', key: 'shellEdits', title: 'Shell command edits', note: 'How the files a shell command changed (`sed -i`, a script, `git merge`) draw under its row. `list` draws one line per file, like Claude Code\'s own summary of a big change: `Updated <path> +N −M`, `Created`, `Deleted` or `Renamed`, then up to 3 more changed paths. `diffs` draws a diff card per file, as an edit draws. Needs `toolRows` on.', options: ['list', 'diffs'], sample: '' },
