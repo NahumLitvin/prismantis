@@ -1746,9 +1746,9 @@ const renderList = (el: ElementTable, style: Style, block: Extract<Block, { kind
   )
 }
 
-export type CopyButton = (text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png', hues?: () => Hues) => RenderElement | null
+export type CopyButton = (text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png' | 'open', hues?: () => Hues) => RenderElement | null
 export type Hues = Ink[][]
-export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string; scales?: boolean }>
+export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string; open?: () => string; scales?: boolean }>
 export type FoldLook = { label?: string; face?: (folded: boolean) => RenderElement }
 export type Fold = (id: string, hidden: number, key: string, look?: FoldLook) => { folded: boolean; element: RenderElement; faced: boolean; around?: (rows: RenderElement, hover: TextHoverProps) => RenderElement } | null
 export type Tip = (note: number) => (() => void) | undefined
@@ -1915,6 +1915,15 @@ const copyLabel = (style: Style, block: Block, art: unknown): string | undefined
   return art === undefined ? undefined : '⧉ source'
 }
 
+const openOf = (entry: { open?: () => string } | undefined, copy: CopyButton | undefined, key: string): RenderElement | null | undefined =>
+  entry?.open && copy?.(entry.open, key, '⤢ open', 'open')
+
+const noteRow = ({ Box, Text }: ElementTable, style: Style, note: string, open: (() => string) | undefined, copy: CopyButton | undefined, key: string): RenderElement => {
+  const text = <Text color={style.theme.codeComment}>{note}</Text>
+  const button = openOf({ open }, copy, key)
+  return button ? <Box flexDirection="row" columnGap={2}>{text}{button}</Box> : text
+}
+
 export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], columns: number, drawn: Drawn = new Map(), copy?: CopyButton, fold?: Fold, tip?: Tip): RenderElement[] => {
   const { Box, Text } = el
   const t = style.theme
@@ -1948,7 +1957,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     const first = text === undefined || isPlainCode ? null : copy?.(text, `copy${b}`, copyLabel(style, block, art))
     const second = first && art !== undefined ? copy?.(art, `art${b}`, '⧉ art') : null
     const html = first && block.kind === 'table' ? copy?.(() => tableText(block), `html${b}`, '⧉ html', () => tableHtml(block, rtlTables[b])) : null
-    return { first, second, html, png: second && copy?.(grid!, `png${b}`, '▣ png', 'png', hues) }
+    return { first, second, html, png: second && copy?.(grid!, `png${b}`, '▣ png', 'png', hues), open: second && openOf(drawn.get(b), copy, `open${b}`) }
   })
   const codeHead = (label: string, button: RenderElement | null, shell: number) => {
     if (!hover || !button) return null
@@ -1988,7 +1997,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         const head = codeHead(label, button, shell.width)
         return (
           <Box key={key} flexDirection="column" alignSelf="flex-start" minWidth={head?.minWidth} {...shell.props}>
-            {note ? <Text color={t.codeComment}>{note}</Text> : null}
+            {note ? noteRow(el, style, note, drawn.get(b)?.open, copy, `open${b}`) : null}
             <Box flexDirection="row" justifyContent="space-between" columnGap={head ? 1 : 4}>
               <Text color={t.codeComment}>{label}</Text>
               {head ? head.marker : button}
@@ -2012,7 +2021,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
   })
   const copied = rendered.map((element, b) => {
     const block = blocks[b]!
-    const { first, second, html, png } = buttons[b]!
+    const { first, second, html, png, open } = buttons[b]!
     if (!first) return bareFigure(el, style, `c${b}`, element, rtlTables[b]!)
     const { Box } = el
     const hebrew = style.reorder && hasRtl(block.raw)
@@ -2021,7 +2030,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     if (hover) {
       const wide = rtl && (block.kind === 'list' || block.kind === 'quote' || block.kind === 'alert' || rtlTables[b])
       const start = !!wide && (!!rtlTables[b] || leadSide(style, block, room(b)) === 'R')
-      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png]), opensWithCopy(block), start), start)
+      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png, open]), opensWithCopy(block), start), start)
     }
     const button = second ? (
       <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>
@@ -2029,6 +2038,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         {second}
         {html}
         {png}
+        {open}
       </el.Box>
     ) : first
     return (block.kind === 'quote' || block.kind === 'alert' || block.kind === 'heading') && !mirrored(style) ? (

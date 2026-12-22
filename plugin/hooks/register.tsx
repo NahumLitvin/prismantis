@@ -7,7 +7,7 @@ import { LATEX_DPR, LATEX_FONT_PX, MAX_IMAGE_BYTES, fitImage, fitsImage, imageFi
 import type { Block } from './markdown'
 import { nestedBlocks, parse } from './markdown'
 import type { ClipboardBackend, HelperCommand } from './clipboard'
-import { artColors, clipboardCommand, drawsImages, imageCommand } from './clipboard'
+import { artColors, clipboardCommand, drawsImages, imageCommand, opensPages } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
 import type { Gate } from './gate'
@@ -718,7 +718,7 @@ const richCommand = (style: Style, backend: ClipboardBackend, content: string, r
   ? imageCommand(backend, content, artColors(style), systemRoot, hues)
   : clipboardCommand(backend, rich(), content, systemRoot)
 
-const offers = (style: Style, rich?: (() => string) | 'png'): boolean => !rich || (rich === 'png' ? drawsImages(style.htmlCopy) : !!style.htmlCopy)
+const offers = (style: Style, rich?: (() => string) | 'png' | 'open'): boolean => !rich || (rich === 'png' ? drawsImages(style.htmlCopy) : rich === 'open' ? style.diagramOpen && opensPages(style.htmlCopy) : !!style.htmlCopy)
 
 const folder = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, open?: string[], faces = false, startOpen = false): Fold => (id, hidden, key, look) => {
   if (!open) return null
@@ -750,11 +750,39 @@ const copyNow = async ($: EngineInterface, style: Style, content: string, surfac
   return failure ? `Copied as plain text (${failure})` : 'Copied'
 }
 
-const copyButton = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style) => (text: string | (() => string), key: string, label = '⧉ copy', rich?: (() => string) | 'png', hues?: () => Hues) => {
-  const copied = (surface: RenderSurface) => lastCopy(() => copyNow($, style, typeof text === 'function' ? text() : text, surface, rich, hues?.()))
+const runOpener = async ($: EngineInterface, path: string): Promise<string | null> => {
+  const opener = $.process.spawn({ argv: ['/usr/bin/open', path] })
+  let said = ''
+  for await (const { stream, text } of opener) if (stream === 'stderr') said += text
+  const { code, signal } = await opener.result
+  return code === 0 ? null : said.trim() || `open exited ${code ?? signal}`
+}
+
+const opens = { queue: Promise.resolve() as Promise<unknown> }
+
+const openInTurn = (run: () => Promise<string>): Promise<string> => {
+  const done = opens.queue.then(run)
+  opens.queue = done.catch(() => null)
+  return done
+}
+
+const openNow = async ($: EngineInterface, page: string): Promise<string> => {
+  if (!page) return 'Diagram failed to render'
+  const tmp = ((await $.env.get('TMPDIR')) ?? '/tmp').replace(/[\\/]+$/, '')
+  const path = `${tmp}/prismantis-diagram-${instanceKey(page)}.html`
+  await $.fs.remove(path).catch(() => undefined)
+  const { isSet } = await $.fs.write(path, page, { ifVersion: 0 })
+  if (!isSet) return `Open failed: ${path} is in use`
+  const failure = await runOpener($, path)
+  return failure === null ? 'Opened diagram' : `Open failed: ${failure}`
+}
+
+const copyButton = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style) => (text: string | (() => string), key: string, label = '⧉ copy', rich?: (() => string) | 'png' | 'open', hues?: () => Hues) => {
+  const content = () => (typeof text === 'function' ? text() : text)
+  const copied = (surface: RenderSurface) => (rich === 'open' ? openInTurn(() => openNow($, content())) : lastCopy(() => copyNow($, style, content(), surface, rich, hues?.())))
   if (!style.copyButtons || !offers(style, rich)) return null
   const onPress = async (press: { surface: RenderSurface }) => {
-    const said = await copied(press.surface).catch(() => 'Copy failed')
+    const said = await copied(press.surface).catch((error: Error) => (rich === 'open' ? `Open failed: ${error.message}` : 'Copy failed'))
     if (said) $.ui.toast(said)
   }
   const look = style.copyButtonStyle === 'dim' && !drawsOwnFill(style) ? { plain: true as const, dimColor: true } : { variant: 'primary' as const }

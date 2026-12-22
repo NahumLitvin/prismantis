@@ -487,7 +487,7 @@ gitGraph
     merge develop id: "release" tag: "v1.1"
 \`\`\`
 
-A diagram wider than the terminal stays source, with a dim line saying why:
+A diagram wider than the terminal stays source, with a dim line saying why. Set \`diagramOpen\` in \`/config\` and on macOS that line and every drawn diagram get a \`⤢ open\` button that opens the whole diagram in your browser:
 
 \`\`\`mermaid
 flowchart TD
