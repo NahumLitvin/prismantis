@@ -66,6 +66,33 @@ const chartTheme = (theme: Theme): ChartTheme => {
 const chartChunks = (theme: Theme, grid: string[][], colors: (string | undefined)[][]): TextChunk[] =>
   grid.flatMap((row, r) => [...(r ? [fg(theme.text.base)('\n')] : []), ...row.map((cell, c) => fg(colors[r]![c] ?? theme.text.base)(cell))])
 
+const gapAbove = (token: object) => ('kind' in token ? 0 : 1)
+
+let columns = (process.stdout.columns || 80) - 4
+
+class ChartRenderable extends TextRenderable {
+  private drawnAt = 0
+
+  constructor(private context: Context, private source: string, marginTop: number) {
+    super(context.renderer, { width: '100%', marginTop })
+    this.draw(columns)
+  }
+
+  private draw(width: number) {
+    columns = this.drawnAt = width
+    const theme = this.context.theme
+    const painted = chartCells(this.source, width, chartTheme(theme))
+    this.content = new StyledText(painted ? chartChunks(theme, painted.grid, painted.colors) : [fg(theme.markdown.codeBlock)(this.source)])
+    this.wrapMode = painted ? 'none' : 'word'
+    this.height = painted ? painted.grid.length : 'auto'
+  }
+
+  protected override onResize(width: number, height: number) {
+    super.onResize(width, height)
+    if (width > 0 && width !== this.drawnAt) this.draw(width)
+  }
+}
+
 const installThemes = (): number => {
   const from = fileURLToPath(new URL('./themes/', import.meta.url))
   const to = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode', 'themes')
@@ -95,17 +122,7 @@ export default {
         },
       ],
     }))
-    const dropChart = context.markdown.registerCodeBlockRenderer('chart', token => {
-      const painted = chartCells(token.text.replace(/\n+$/, ''), (process.stdout.columns || 80) - 4, chartTheme(context.theme))
-      if (!painted) return undefined
-      return new TextRenderable(context.renderer, {
-        content: new StyledText(chartChunks(context.theme, painted.grid, painted.colors)),
-        width: '100%',
-        height: painted.grid.length,
-        wrapMode: 'none',
-        marginTop: 1,
-      })
-    })
+    const dropChart = context.markdown.registerCodeBlockRenderer('chart', token => new ChartRenderable(context, token.text.replace(/\n+$/, ''), gapAbove(token)))
     const dropFigure = context.markdown.registerCodeBlockRenderer('figure', token => {
       const lines = token.text.replace(/\n+$/, '').split('\n')
       return new TextRenderable(context.renderer, {
@@ -113,7 +130,7 @@ export default {
         width: '100%',
         height: lines.length,
         wrapMode: 'none',
-        marginTop: 1,
+        marginTop: gapAbove(token),
       })
     })
     return () => {

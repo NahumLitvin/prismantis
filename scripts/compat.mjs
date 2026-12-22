@@ -1,3 +1,4 @@
+import { build } from 'esbuild'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -103,6 +104,39 @@ check('OpenCode names the same mermaid kinds in its note, its demo and its READM
   parity(own, readmeOwn, 'the kinds OpenCode draws')
   many(readmeCharts.join(' ').toLowerCase(), charts.map(stem).map(kind => kind.toLowerCase()), 'the chart row')
   return `${own.length} drawn by OpenCode, ${charts.length} by prismantis`
+})
+
+const OPENTUI = `export class StyledText { constructor(chunks) { this.chunks = chunks } }
+export const fg = () => text => ({ text })
+export const bold = chunk => chunk
+export class TextRenderable { constructor(_, options) { Object.assign(this, options) } onResize() {} }`
+const opentui = { name: 'opentui', setup: b => { b.onResolve({ filter: /^@opentui\/core$/ }, () => ({ path: 'opentui', namespace: 'stub' })); b.onLoad({ filter: /./, namespace: 'stub' }, () => ({ contents: OPENTUI })) } }
+const bundled = await build({ entryPoints: [join(root, 'scripts/opencode/tui.ts')], bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'error', plugins: [opentui] })
+const tui = (await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`)).default
+
+check('OpenCode charts redraw at the width of the reply column', () => {
+  const color = { toInts: () => [170, 136, 68, 255] }
+  const colors = new Proxy({}, { get: () => color })
+  const feedback = new Proxy({}, { get: () => ({ base: color }) })
+  const draw = {}
+  tui.setup({ theme: { text: { base: color, muted: color, feedback }, markdown: colors, syntax: colors, diff: { text: colors } }, keymap: { layer() {} }, markdown: { registerCodeBlockRenderer: (lang, render) => { draw[lang] = render } } })
+  const source = 'kanban\n  Todo\n    [Write the docs for the new release]\n  Doing\n    [Fix the width of the chart renderer]\n  Done\n    [Ship it]'
+  const chart = draw.chart({ text: source })
+  const text = () => chart.content.chunks.map(chunk => chunk.text).join('')
+  for (const width of [126, 60, 100]) {
+    chart.onResize(width, 1)
+    const rows = text().split('\n')
+    const widest = Math.max(...rows.map(row => row.length))
+    if (widest > width || !text().includes('╭')) throw new Error(`the board is ${widest} wide in a ${width} column reply`)
+    same(chart.height, rows.length, `height at ${width}`)
+  }
+  chart.onResize(5, 1)
+  same(text(), source, 'a chart with no room')
+  for (const lang of ['chart', 'figure']) {
+    same(draw[lang]({ text: source }).marginTop, 1, `${lang} gap before OpenTUI 0.9`)
+    same(draw[lang]({ text: source, kind: 'code' }).marginTop, 0, `${lang} gap from OpenTUI 0.9`)
+  }
+  return '126, 60 and 100 columns'
 })
 
 check('Antigravity names the same mermaid kinds in its rule and its README', () => {
