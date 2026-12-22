@@ -60,6 +60,12 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 3. Plain
    - mono
 
+On macOS, set \`themeLight\` to a light theme and it draws while the system is in light mode, with \`theme\` for dark mode:
+
+\`\`\`json
+{ "theme": "catppuccin-mocha", "themeLight": "catppuccin-latte" }
+\`\`\`
+
 In the desktop app, set \`desktopColors\` to \`match\` and the whole Code tab takes the theme too, in light mode for a light one (Claude Code 2.1.324+). \`backdrop\` draws a \`still\` gradient, a moving \`grid\` or a drifting \`glow\` behind the conversation there.
 
 > [!TIP]
@@ -575,6 +581,7 @@ export const helpText = (themes: readonly string[]): string => `
 - Dark: ${themes.filter(t => RANDOM_THEMES.includes(t)).join(', ')}
 - Light: ${themes.filter(t => /latte|light|dawn/.test(t)).join(', ')}
 - Plain: mono, no color, only bold and dim
+- Light and dark: set \`themeLight\` and it draws while macOS is in light mode, \`theme\` in dark mode
 - Desktop app: set \`desktopColors\` to \`match\` and the Code tab takes the theme too (Claude Code 2.1.324+); \`backdrop\` (\`still\`, \`grid\`, \`glow\`) draws behind the conversation
 
 Docs and issues: https://github.com/NahumLitvin/prismantis
