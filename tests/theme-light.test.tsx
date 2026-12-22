@@ -131,6 +131,28 @@ test('a switch redraws a reply that is already on screen', { options: BOTH }, as
   await ui.unmount()
 })
 
+test('when two reads overlap, the newest one decides', { options: BOTH }, async ($, on) => {
+  mock.env(on, { HOME: '/home/me' })
+  const answers: ((preferences: string) => void)[] = []
+  let asked: (() => void) | undefined
+  on('fs.read', () => (asked ? new Promise<{ value: string }>(answer => { answers.push(value => answer({ value })); asked?.() }) : { value: DARK }))
+  on('classic.FileChanged', () => ({}))
+  expect(await heading($)).toBe(mocha)
+  const change = async () => {
+    const isReading = new Promise<void>(resolve => { asked = resolve })
+    const done = $.classic.FileChanged({ file_path: FILE, event: 'change' })
+    await isReading
+    return { done }
+  }
+  const older = await change()
+  const newer = await change()
+  answers[1]!(DARK)
+  await newer.done
+  answers[0]!(LIGHT)
+  await older.done
+  expect(await heading($)).toBe(mocha)
+})
+
 test('where the preferences file cannot be read, theme draws and it is tried once', { options: BOTH }, async ($, on) => {
   const system = mac(on, null)
   on('classic.SessionStart', () => ({}))

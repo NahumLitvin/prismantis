@@ -22,7 +22,7 @@ Set `themeLight` in `/config` to draw a second theme while macOS is in light mod
 { "theme": "catppuccin-mocha", "themeLight": "catppuccin-latte" }
 ```
 
-A running session switches by itself, replies already on screen included, usually within 10 seconds: that is how long macOS can take to save the setting to its preferences file. Claude Code watches that file and tells prismantis when it changes, so nothing runs in between. Turned on in the middle of a session, it follows when you send a prompt, and by itself from the next session on. `/prismantis theme` shows both themes and the one drawing now, and `/prismantis theme <name>` sets the one for dark mode. Your `*Color` overrides apply to both.
+A running session switches by itself, replies already on screen included, usually within 10 seconds: that is how long macOS can take to save the setting to its preferences file. Claude Code watches that file and tells prismantis when it changes, so nothing runs in between. Turned on in the middle of a session, it follows when you send a prompt, and by itself from the next session on. On a computer with managed settings, or with a Team or Enterprise account, Claude Code does not pass file changes to installed plugins, so there it follows when you send a prompt. `/prismantis theme` shows both themes and the one drawing now, and `/prismantis theme <name>` sets the one for dark mode. Your `*Color` overrides apply to both.
 
 It follows the system setting, on macOS only. A terminal with a light or dark setting of its own can differ from it, and on Linux and Windows, or when the file can't be read, `theme` draws. It's off by default, and nothing is read while it is off.
 
