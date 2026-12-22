@@ -9,10 +9,11 @@
       "name": "prismantis",
       "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
       "source": {
-        "source": "url",
+        "source": "git-subdir",
         "url": "https://github.com/NahumLitvin/prismantis.git",
-        "ref": "v0.56.1",
-        "sha": "58d768b22839bf67517d24b683d6477681ec1eab"
+        "path": "codex",
+        "ref": "v0.56.2",
+        "sha": "64161eb6cce7a17c832192608d9becedfc0bdc03"
       },
       "version": "0.56.2",
       "category": "appearance",
