@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.56.1] - 2026-12-22
+
+Flowcharts with node ids in any script.
+
+### Fixed
+
+- A flowchart whose node ids are not Latin letters, such as `开始 --> 结束`, draws its boxes and arrows instead of blank space. Thai, Hebrew, Korean, Cyrillic and accented ids do too, also in `style`, `class`, `classDef` and `subgraph` lines ([#749](https://github.com/NahumLitvin/prismantis/pull/749)).
+- A diagram with nothing to draw shows its source under `diagram failed to render` ([#749](https://github.com/NahumLitvin/prismantis/pull/749)).
+
 ## [0.56.0] - 2026-12-22
 
 A backdrop for the desktop app, thinking in tool rows, images in iTerm2, a new light theme, and desktop tables that wrap.
