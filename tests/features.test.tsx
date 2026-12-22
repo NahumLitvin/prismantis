@@ -884,7 +884,7 @@ test('a full reply draws every element itself, with the right copy buttons', asy
   expect(labels.filter(l => l === '⧉ md').length).toBe(1)
   expect(labels.filter(l => l === '⧉ source').length).toBe(3)
   expect(labels.filter(l => l === '⧉ art').length).toBe(4)
-  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.flexWrap === 'wrap')).toBe(true)
+  expect((await ui.findAll({ type: 'Box' })).some(b => b.key?.startsWith('row') && b.props.flexWrap === 'wrap')).toBe(true)
   await ui.unmount()
 })
 

@@ -319,7 +319,7 @@ test('a participant keeps one color at both ends of a sequence diagram', async $
 test('back-to-back tables and diagrams share a wrapping row', async $ => {
   const text = `${TABLE}\n\n${FLOW.replace('Flow:\n\n', '')}\n\nAfter.`
   const ui = await $.ui.mount({ ...draw(text), surface: 'terminal' })
-  const rows = (await ui.findAll({ type: 'Box' })).filter(b => b.props.flexWrap === 'wrap')
+  const rows = (await ui.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('row') && b.props.flexWrap === 'wrap')
   expect(rows.length).toBe(1)
   expect(rows[0]?.text).toContain('Service')
   expect(rows[0]?.text).toContain('Gateway')

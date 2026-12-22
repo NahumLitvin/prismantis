@@ -2036,7 +2036,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
       return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png, open]), opensWithCopy(block), start), start)
     }
     const button = second ? (
-      <el.Box key={`copies${b}`} flexDirection="row" columnGap={1}>
+      <el.Box key={`copies${b}`} flexDirection="row" flexWrap="wrap" columnGap={1}>
         {first}
         {second}
         {html}
