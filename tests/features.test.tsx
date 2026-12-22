@@ -1024,6 +1024,21 @@ test('a bare URL ends before full-width punctuation, so the Chinese sentence aft
   await ui.unmount()
 })
 
+test('a bare URL ends before Chinese, Japanese or Korean text that follows a word, and keeps a part written in it', async $ => {
+  const text = '打开https://example.com/x看看，在https://example.com:8080上运行，https://example.com/aを見て、https://example.com/b에서 확인 https://zh.wikipedia.org/wiki/臺灣_(消歧義)/歷史。 https://example.com/s?q=臺灣&hl=zh https://例え.jp/#安装'
+  const ui = await $.ui.mount({ plugin: 'prismantis', component: 'AssistantMessage', props: { text, isFirstOfReply: true }, viewport: { columns: 300, rows: 20 }, surface: 'terminal' })
+  expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual([
+    'https://example.com/x',
+    'https://example.com:8080',
+    'https://example.com/a',
+    'https://example.com/b',
+    'https://zh.wikipedia.org/wiki/臺灣_(消歧義)/歷史',
+    'https://example.com/s?q=臺灣&hl=zh',
+    'https://例え.jp/#安装',
+  ])
+  await ui.unmount()
+})
+
 const run = (args: string) => ({ command: 'prismantis', args, origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 120 } })
 
 const transcript = (on: On, messages: { role: 'user' | 'assistant'; text: string }[]) => {
