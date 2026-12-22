@@ -78,6 +78,15 @@ export const takesClickableMarks = releaseFrom(CLICKABLE_MARKS_FROM)
 
 export const takesMonoText = releaseFrom(MONO_TEXT_FROM)
 
+export const asciiHref = (href: string): string => {
+  if (!/[^\x20-\x7e]/.test(href)) return href
+  try {
+    return new URL(href).href
+  } catch {
+    return encodeURI(href)
+  }
+}
+
 export const fileRoot = (distro?: string): string => (distro ? `file://wsl.localhost/${encodeURIComponent(distro)}` : 'file://')
 
 export type TerminalEnv = Partial<Record<'FORCE_HYPERLINK' | 'TERM_PROGRAM' | 'TERM_PROGRAM_VERSION' | 'TERM' | 'WT_SESSION' | 'LC_TERMINAL' | 'VTE_VERSION' | 'TERMINAL_EMULATOR', string>>
@@ -639,11 +648,11 @@ const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: 
       case 'strike':
         return <Text key={key} strikethrough dimColor>{renderInline(el, style, n.children, key)}{softBreak(el, style, inlineText(n.children), key)}</Text>
       case 'code':
-        return <Text key={key} color={t.inlineCode}>{n.href === undefined ? n.text : <el.Link href={n.href} label={n.text} />}{softBreak(el, style, n.text, key)}</Text>
+        return <Text key={key} color={t.inlineCode}>{n.href === undefined ? n.text : <el.Link href={asciiHref(n.href)} label={n.text} />}{softBreak(el, style, n.text, key)}</Text>
       case 'math':
         return <Text key={key} italic color={t.emphasis}>{n.text}</Text>
       case 'link':
-        return n.text === n.href ? <Text key={key} color={t.link}><el.Link href={n.href} /></Text> : <el.Link key={key} href={n.href}><Text color={t.link}>{n.text}{softBreak(el, style, n.text, key)}</Text></el.Link>
+        return n.text === n.href ? <Text key={key} color={t.link}><el.Link href={asciiHref(n.href)} label={n.text} /></Text> : <el.Link key={key} href={asciiHref(n.href)}><Text color={t.link}>{n.text}{softBreak(el, style, n.text, key)}</Text></el.Link>
       case 'image':
         return <Text key={key} color={t.link}>{n.text}</Text>
       case 'number':
@@ -960,7 +969,7 @@ const linkedLine = ({ Text, Link }: ElementTable, style: Style, line: string, li
   let at = 0
   links.forEach(({ start, end, href }, i) => {
     if (start > at) pieces.push(line.slice(at, start))
-    pieces.push(<Link key={`l${i}`} href={href} label={line.slice(start, end)} />)
+    pieces.push(<Link key={`l${i}`} href={asciiHref(href)} label={line.slice(start, end)} />)
     at = end
   })
   if (at < line.length) pieces.push(line.slice(at))

@@ -1052,7 +1052,8 @@ test('a bare URL ends before full-width punctuation, so the Chinese sentence aft
 test('a bare URL ends before Chinese, Japanese or Korean text that follows a word, and keeps a part written in it', async $ => {
   const text = '打开https://example.com/x看看，在https://example.com:8080上运行，https://example.com/aを見て、https://example.com/b에서 확인 https://zh.wikipedia.org/wiki/臺灣_(消歧義)/歷史。 https://example.com/s?q=臺灣&hl=zh https://例え.jp/#安装'
   const ui = await $.ui.mount({ plugin: 'prismantis', component: 'AssistantMessage', props: { text, isFirstOfReply: true }, viewport: { columns: 300, rows: 20 }, surface: 'terminal' })
-  expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual([
+  const links = await ui.findAll({ type: 'Link' })
+  expect(links.map(l => l.props.label)).toEqual([
     'https://example.com/x',
     'https://example.com:8080',
     'https://example.com/a',
@@ -1060,6 +1061,11 @@ test('a bare URL ends before Chinese, Japanese or Korean text that follows a wor
     'https://zh.wikipedia.org/wiki/臺灣_(消歧義)/歷史',
     'https://example.com/s?q=臺灣&hl=zh',
     'https://例え.jp/#安装',
+  ])
+  expect(links.slice(4).map(l => l.props.href)).toEqual([
+    'https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3_(%E6%B6%88%E6%AD%A7%E7%BE%A9)/%E6%AD%B7%E5%8F%B2',
+    'https://example.com/s?q=%E8%87%BA%E7%81%A3&hl=zh',
+    'https://xn--r8jz45g.jp/#%E5%AE%89%E8%A3%85',
   ])
   await ui.unmount()
 })
