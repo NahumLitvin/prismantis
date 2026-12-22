@@ -31,8 +31,9 @@ const takesHint = (origin: PromptOrigin): boolean => HINTED_ORIGINS.some(kind =>
 
 const drawsWhereAsked = async ($: EngineInterface, origin: PromptOrigin, drawn: RenderSurface[]): Promise<boolean> => {
   const all = await $.session.surfaces()
+  if (!all.length) return drawn.some(s => s !== 'terminal')
   const asked = all.filter(s => (s === 'terminal') === (origin.kind === 'composer'))
-  return !all.length || (asked.length ? asked : all).some(s => drawn.includes(s))
+  return (asked.length ? asked : all).some(s => drawn.includes(s))
 }
 
 const LATEX_HINT = 'This terminal typesets LaTeX math: a formula in $$…$$ on lines of its own, or in a ```math block, renders as an image (KaTeX syntax). Inline $…$ does not render, so write inline math as plain text or Unicode.'

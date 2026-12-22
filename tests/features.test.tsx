@@ -674,6 +674,21 @@ test('surfaces terminal keeps the render hints off prompts from the desktop', { 
   expect(seen.map(c => (c ?? []).includes(FIGURE_HINT))).toEqual([false, false, true, true])
 })
 
+for (const [surfaces, hinted] of [['terminal', false], ['desktop', true], ['terminal,desktop', true]] as const) {
+  test(`surfaces ${surfaces} ${hinted ? 'keeps' : 'drops'} the render hints while no surface is attached yet`, { options: { surfaces } }, async ($, on) => {
+    const seen: (readonly string[] | undefined)[] = []
+    mock.env(on, {})
+    on('session.surfaces', () => ({ value: [] }))
+    on('prompt.submit', (_, e) => {
+      seen.push(e.context)
+      return { text: e.text, context: e.context }
+    })
+    await $.prompt.submit({ text: 'plan it', wait: false, origin: { kind: 'composer' } })
+    await $.prompt.submit({ text: 'plan it', wait: false, origin: { kind: 'bridge' } })
+    expect(seen.map(c => (c ?? []).includes(FIGURE_HINT))).toEqual([hinted, hinted])
+  })
+}
+
 test('no render hint when diagramHints is off', { options: { diagramHints: false } }, async ($, on) => {
   const seen: (readonly string[] | undefined)[] = []
   mock.env(on, {})
