@@ -11,8 +11,8 @@ import { startSession } from './clipboard-env'
 
 const LIGHT = ['catppuccin-latte', 'gruvbox-light', 'rose-pine-dawn', 'github-light', 'solarized-light', 'bailu-light']
 
-const recordTheme = (on: On) => {
-  mock.env(on, {})
+const recordTheme = (on: On, environment: Record<string, string> = {}) => {
+  mock.env(on, environment)
   const calls: (ThemeSetArgs | 'clear')[] = []
   on('theme.set', (_, e) => {
     calls.push(e)
@@ -208,4 +208,19 @@ test('the Backdrop hook draws its own scenes and leaves those of other plugins a
     expect(await ui.find({ type: 'Text', text: 'theirs' })).toBeTruthy()
     await ui.unmount()
   }
+})
+
+test('with themeLight the desktop app switches along, and a new dark theme does not paint in light mode', { options: { theme: 'catppuccin-mocha', themeLight: 'catppuccin-latte', desktopColors: 'match' } }, async ($, on) => {
+  const calls = recordTheme(on, { HOME: '/home/me' })
+  const file = '/home/me/Library/Preferences/.GlobalPreferences.plist'
+  let preferences = 'bplist00'
+  on('fs.read', () => ({ value: preferences }))
+  on('classic.FileChanged', () => ({}))
+  on('config.set', (_, e) => ({ value: e.value }))
+  await startSession($, on)
+  await $.command.run(command('theme nord'))
+  expect([...new Set(calls.map(c => (c as ThemeSetArgs).overrideColorScheme))]).toEqual(['light'])
+  preferences = 'bplist00_\u0010\u0013AppleInterfaceStyleTDark'
+  await $.classic.FileChanged({ file_path: file, event: 'change' })
+  expect((calls.at(-1) as ThemeSetArgs).overrideColorScheme).toBe('dark')
 })

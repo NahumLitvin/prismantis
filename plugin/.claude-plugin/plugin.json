@@ -60,6 +60,35 @@
         "random"
       ]
     },
+    "themeLight": {
+      "type": "string",
+      "title": "Theme while macOS is light",
+      "description": "The theme to draw while macOS is in light mode, such as catppuccin-latte; theme is then the one for dark mode. A running session follows a switch by itself, once macOS has saved the setting, which takes up to about 10 seconds. While this is on, prismantis reads macOS's preferences file when it changes and when you send a prompt. It follows the system setting, not a light or dark setting of the terminal itself. On Linux and Windows theme always draws. off draws theme in both.",
+      "default": "off",
+      "options": [
+        "off",
+        "catppuccin-mocha",
+        "catppuccin-latte",
+        "dracula",
+        "nord",
+        "tokyo-night",
+        "gruvbox-dark",
+        "gruvbox-light",
+        "rose-pine",
+        "rose-pine-dawn",
+        "everforest",
+        "github-dark",
+        "github-light",
+        "one-dark",
+        "solarized-dark",
+        "solarized-light",
+        "neon",
+        "kanagawa-wave",
+        "morning-haze",
+        "bailu-light",
+        "mono"
+      ]
+    },
     "desktopColors": {
       "type": "string",
       "title": "Desktop app colors",
@@ -245,6 +274,13 @@
       "description": "Shows when you sent each prompt and when each turn finished. 24h: 14:32. 12h: 2:32 PM. A time from another day gets its date. off: no times.",
       "default": "off",
       "options": ["off", "24h", "12h"]
+    },
+    "clockPosition": {
+      "type": "string",
+      "title": "Prompt time position",
+      "description": "Where a bubble or framed prompt shows the time you sent it. inside: in the bubble, before your text. below: under the bubble on the side it sits on, like a chat app, so your text gets the whole bubble. Needs clock on. The other prompt styles ignore it.",
+      "default": "inside",
+      "options": ["inside", "below"]
     },
     "toolStyle": {
       "type": "string",
@@ -672,7 +708,7 @@
     "diagramOpen": {
       "type": "boolean",
       "title": "Open diagrams in the browser",
-      "description": "Put a ⤢ open button on mermaid diagrams, also on ones too wide to draw, that opens the whole diagram as a page in your default browser. In a local macOS terminal only. A press writes the page to $TMPDIR and runs /usr/bin/open. Needs copyButtons on.",
+      "description": "Put a ⤢ open button on mermaid diagrams, also on ones too wide to draw, that opens the whole diagram as a page in your default browser. In a local macOS terminal only, with Claude Code 2.1.333 or later. A press writes the page to $TMPDIR and runs /usr/bin/open. Needs copyButtons on.",
       "default": false
     },
     "issueHint": {

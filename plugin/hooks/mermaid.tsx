@@ -136,10 +136,12 @@ const artWidth = (art: string) => remember(artWidths, art, () => Math.max(...art
 
 export const mermaidText = (source: string, ascii: boolean, columns: number, pieColors = 0): string | null => mermaidArt(source, ascii, columns, pieColors)?.text ?? null
 
+const tooLong = (source: string): boolean => source.length > MAX_CHARS || source.split('\n').length > MAX_LINES
+
 const mermaidArt = (source: string, ascii: boolean, columns: number, pieColors: number, aspect = 2): ChartArt | null =>
   remember(fitted, `${ascii}:${columns}:${pieColors}:${aspect}:${source}`, () => {
     source = source.replace(INLINE_TAG, '')
-    if (source.length > MAX_CHARS || source.split('\n').length > MAX_LINES) return null
+    if (tooLong(source)) return null
     const own = OWN[kindOf(source).toLowerCase()]
     if (own) return own(labelEntities(source, false), ascii, columns, pieColors, aspect)
     const fits = (art: string | null) => art === null || artWidth(art) <= columns - 2
@@ -455,7 +457,7 @@ const capNote = (source: string) => {
 
 const OPEN_COLUMNS = 1000
 
-const openPage = (style: Style, source: string, pieColors: number) => (): string => {
+const openPage = (style: Style, source: string, pieColors: number): (() => string) | undefined => tooLong(source) ? undefined : () => {
   const art = mermaidArt(source, style.mermaidAscii, OPEN_COLUMNS, pieColors, SVG_CELL_ASPECT)
   return art ? diagramPage(artPicture(art.text, artColors(style), chartHues(painting(style.theme, art.text, art.slices, art.series))), `prismantis · ${kindOf(source) || 'mermaid'}`) : ''
 }

@@ -62,6 +62,7 @@ export type Style = {
   replyStyle: 'auto' | 'bubble' | 'solid' | 'framed' | 'off'
   bubbleLabels: 'large' | 'small' | 'off'
   clock: Clock
+  clockPosition: 'inside' | 'below'
   toolStyle: 'chat' | 'tree-dim' | 'tree-bold' | 'classic'
   toolOutput: 'full' | 'quiet' | 'rows'
   thinkingStyle: ThinkingStyle
@@ -147,6 +148,9 @@ export const pickTheme = (value: unknown, random = Math.random): string => {
   return (PRESET_NAMES as readonly unknown[]).includes(name) ? String(name) : 'catppuccin-mocha'
 }
 
+export const pickLightTheme = (value: unknown): string | undefined =>
+  (PRESET_NAMES as readonly unknown[]).includes(value) ? String(value) : undefined
+
 const slackTeamsOf = (value: unknown): ReadonlyMap<string, string> =>
   new Map(typeof value !== 'string' ? [] : value.split(',').flatMap(pair => {
     const m = /^\s*([a-z0-9-]+(?:\.enterprise)?\.slack\.com)\s*=\s*([ET][A-Z0-9]{8,})\s*$/.exec(pair)
@@ -192,6 +196,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     replyStyle: pick(options.replyStyle, ['auto', 'bubble', 'solid', 'framed', 'off'] as const, 'auto'),
     bubbleLabels: pick(options.bubbleLabels, ['large', 'small', 'off'] as const, 'large'),
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
+    clockPosition: pick(options.clockPosition, ['inside', 'below'] as const, 'inside'),
     toolStyle: pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat'),
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),
     thinkingStyle: pick(options.thinkingStyle, ['native', 'summary', 'full'] as const, 'native'),

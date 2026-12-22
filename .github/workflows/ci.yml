@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npm install -g @anthropic-ai/claude-code@2.1.325
+      - run: npm install -g @anthropic-ai/claude-code@2.1.333
       - name: Lay the mod API types from the Claude Code binary
         run: node scripts/lay-types.mjs
       - run: npx --yes -p typescript@5.9.3 tsc -p .

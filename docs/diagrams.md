@@ -39,9 +39,9 @@ Diagrams too wide for the window, or over 80 lines, stay as code. `mermaidAscii`
 
 ![diagramOpen on: a git graph with ⤢ open after its ⧉ source, ⧉ art and ▣ png buttons, and ⤢ open beside the note on a flowchart too wide to draw](diagram-open.png)
 
-Set `diagramOpen` to `true` and each drawn diagram gets a `⤢ open` button, and so does the note on one too wide to draw. It lays the diagram out again with no width limit, so labels the terminal shortened show whole, and opens it in your default browser in the theme's colors. The page starts fitted to the window when that keeps the diagram at 80% or more, and at actual size with a scrollbar otherwise. Click the diagram to switch between the two, or `save svg` to download it.
+Set `diagramOpen` to `true` and each drawn diagram gets a `⤢ open` button, and so does the note on one too wide to draw. It lays the diagram out again at up to 1000 columns, so labels shortened to fit the terminal show whole, and opens it in your default browser in the theme's colors. Quadrant and kanban charts keep their own size limits. The page starts fitted to the window's width when that keeps the diagram at 80% or more, and at actual size with a scrollbar otherwise. Click the diagram to switch between the two, or `save svg` to download it.
 
-Off by default. It shows in a local macOS terminal, not over SSH, and needs `copyButtons` on. Nothing runs until you press the button. A press writes the page to `$TMPDIR/prismantis-diagram-<hash>.html`, readable only by you, and opens it with `/usr/bin/open`. The page has no scripts and makes no requests.
+Off by default. It shows in a local macOS terminal, not over SSH, and needs Claude Code 2.1.333 or later and `copyButtons` on. Nothing runs until you press the button. A press writes the page to `$TMPDIR/prismantis-diagram-<hash>.html`, readable only by you, and opens it with `/usr/bin/open`. The page has no scripts and makes no requests.
 
 ## Figures
 

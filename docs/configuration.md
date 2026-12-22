@@ -33,6 +33,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `enabled` | `true`, `false` | `true` |
 | `surfaces` | `all`, or a comma-separated list of `terminal`, `desktop`, `vscode`, `mobile` (like `terminal,vscode`); the rest use Claude Code's own renderer | `all` |
 | `theme` | see [Themes](appearance.md#themes), or `random` for a new dark color preset each time the mod loads | `catppuccin-mocha` |
+| `themeLight` | any theme: drawn while macOS is in light mode, with `theme` for dark mode (see [Follow light and dark](appearance.md#follow-light-and-dark)); `off` (the default, `theme` draws in both) | `off` |
 | `desktopColors` | `match` (the Claude Code desktop app takes the theme's colors, light mode for a light theme; Claude Code 2.1.324+, see [Full app themes for Claude Code desktop](appearance.md#full-app-themes-for-claude-code-desktop)), `off` (the default, the app keeps its own look) | `off` |
 | `backdrop` | `off` (the default), `still` (a gradient in the theme's colors), `grid` (a faint grid that moves slowly), `glow` (two soft lights that drift); what the desktop and mobile apps draw behind the conversation, Claude Code 2.1.325+, see [A backdrop for the desktop app](appearance.md#a-backdrop-for-the-desktop-app) | `off` |
 | `tableStyle` | `box`, `rules`, `grid`, `minimal` | `box` |
@@ -58,6 +59,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `replyStyle` | `auto` (`bubble` while `promptStyle` is `bubble`, else `off`), `bubble`, `solid`, `framed`, `off` | `auto` |
 | `bubbleLabels` | `large` (`⬤`), `small` (`●`), `off` (no labels) | `large` |
 | `clock` | `off`, `24h`, `12h` | `off` |
+| `clockPosition` | `inside`, `below` (`below` draws the time under a `bubble` or `framed` prompt instead of before its text; needs `clock` on; other styles ignore it) | `inside` |
 | `headingStyle` | `banner`, `bold`, `underline`, `uppercase` | `banner` |
 | `highlightNumbers` | `true`, `false` | `true` |
 | `highlightPaths` | `true`, `false` | `true` |
@@ -76,7 +78,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `textCopyButtons` | `true`, `false` | `true` |
 | `sectionCopyButtons` | `true`, `false` | `false` |
 | `promptCopyButtons` | `true`, `false` | `false` |
-| `diagramOpen` | `true` (on macOS, a `⤢ open` button on mermaid diagrams opens them in the browser, see [Diagrams](diagrams.md#open-a-diagram-in-the-browser)), `false` | `false` |
+| `diagramOpen` | `true` (on macOS with Claude Code 2.1.333+, a `⤢ open` button on mermaid diagrams opens them in the browser, see [Diagrams](diagrams.md#open-a-diagram-in-the-browser)), `false` | `false` |
 | `diagramHints` | `true`, `false` | `true` |
 | `diagramHintsWhen` | `every` (each prompt), `once` (static hints first and after compaction or `/clear`, pane and LaTeX hints when they change) | `every` |
 | `issueHint` | `true`, `false` | `true` |

@@ -14,6 +14,18 @@ Light: `catppuccin-latte`, `gruvbox-light`, `rose-pine-dawn`, `github-light`, `s
 
 `mono` drops the palette for bold and dim; alerts keep their colors. Switch with `/prismantis theme nord`, or run `/prismantis` for the help screen with every theme. Every palette is MIT licensed and credited in [THIRD_PARTY_NOTICES.md](../plugin/THIRD_PARTY_NOTICES.md).
 
+### Follow light and dark
+
+Set `themeLight` in `/config` to draw a second theme while macOS is in light mode. `theme` is then the one for dark mode:
+
+```json
+{ "theme": "catppuccin-mocha", "themeLight": "catppuccin-latte" }
+```
+
+A running session switches by itself, replies already on screen included, usually within 10 seconds: that is how long macOS can take to save the setting to its preferences file. Claude Code watches that file and tells prismantis when it changes, so nothing runs in between. Turned on in the middle of a session, it follows when you send a prompt, and by itself from the next session on. `/prismantis theme` shows both themes and the one drawing now, and `/prismantis theme <name>` sets the one for dark mode. Your `*Color` overrides apply to both.
+
+It follows the system setting, on macOS only. A terminal with a light or dark setting of its own can differ from it, and on Linux and Windows, or when the file can't be read, `theme` draws. It's off by default, and nothing is read while it is off.
+
 ### Full app themes for Claude Code desktop
 
 In the Claude Code desktop app, prismantis can paint the whole Code tab in the theme, not only the replies: background, panels, text, borders, accent, and the success, warning and danger colors. A light theme switches the app to light mode, a dark one to dark mode. It's off until you turn it on:
@@ -73,6 +85,12 @@ What you type, at the prompt or through Remote Control, draws in the theme's col
 |---|---|---|
 | `24h` | ![a prompt bubble that starts with the time it was sent](clock/prompt.png) | ![a turn line that ends with the time it finished](clock/turn.png) |
 | `12h` | ![a prompt bubble that starts with 5:45 PM](clock/prompt-12h.png) | ![a turn line that ends with 5:45 PM](clock/turn-12h.png) |
+
+`clockPosition: below` moves the time of a `bubble` or `framed` prompt under it, on the side the prompt sits on, like a chat app, so your text gets the whole bubble. `inside`, the default, keeps it before your text. The other styles ignore it.
+
+| `below` with `bubble` | `below` with `framed` |
+|---|---|
+| ![a prompt in a green bubble with the time under its right edge](clock/below-bubble.png) | ![a prompt in a green frame with no fill and the time under its right edge](clock/below-framed.png) |
 
 `replyStyle` does the same for Claude's replies, so the two sides of the conversation read apart at a glance. Its default, `auto`, draws them as `bubble` while your prompts are a `bubble` and as `off` with any other `promptStyle`. `bubble` heads a reply with `⬤ Claude` and draws it in a rounded frame of Claude's orange, as Claude Code's theme draws it, on a midnight blue fill a step off the background, `solid` fills it to the edge with half blocks top and bottom and no frame, `framed` keeps the frame with no fill. A reply that calls tools between its sentences draws one bubble per block of text, and only the first gets `⬤ Claude`. In a theme with no colors to fill with, such as `mono`, `solid` draws the frame. `off` keeps the dot before the first line. `bubbleLabels` sets the `You ⬤` and `⬤ Claude` labels over the bubbles: `large` (the default), `small` with the dot `●`, or `off` for frames alone.
 

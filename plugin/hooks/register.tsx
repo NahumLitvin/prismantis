@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -23,7 +23,8 @@ import { backdropOf, colorsOver, sceneOf, sceneSvg } from './backdrop'
 import { desktopLook } from './desktop'
 import { textRows } from './layout'
 import type { Style } from './theme'
-import { RANDOM_THEMES, pickTheme, resolveStyle } from './theme'
+import { isDarkLook, isLookFile, lookFile } from './system-look'
+import { RANDOM_THEMES, pickLightTheme, pickTheme, resolveStyle } from './theme'
 import type { ApiMessage, GroupThinking, NormMessage, ThinkingIndex, ThinkingStyle, ThinkingToggle } from './thinking'
 import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, thinkingForGroup, thinkingTextKey } from './thinking'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
@@ -569,7 +570,7 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
 
 type LinkReach = { pictures: boolean; http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
-type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
+type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; freshFiles?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
 const terminalEnv = async ($: EngineInterface): Promise<TerminalEnv> => ({
   FORCE_HYPERLINK: await $.env.get('FORCE_HYPERLINK'),
@@ -698,6 +699,7 @@ const probe = async ($: EngineInterface, style: Style, probes: Probes): Promise<
   const terminal = await probes.terminal
   probes.htmlCopy ??= htmlBackend($)
   probes.multiplexed ??= multiplexed($).catch(() => false)
+  if (style.diagramOpen) style.diagramOpen = await (probes.freshFiles ??= $.session.version().then(v => createsFreshFiles(v.base), () => false))
   const { htmlCopy, smallDot } = style
   style.htmlCopy = await probes.htmlCopy
   style.smallDot = await probes.multiplexed
@@ -863,7 +865,17 @@ const withPromptCopy = ($: EngineInterface, el: ReturnType<EngineInterface['ui']
 
 const THEME_ARGS = [...PRESET_NAMES, 'random']
 
-type Picked = { theme: string; options: PluginOptions; latex: LatexSession }
+type Picked = { theme: string; light?: string; isLight: boolean; look?: Promise<string | undefined>; options: PluginOptions; latex: LatexSession }
+
+const drawnTheme = (picked: Picked): string => (picked.isLight && picked.light) || picked.theme
+
+const lightNote = (picked: Picked): string => (picked.isLight ? ` It draws while macOS is dark. Now macOS is light and themeLight draws ${picked.light}.` : '')
+
+const currentTheme = (picked: Picked): string => {
+  const dark = picked.options.theme === 'random' ? `${picked.theme} (random)` : picked.theme
+  const keep = picked.options.theme === 'random' ? `\nkeep it: /prismantis theme ${picked.theme}` : ''
+  return picked.light ? `current: ${drawnTheme(picked)} (dark: ${dark}, light: ${picked.light})${keep}` : `current: ${dark}${keep}`
+}
 
 const expandedRow = (props: object): boolean => 'isExpanded' in props && props.isExpanded === true
 
@@ -911,19 +923,43 @@ const clearDesktop = async ($: EngineInterface): Promise<void> => {
   } catch {}
 }
 
+const redrawTheme = async ($: EngineInterface, picked: Picked): Promise<void> => {
+  const style = picked.latex.style
+  const { theme, background } = resolveStyle({ ...picked.options, theme: drawnTheme(picked) })
+  style.theme = theme
+  style.background = background
+  picked.latex.color = ratexColor(theme.diagramText ?? theme.codeText ?? '#808080')
+  $.ui.invalidate('ui.render')
+  await paintDesktop($, picked.options, drawnTheme(picked))
+}
+
+const readLook = async ($: EngineInterface, picked: Picked): Promise<string | undefined> => {
+  const home = await $.env.get('HOME').catch(() => undefined)
+  const file = home ? lookFile(home) : undefined
+  const isDark = file ? await $.fs.read(file).then(isDarkLook, () => undefined) : undefined
+  const isLight = isDark === false
+  if (isLight !== picked.isLight) {
+    picked.isLight = isLight
+    await redrawTheme($, picked)
+  }
+  return isDark === undefined ? undefined : file
+}
+
+const firstLook = ($: EngineInterface, picked: Picked): Promise<string | undefined> => picked.look ??= readLook($, picked).catch(() => undefined)
+
+const lookAgain = async ($: EngineInterface, picked: Picked): Promise<void> => {
+  if (picked.light && await firstLook($, picked)) await readLook($, picked).catch(() => undefined)
+}
+
 const setTheme = async ($: EngineInterface, picked: Picked, name: string): Promise<string> => {
   const deny = await saveOption($, 'theme', name)
   if (deny) return `Could not switch theme: ${deny}`
-  if (name !== 'random') await paintDesktop($, picked.options, name)
-  if (name !== 'random' || picked.options.theme !== 'random') return `Theme set to ${name}.`
+  if (name !== 'random' && !picked.isLight) await paintDesktop($, picked.options, name)
+  if (name !== 'random' || picked.options.theme !== 'random') return `Theme set to ${name}.${lightNote(picked)}`
   const others = RANDOM_THEMES.filter(t => t !== picked.theme)
   picked.theme = others[Math.floor(Math.random() * others.length)]!
-  const style = picked.latex.style
-  style.theme = resolveStyle({ ...picked.options, theme: picked.theme }).theme
-  picked.latex.color = ratexColor(style.theme.diagramText ?? style.theme.codeText ?? '#808080')
-  $.ui.invalidate('ui.render')
-  await paintDesktop($, picked.options, picked.theme)
-  return `Theme set to random: ${picked.theme} for now.\nkeep it: /prismantis theme ${picked.theme}`
+  await redrawTheme($, picked)
+  return `Theme set to random: ${picked.theme} for now.${lightNote(picked)}\nkeep it: /prismantis theme ${picked.theme}`
 }
 
 const saveSetupPick = async ($: EngineInterface, picked: Picked, step: SetupStep, value: string): Promise<string> =>
@@ -1074,6 +1110,9 @@ const promptSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: S
 const promptLinesSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] =>
   [<el.Box key={id}>{renderUserPrompt(el, style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, 'fix the failing test in parse.ts\nthen push', columns)}</el.Box>]
 
+const promptTimeSample = (el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] =>
+  [<el.Box key={id}>{renderUserPrompt(el, style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, 'fix the failing test', columns, clockText(SETUP_SENT, SETUP_SENT, style.clock === '12h' ? '12h' : '24h'))}</el.Box>]
+
 const SETUP_REPLY = 'The failing test passes now: `retries` was read before the config loaded.'
 
 const replySample = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, id: string, columns: number): RenderElement[] => {
@@ -1164,6 +1203,7 @@ const drawSetup = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['res
     shellEdits: (style, _, id) => shellEditsSample(el, style, id, columns),
     copyButtonStyle: (style, value, id) => copySample(el, style, value, id, columns),
     clock: (style, value, id) => clockSample(el, style, value, id, columns),
+    clockPosition: (style, _, id) => promptTimeSample(el, style, id, columns),
     replyStyle: (style, _, id) => replySample($, el, style, id, columns),
     bubbleLabels: chatSample,
     promptAlign: (style, value, id) => chatSample(style.promptStyle === 'framed' ? style : { ...style, promptStyle: 'bubble' }, value, id),
@@ -1333,10 +1373,26 @@ export const register: Register = (on, options) => {
   let hintSession: { sent?: DiagramState } = {}
   let pane: number | undefined
   const latex: LatexSession = { style, color: ratexColor(style.theme.diagramText ?? style.theme.codeText ?? '#808080'), pending: new Set(), wanted: new Set(), batch: [], queue: Promise.resolve() }
-  const picked: Picked = { theme: firstTheme, options, latex }
+  const light = pickLightTheme(options.themeLight)
+  const picked: Picked = { theme: firstTheme, ...(light ? { light } : {}), isLight: false, options, latex }
   const probes: Probes = {}
   const pathChecks: PathChecks = { asked: new Set(), batch: [], found: new Set() }
   const gate: Gate = { drawing: 0 }
+  if (light) {
+    on('ui.render', here, async ($, e, next) => {
+      await firstLook($, picked)
+      return next(e)
+    })
+    on('classic.SessionStart', async ($, e, next) => {
+      const started = await next(e)
+      const file = await firstLook($, picked)
+      return file ? { ...started, watchPaths: [...(started.watchPaths ?? []), file] } : started
+    })
+    on('classic.FileChanged', async ($, e, next) => {
+      if (isLookFile(e.file_path)) await lookAgain($, picked)
+      return next(e)
+    })
+  }
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
     e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
@@ -1450,7 +1506,8 @@ export const register: Register = (on, options) => {
     await probe($, style, probes)
     void latexEngine($, latex)
     const started = await next(e)
-    await paintDesktop($, options, picked.theme)
+    if (light) await firstLook($, picked)
+    await paintDesktop($, options, drawnTheme(picked))
     await $.command
       .register({ name: 'prismantis', description: 'Switch the prismantis theme, pick styles from samples, copy the last reply, or show the demo', argumentHint: '[theme [<name> | random] | setup [<step> [<pick>]] | copy [code] | demo]' })
       .catch(() => undefined)
@@ -1490,7 +1547,7 @@ export const register: Register = (on, options) => {
       return { text: rtlShowcaseText() }
     }
     if (sub !== 'theme') return { text: helpText(PRESET_NAMES) }
-    if (!name) return { text: options.theme === 'random' ? `current: ${picked.theme} (random)\nkeep it: /prismantis theme ${picked.theme}` : `current: ${picked.theme}` }
+    if (!name) return { text: currentTheme(picked) }
     if (!THEME_ARGS.includes(name)) return { text: `Unknown theme "${name}". Themes: ${PRESET_NAMES.join(', ')}, random` }
     return { text: await setTheme($, picked, name) }
   })
@@ -1551,6 +1608,7 @@ export const register: Register = (on, options) => {
       const at = await $.clock.now()
       await persist($, () => update($, sent, list => withRecord(list, { text: promptKey(e.text), at })))
     }
+    await lookAgain($, picked)
     await probe($, style, probes)
     if (!takesHint(e.origin) || (style.surfaces && !(await drawsWhereAsked($, e.origin, style.surfaces)))) return next(e)
     if (style.diagramHints) void latexEngine($, latex)
