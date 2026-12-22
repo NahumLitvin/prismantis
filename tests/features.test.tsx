@@ -43,6 +43,31 @@ test('collapsed tool groups draw one summary line', { options: { toolStyle: 'cla
   await ui.unmount()
 })
 
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`a ToolGroup with no calls falls back to Claude Code on ${surface}, and one with a failed call or a hook timing keeps its row`, { options: { toolStyle: 'classic' } }, async ($, on) => {
+    engine(on)
+    const mount = (calls: unknown[], isCallsOnly: boolean) => $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'ToolGroup',
+      props: { calls, isActive: false, isExpanded: false, isCallsOnly } as never,
+    })
+    const read = call('Read', { file_path: '/tmp/x' }, 'a')
+    const empty = await mount([], true)
+    expect(await empty.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
+    await empty.unmount()
+
+    const timed = await mount([read], false)
+    expect(await timed.find({ type: 'Text', text: /^engine$/ })).toBeUndefined()
+    expect(await timed.find({ type: 'Text', text: /^Read 1 file$/ })).toBeDefined()
+    await timed.unmount()
+
+    const failed = await mount([read, { ...call('Read', { file_path: '/tmp/y' }, 'b'), isErrored: true }], false)
+    expect(await failed.find({ type: 'Text', text: /^ · 1 failed$/ })).toBeDefined()
+    await failed.unmount()
+  })
+}
+
 test('reads, searches and read-only shell commands count as read-only', () => {
   const shell = (command: string) => isReadOnlyCall('Bash', { command })
   expect(isReadOnlyCall('Read', { file_path: '/tmp/x' })).toBe(true)
@@ -3568,15 +3593,15 @@ test('/prismantis setup walks the essential steps, then more styles, saves each 
     return { value: e.value }
   })
   const steps = setupSteps(PRESET_NAMES)
-  expect(steps.map(s => s.key)).toEqual(['theme', 'promptStyle', 'replyStyle', 'tableStyle', 'codeStyle', 'toolOutput', 'diffStyle', 'toolStyle', 'headingStyle', 'tableLayout', 'taskStyle', 'listMarker', 'copyButtonStyle', 'bubbleLabels', 'promptAlign', 'promptWidth', 'promptTextAlign', 'clock', 'pieStyle', 'statusMatrix', 'testMatrix', 'benchTable', 'schemaTable', 'compareTable', 'apiTable', 'kvTable', 'groupTable', 'heatTable', 'treeTable', 'pivotTable', 'desktopColors', 'backdrop', 'planStyle', 'scriptStyle', 'shellEdits', 'proseStyle'])
+  expect(steps.map(s => s.key)).toEqual(['theme', 'promptStyle', 'replyStyle', 'tableStyle', 'codeStyle', 'toolOutput', 'diffStyle', 'toolStyle', 'headingStyle', 'tableLayout', 'taskStyle', 'listMarker', 'copyButtonStyle', 'bubbleLabels', 'promptAlign', 'promptWidth', 'promptTextAlign', 'clock', 'pieStyle', 'statusMatrix', 'testMatrix', 'benchTable', 'schemaTable', 'compareTable', 'apiTable', 'kvTable', 'groupTable', 'heatTable', 'treeTable', 'pivotTable', 'desktopColors', 'backdrop', 'planStyle', 'scriptStyle', 'shellEdits', 'proseStyle', 'thinkingStyle'])
   for (const step of steps.slice(1)) for (const value of step.options) expect(resolveStyle({ [step.key]: value })[step.key]).toBe(value)
   expect(steps[0]!.options).toEqual(PRESET_NAMES)
   expect(steps.find(s => s.key === 'copyButtonStyle')?.note).toContain('`hover` puts a dim ⧉ beside each block instead and shows its buttons only while the pointer is on that ⧉')
   expect(setupParts(PRESET_NAMES, 0).head.startsWith('## Setup 1/6: Theme')).toBe(true)
   expect(setupParts(PRESET_NAMES, 5).head.startsWith('## Setup 6/6: Tool output')).toBe(true)
   expect(setupParts(PRESET_NAMES, 5).tail).not.toContain('Skip with')
-  expect(setupParts(PRESET_NAMES, 6).head.startsWith('## More styles 1/30: Diffs')).toBe(true)
-  expect(SETUP_ESSENTIALS_DONE).toContain('walks 30 more styles')
+  expect(setupParts(PRESET_NAMES, 6).head.startsWith('## More styles 1/31: Diffs')).toBe(true)
+  expect(SETUP_ESSENTIALS_DONE).toContain('walks 31 more styles')
   expect((await setupRun($, 'setup')).text).toBe(SETUP_PANE_OPENED)
   expect((await setupRun($, 'setup more')).text).toBe(SETUP_PANE_OPENED)
   expect((await setupRun($, 'setup theme')).text).toBe(setupText(setupParts(PRESET_NAMES, 0)))
@@ -3611,7 +3636,8 @@ test('/prismantis setup walks the essential steps, then more styles, saves each 
   expect((await setupRun($, 'setup plans card')).text).toBe(`Plans set to card.\n\n${setupText(setupParts(PRESET_NAMES, 33))}`)
   expect((await setupRun($, 'setup scripts chip')).text).toBe(`Code Mode scripts set to chip.\n\n${setupText(setupParts(PRESET_NAMES, 34))}`)
   expect((await setupRun($, 'setup shell-edits list')).text).toBe(`Shell command edits set to list.\n\n${setupText(setupParts(PRESET_NAMES, 35))}`)
-  expect((await setupRun($, 'setup prose shaped')).text).toBe(`Prose style set to shaped.\n\n${SETUP_DONE}`)
+  expect((await setupRun($, 'setup prose shaped')).text).toBe(`Prose style set to shaped.\n\n${setupText(setupParts(PRESET_NAMES, 36))}`)
+  expect((await setupRun($, 'setup thinking summary')).text).toBe(`Thinking display set to summary.\n\n${SETUP_DONE}`)
   expect(writes).toEqual([
     { key: 'prismantis.theme', value: 'nord' },
     { key: 'prismantis.promptStyle', value: 'bar' },
@@ -3645,12 +3671,13 @@ test('/prismantis setup walks the essential steps, then more styles, saves each 
     { key: 'prismantis.scriptStyle', value: 'chip' },
     { key: 'prismantis.shellEdits', value: 'list' },
     { key: 'prismantis.proseStyle', value: 'shaped' },
+    { key: 'prismantis.thinkingStyle', value: 'summary' },
   ])
   expect((await setupRun($, 'setup tasks')).text).toBe(setupText(setupParts(PRESET_NAMES, 10)))
   expect((await setupRun($, 'setup table-layout')).text).toBe(setupText(setupParts(PRESET_NAMES, 9)))
   expect((await setupRun($, 'setup tables 9')).text?.startsWith('Unknown tables pick "9".')).toBe(true)
   expect((await setupRun($, 'setup colors')).text?.startsWith('Unknown setup step "colors".')).toBe(true)
-  expect(writes).toHaveLength(32)
+  expect(writes).toHaveLength(33)
   expect(setupText(setupParts(PRESET_NAMES, 7))).toContain('`tree-bold` or `classic`')
 })
 
@@ -3715,39 +3742,41 @@ test('/prismantis setup opens a pane in the terminal: arrows move through the st
   expect(panes).toEqual(['open prismantis-setup', 'close prismantis-setup'])
   expect(toasts.at(-1)).toBe(`Tool output set to quiet. ${SETUP_ESSENTIALS_DONE}`)
   expect((await setupRun($, 'setup more')).text).toBe(SETUP_PANE_OPENED)
-  expect(await pane.find({ type: 'Text', text: /More styles 1\/30: Diffs/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 1\/31: Diffs/ })).toBeTruthy()
   for (const [step, value] of [['diffs', 'bar'], ['tools', 'tree-bold'], ['headings', 'uppercase'], ['table-layout', 'auto'], ['tasks', 'progress'], ['lists', 'dash'], ['copy', 'hover'], ['labels', 'small'], ['prompt-side', 'left'], ['prompt-width', 'full'], ['prompt-text', 'right'], ['clock', '24h'], ['pies', 'bars'], ['status-matrix', 'color'], ['test-report', 'report'], ['bench-table', 'trend']] as const) await pane.press({ key: `pick:${step}:${value}` })
-  expect(await pane.find({ type: 'Text', text: /More styles 17\/30: Schema/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 17\/31: Schema/ })).toBeTruthy()
   await pane.press({ key: 'pick:schema-table:full' })
-  expect(await pane.find({ type: 'Text', text: /More styles 18\/30: Comparison/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 18\/31: Comparison/ })).toBeTruthy()
   await pane.press({ key: 'pick:compare-table:full' })
-  expect(await pane.find({ type: 'Text', text: /More styles 19\/30: API reference/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 19\/31: API reference/ })).toBeTruthy()
   await pane.press({ key: 'pick:api-table:full' })
-  expect(await pane.find({ type: 'Text', text: /More styles 20\/30: Key-value/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 20\/31: Key-value/ })).toBeTruthy()
   await pane.press({ key: 'pick:kv-table:full' })
-  expect(await pane.find({ type: 'Text', text: /More styles 21\/30: Groups/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 21\/31: Groups/ })).toBeTruthy()
   await pane.press({ key: 'pick:group-table:count' })
-  expect(await pane.find({ type: 'Text', text: /More styles 22\/30: Heatmap/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 22\/31: Heatmap/ })).toBeTruthy()
   await pane.press({ key: 'pick:heat-table:bars' })
-  expect(await pane.find({ type: 'Text', text: /More styles 23\/30: Tree/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 23\/31: Tree/ })).toBeTruthy()
   await pane.press({ key: 'pick:tree-table:branch' })
-  expect(await pane.find({ type: 'Text', text: /More styles 24\/30: Pivot/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 24\/31: Pivot/ })).toBeTruthy()
   await pane.press({ key: 'pick:pivot-table:transpose' })
-  expect(await pane.find({ type: 'Text', text: /More styles 25\/30: Desktop app colors/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 25\/31: Desktop app colors/ })).toBeTruthy()
   await pane.press({ key: 'pick:desktop:match' })
-  expect(await pane.find({ type: 'Text', text: /More styles 26\/30: Desktop app backdrop/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 26\/31: Desktop app backdrop/ })).toBeTruthy()
   await pane.press({ key: 'pick:backdrop:glow' })
-  expect(await pane.find({ type: 'Text', text: /More styles 27\/30: Plans/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 27\/31: Plans/ })).toBeTruthy()
   await pane.press({ key: 'pick:plans:card' })
-  expect(await pane.find({ type: 'Text', text: /More styles 28\/30: Code Mode scripts/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 28\/31: Code Mode scripts/ })).toBeTruthy()
   await pane.press({ key: 'pick:scripts:chip' })
-  expect(await pane.find({ type: 'Text', text: /More styles 29\/30: Shell command edits/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 29\/31: Shell command edits/ })).toBeTruthy()
   await pane.press({ key: 'pick:shell-edits:list' })
-  expect(await pane.find({ type: 'Text', text: /More styles 30\/30: Prose style/ })).toBeTruthy()
+  expect(await pane.find({ type: 'Text', text: /More styles 30\/31: Prose style/ })).toBeTruthy()
   await pane.press({ key: 'pick:prose:shaped' })
-  expect(writes.map(w => `${w.key}=${String(w.value)}`)).toEqual(['prismantis.theme=nord', 'prismantis.promptStyle=bar', 'prismantis.replyStyle=solid', 'prismantis.tableStyle=grid', 'prismantis.codeStyle=framed', 'prismantis.toolOutput=quiet', 'prismantis.diffStyle=bar', 'prismantis.toolStyle=tree-bold', 'prismantis.headingStyle=uppercase', 'prismantis.tableLayout=auto', 'prismantis.taskStyle=progress', 'prismantis.listMarker=dash', 'prismantis.copyButtonStyle=hover', 'prismantis.bubbleLabels=small', 'prismantis.promptAlign=left', 'prismantis.promptWidth=full', 'prismantis.promptTextAlign=right', 'prismantis.clock=24h', 'prismantis.pieStyle=bars', 'prismantis.statusMatrix=color', 'prismantis.testMatrix=report', 'prismantis.benchTable=trend', 'prismantis.schemaTable=full', 'prismantis.compareTable=full', 'prismantis.apiTable=full', 'prismantis.kvTable=full', 'prismantis.groupTable=count', 'prismantis.heatTable=bars', 'prismantis.treeTable=branch', 'prismantis.pivotTable=transpose', 'prismantis.desktopColors=match', 'prismantis.backdrop=glow', 'prismantis.planStyle=card', 'prismantis.scriptStyle=chip', 'prismantis.shellEdits=list', 'prismantis.proseStyle=shaped'])
+  expect(await pane.find({ type: 'Text', text: /More styles 31\/31: Thinking display/ })).toBeTruthy()
+  await pane.press({ key: 'pick:thinking:summary' })
+  expect(writes.map(w => `${w.key}=${String(w.value)}`)).toEqual(['prismantis.theme=nord', 'prismantis.promptStyle=bar', 'prismantis.replyStyle=solid', 'prismantis.tableStyle=grid', 'prismantis.codeStyle=framed', 'prismantis.toolOutput=quiet', 'prismantis.diffStyle=bar', 'prismantis.toolStyle=tree-bold', 'prismantis.headingStyle=uppercase', 'prismantis.tableLayout=auto', 'prismantis.taskStyle=progress', 'prismantis.listMarker=dash', 'prismantis.copyButtonStyle=hover', 'prismantis.bubbleLabels=small', 'prismantis.promptAlign=left', 'prismantis.promptWidth=full', 'prismantis.promptTextAlign=right', 'prismantis.clock=24h', 'prismantis.pieStyle=bars', 'prismantis.statusMatrix=color', 'prismantis.testMatrix=report', 'prismantis.benchTable=trend', 'prismantis.schemaTable=full', 'prismantis.compareTable=full', 'prismantis.apiTable=full', 'prismantis.kvTable=full', 'prismantis.groupTable=count', 'prismantis.heatTable=bars', 'prismantis.treeTable=branch', 'prismantis.pivotTable=transpose', 'prismantis.desktopColors=match', 'prismantis.backdrop=glow', 'prismantis.planStyle=card', 'prismantis.scriptStyle=chip', 'prismantis.shellEdits=list', 'prismantis.proseStyle=shaped', 'prismantis.thinkingStyle=summary'])
   expect(panes).toEqual(['open prismantis-setup', 'close prismantis-setup', 'open prismantis-setup', 'close prismantis-setup'])
-  expect(toasts.at(-1)).toBe('Prose style set to shaped. Setup done.')
+  expect(toasts.at(-1)).toBe('Thinking display set to summary. Setup done.')
   await pane.unmount()
 })
 

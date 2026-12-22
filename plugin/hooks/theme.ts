@@ -19,6 +19,7 @@ import type { StatusMatrix } from './status'
 import type { Shape, Terminal } from './rtl'
 import { TERMINALS } from './rtl'
 import type { TestMatrix } from './test-report'
+import type { ThinkingStyle } from './thinking'
 
 const TOKENS = [
   'accent', 'heading', 'strong', 'emphasis', 'inlineCode', 'codeText', 'codeCommand', 'codeFlag', 'codeString', 'codeComment', 'codeFill', 'codeBorder',
@@ -63,6 +64,7 @@ export type Style = {
   clock: Clock
   toolStyle: 'chat' | 'tree-dim' | 'tree-bold' | 'classic'
   toolOutput: 'full' | 'quiet' | 'rows'
+  thinkingStyle: ThinkingStyle
   runningDot: 'ring' | 'blink'
   dotDark?: boolean
   unreadPrompts: boolean
@@ -191,6 +193,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     clock: pick(options.clock, ['off', '24h', '12h'] as const, 'off'),
     toolStyle: pick(options.toolStyle, ['chat', 'tree-dim', 'tree-bold', 'classic'] as const, 'chat'),
     toolOutput: pick(options.toolOutput, ['full', 'quiet', 'rows'] as const, 'full'),
+    thinkingStyle: pick(options.thinkingStyle, ['native', 'summary', 'full'] as const, 'native'),
     runningDot: pick(options.runningDot, ['ring', 'blink'] as const, 'ring'),
     unreadPrompts: options.unreadPrompts === true,
     messageNav: options.messageNav === true,

@@ -64,6 +64,17 @@ Collapsed groups draw one line too: `Ran 3 commands, read 2 files · last: npm t
 
 ![quiet: rows say what was read, nothing drawn under reads](tools/quiet.png)
 
+## Thinking
+
+Claude Code folds Claude's thinking into the tool row beside it, and a thought with no call beside it gets a row of its own. `thinkingStyle` picks how it draws. Needs `toolRows` on.
+
+| `native` (default) | `summary` | `full` |
+|---|---|---|
+| Claude Code's own `Thought for Ns` row; a thought beside a call stays folded | one dimmed `∴` line per thought with its first sentence, which opens on a click | the whole thought, which folds to its `∴` line on a click |
+| ![native](thinking/native.png) | ![summary](thinking/summary.png) | ![full](thinking/full.png) |
+
+`summary` and `full` add `Thought for Ns` for thoughts from the running session; a resumed one does not keep their times. They need the text of the thought, so one that Claude Code has no text for keeps its own row.
+
 ## Plans
 
 A plan from plan mode reaches the transcript as Claude Code's `ExitPlanMode` result: `Approved Claude's plan`, the `Plan saved to: … · /plan to edit` line, then the plan as plain text. `planStyle` draws the plan with the same renderer as a reply, so its tables, code, mermaid diagrams, math, numbers and paths draw as they would there, with the usual copy buttons and one `⧉ copy plan` button for the whole markdown. prismantis draws the header and the saved-path line above it itself, because Claude Code drops both when handed a result with no plan text.

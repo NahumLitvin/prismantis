@@ -66,6 +66,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `folds` | `closed` (long blocks start folded to their first lines), `open` (they start whole, with `show less`) | `closed` |
 | `toolRows` | `true`, `false` | `true` |
 | `toolStyle` | `chat`, `tree-dim`, `tree-bold`, `classic` | `chat` |
+| `thinkingStyle` | `native` (leave thinking rows to Claude Code), `summary` (one dimmed italic `∴ <first sentence> · Thought for Ns` line per thinking block, expanding on click), `full` (expanded thinking text, collapsing on click); needs `toolRows` | `native` |
 | `toolOutput` | `full`, `quiet`, `rows` | `full` |
 | `runningDot` | `ring` (a still `◌`), `blink` (`●` on and off every half second) | `ring` |
 | `unreadPrompts` | `true` (a prompt stays grey and blinks until the model starts on it), `false` | `false` |
