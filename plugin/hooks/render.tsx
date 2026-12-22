@@ -2144,14 +2144,28 @@ export const holdsImage = (output: unknown): boolean => {
   return type === 'image' || isImage === true || holdsImage(content)
 }
 
-const COUNT_LINE_ROOM = 500
+const COUNT_LINE_ROOM = 1000
 
 const overCountLine = ({ Box, Text }: ElementTable, columns: number, row: RenderElement, engine: RenderElement | undefined): RenderElement =>
   engine ? (
-    <Box flexDirection="column-reverse">
-      <Box marginRight={-COUNT_LINE_ROOM}>{engine}</Box>
-      <Box marginBottom={-2}><Text>{' '.repeat(columns)}</Text></Box>
-      <Box marginBottom={-1} width={columns}>{row}</Box>
+    <Box flexDirection="row">
+      <Box flexGrow={1} marginTop={-1}>{engine}</Box>
+      <Box flexDirection="column" flexShrink={0}>
+        <Box flexDirection="row">
+          <Box flexDirection="column" flexShrink={0} marginTop={-1} marginLeft={-3 * columns} marginRight={3 * columns}>
+            {engine}
+            <Box width={columns} />
+          </Box>
+          <Box marginLeft={-2 * columns} />
+          <Box flexDirection="column" flexShrink={0}>
+            <Box flexGrow={1} height={1} width={columns} overflow="hidden">
+              <Text>{Array(Math.ceil(2 * COUNT_LINE_ROOM / columns)).fill(' '.repeat(columns)).join('\n')}</Text>
+            </Box>
+            <Box marginTop={-1} width={columns}>{row}</Box>
+            <Box marginTop={-2} marginLeft={-COUNT_LINE_ROOM - columns} marginRight={columns}>{engine}</Box>
+          </Box>
+        </Box>
+      </Box>
     </Box>
   ) : row
 

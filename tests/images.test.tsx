@@ -409,11 +409,11 @@ const PICTURE_CALLS = {
   'a shell command': groupCall('Bash', { command: 'python3 plot.py' }, { stdout: `data:image/png;base64,${PNG_160x80}`, stderr: '', interrupted: false, isImage: true }),
 }
 const TEXT_CALL = groupCall('Read', { file_path: '/work/a.txt' }, { type: 'text', file: { content: 'type: image' } })
-const pictureGroup = (calls: ReturnType<typeof groupCall>[], more: { isFullscreen?: boolean; isActive?: boolean; surface?: 'terminal' | 'desktop' } = {}) => ({
+const pictureGroup = (calls: ReturnType<typeof groupCall>[], more: { isFullscreen?: boolean; isActive?: boolean; surface?: 'terminal' | 'desktop'; columns?: number } = {}) => ({
   plugin: 'prismantis',
   component: 'ToolGroup' as const,
   props: { calls, isActive: more.isActive ?? false, isExpanded: false },
-  viewport: { columns: 100, rows: 40, isFullscreen: more.isFullscreen ?? true },
+  viewport: { columns: more.columns ?? 100, rows: 40, isFullscreen: more.isFullscreen ?? true },
   surface: more.surface ?? 'terminal' as const,
 })
 const hostDraws = (on: On, base = '2.1.354') => {
@@ -427,10 +427,38 @@ for (const [name, call] of Object.entries(PICTURE_CALLS)) for (const isActive of
   hostDraws(on)
   const ui = await $.ui.mount(pictureGroup([TEXT_CALL, call], { isActive }))
   const drawn = await drawnGroup(ui)
-  expect(drawn.match(/"type":"engine"/g)).toHaveLength(1)
+  expect(drawn).toContain('"type":"engine"')
   expect(drawn).toMatch(/Read \d files?/)
-  expect(drawn).toContain('"marginRight":-500')
   expect(drawn).not.toContain('"position":"absolute"')
+  await ui.unmount()
+})
+
+type DrawnNode = { type?: string; props?: Record<string, unknown>; children?: unknown }
+const childrenOf = (node: DrawnNode): unknown[] => [node.children ?? node.props?.children ?? []].flat()
+const nodesUnder = (node: unknown, above: DrawnNode[] = []): { node: DrawnNode; above: DrawnNode[] }[] => {
+  if (Array.isArray(node)) return node.flatMap(child => nodesUnder(child, above))
+  if (node === null || typeof node !== 'object') return []
+  const box = node as DrawnNode
+  return [{ node: box, above }, ...childrenOf(box).flatMap(child => nodesUnder(child, [...above, box]))]
+}
+const marginOf = (nodes: DrawnNode[], side: string) => nodes.reduce((sum, { props }) => sum + Number(props?.[side] ?? 0), 0)
+
+for (const columns of [24, 40, 80, 100, 140, 200]) test(`a count line that wraps at ${columns} columns is covered to its last row, whatever its length`, async ($, on) => {
+  mock.env(on, PICTURE_TERMINAL)
+  hostDraws(on)
+  const ui = await $.ui.mount(pictureGroup([TEXT_CALL, PICTURE_CALLS['an MCP screenshot']], { columns }))
+  const nodes = nodesUnder(await ui.drawn())
+  const [shown, wrapped, oneLine, ...rest] = nodes.filter(({ node }) => node.type === 'engine')
+  expect(rest).toEqual([])
+  expect([marginOf(shown!.above, 'marginLeft'), marginOf(shown!.above, 'marginRight')]).toEqual([0, 0])
+  expect([marginOf(wrapped!.above, 'marginLeft'), marginOf(wrapped!.above, 'marginRight')]).toEqual([-3 * columns, 3 * columns])
+  expect(marginOf(oneLine!.above, 'marginLeft')).toBeLessThanOrEqual(-1000 - columns)
+  expect(marginOf(oneLine!.above, 'marginRight')).toBe(columns)
+  const cover = nodes.find(({ node }) => node.props?.overflow === 'hidden')!.node
+  expect(cover.props).toMatchObject({ flexGrow: 1, height: 1, width: columns })
+  const blank = nodesUnder(childrenOf(cover)).flatMap(({ node }) => childrenOf(node)).join('').split('\n')
+  expect(blank.length * columns).toBeGreaterThanOrEqual(2000)
+  expect(blank.every(line => line === ' '.repeat(columns))).toBe(true)
   await ui.unmount()
 })
 
@@ -461,7 +489,7 @@ test('a group with no picture, or one another mod draws, keeps only its row', as
     const ui = await $.ui.mount(pictureGroup([call]))
     const drawn = await drawnGroup(ui)
     expect(drawn).not.toContain('another mod')
-    expect(drawn).not.toContain('column-reverse')
+    expect(drawn).not.toContain('"overflow":"hidden"')
     await ui.unmount()
   }
 })
