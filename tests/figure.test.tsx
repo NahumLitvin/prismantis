@@ -332,6 +332,11 @@ test('a role whose own color you set by name keeps that color', { options: { cod
     expect((await ui.find({ type: 'Text', text: /^break$/ }))?.props.color).toBe('red')
     await ui.unmount()
   }
+  const ui = await $.ui.mount(reply(ROLES, 'desktop'))
+  const source = String((await ui.findAll({ type: 'Svg' }))[0]!.props.source)
+  expect(source).toMatch(/fill="#cd0000"[^>]*>break</)
+  expect(source).toContain(`fill="${PRESETS['catppuccin-mocha'].codeComment}">aside<`)
+  await ui.unmount()
 })
 
 test('an rgb diagram color still keeps the roles off the frame color', () => {

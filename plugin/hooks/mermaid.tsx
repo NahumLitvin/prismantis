@@ -467,7 +467,7 @@ const pictured = (el: ElementTable, style: Style, drawn: Drawn, fill?: number, o
   const colors = artColors(style)
   for (const [i, entry] of drawn) {
     if (!entry.element || entry.art === undefined || !only(i)) continue
-    const source = artSvg(artPicture(entry.art, colors, entry.hues?.()), fill)
+    const source = artSvg(artPicture(entry.art, colors, entry.hues?.(), true), fill)
     if (source.length <= MAX_SVG_CHARS) drawn.set(i, { ...entry, scales: true, element: <el.Box key={`b${i}`} paddingLeft={2}><el.Svg source={source} alt={entry.art} /></el.Box> })
   }
   return drawn
