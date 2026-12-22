@@ -600,6 +600,48 @@ test('state diagrams keep states named in letters the layout folds or pads', asy
   }
 })
 
+const boxed = (source: string) => {
+  const art = mermaidText(source, false, 100)!
+  return [art, art.match(/┌/g)?.length ?? 0] as const
+}
+
+test('a flowchart draws nodes whose ids are written in any script', async () => {
+  for (const [from, to] of [['开始', '结束'], ['เริ่มต้น', 'จบ'], ['התחלה', 'סוף'], ['시작', '끝'], ['Début', 'fin-été'], ['Start', '结束']]) {
+    for (const arrow of [' --> ', '-->', ' -->|ok| ', '--ok-->']) {
+      const [art, boxes] = boxed(`flowchart LR\n  ${from}${arrow}${to}\n  ${to} --> Z`)
+      expect(art).toContain(from!)
+      expect(art).toContain(to!)
+      expect(boxes).toBe(3)
+      expect(art.match(/►/g)).toHaveLength(2)
+      expect(new Set(art.split('\n').map(width)).size).toBe(1)
+    }
+  }
+})
+
+test('a space that is not ASCII stays out of a flowchart node id', async () => {
+  expect(mermaidText('flowchart LR\n  A\u00a0--> B\n  B --> A', false, 100)).toBe(mermaidText('flowchart LR\n  A --> B\n  B --> A', false, 100))
+})
+
+test('style, class and subgraph lines naming ids in any script add no boxes of their own', async () => {
+  const [styled, two] = boxed('flowchart LR\n  开始:::重要 --> 结束\n  classDef 重要 fill:#f00\n  class 开始,结束 重要\n  style 结束 fill:#0f0')
+  expect(two).toBe(2)
+  expect(styled).not.toMatch(/class|style|重要/)
+  const [grouped, three] = boxed('flowchart LR\n  subgraph 前端 [Front]\n    开始 --> 结束\n  end')
+  expect(three).toBe(3)
+  expect(grouped).toContain('Front')
+  expect(grouped).not.toContain('前端')
+})
+
+test('a diagram with nothing to draw shows its source', async $ => {
+  for (const source of ['flowchart LR', 'flowchart LR\n  !? --> ??', 'stateDiagram-v2\n  !? --> ??']) {
+    expect(mermaidText(source, false, 100)).toBeNull()
+    const ui = await $.ui.mount(mount('```mermaid\n' + source + '\n```'))
+    expect(await ui.find({ type: 'Text', text: /^diagram failed to render$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: source.split('\n').at(-1)!.trim() })).toBeDefined()
+    await ui.unmount()
+  }
+})
+
 test('mermaid boxes stay closed around keycaps and letters with a combining accent', async () => {
   for (const label of ['1\u20e3', '1\ufe0f\u20e3 go', 'cafe\u0301']) {
     const art = mermaidText(`flowchart LR\n  A[${label}] --> B[end]`, false, 100)!
