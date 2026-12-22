@@ -1833,6 +1833,18 @@ for (const [where, options, env] of [
   })
 }
 
+for (const headingStyle of ['uppercase', 'underline']) {
+  test(`with namedFileLinks, a named file:// link stays clickable in an ${headingStyle} heading and a table header`, { options: { namedFileLinks: true, headingStyle } }, async ($, on) => {
+    filesAt(on, '2.1.289')
+    const clock = folders(on, ['/home/me'])
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const ui = await $.ui.mount(mount('# [the plan](file:///home/me/plan.md)\n\n| [the draft](file:///home/me/x.txt) | n |\n|---|---|\n| a | 1 |'))
+    await clock.settle()
+    expect((await ui.findAll({ type: 'Link' })).map(l => l.props.href)).toEqual(['file:///home/me/plan.md', 'file:///home/me/x.txt'])
+    await ui.unmount()
+  })
+}
+
 test('file links on desktop draw as plain text, as before', async ($, on) => {
   filesAt(on, '2.1.289')
   const ui = await $.ui.mount({ ...mount('[notes](file:///home/me/notes.md)'), surface: 'desktop' })

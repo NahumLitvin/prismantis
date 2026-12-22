@@ -695,6 +695,26 @@ test('tableLayout auto stacks in the terminal when not even the longest words fi
   await narrow.unmount()
 })
 
+for (const surface of ['terminal', 'desktop'] as const) for (const headingStyle of ['uppercase', 'underline', 'banner', 'bold']) {
+  test(`a link in a heading drawn ${headingStyle} keeps its link on ${surface}`, { options: { headingStyle } }, async $ => {
+    const ui = await $.ui.mount({ ...draw('# Read [the plan](https://example.com/plan) first\n\n## And [the **notes**](https://example.com/notes)'), surface })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan', 'https://example.com/notes'])
+    expect(links[0]!.text).toBe(`https://example.com/plan${headingStyle === 'uppercase' ? 'THE PLAN' : 'the plan'}`)
+    await ui.unmount()
+  })
+}
+
+for (const [layout, options, columns] of [['grid', { tableStyle: 'grid' }, 120], ['minimal', { tableStyle: 'minimal' }, 120], ['stacked', { tableLayout: 'stacked' }, 60], ['wrapped', { tableLayout: 'compact' }, 40]] as const) {
+  test(`a link in a ${layout} table header keeps its link`, { options }, async $ => {
+    const ui = await $.ui.mount({ ...draw('| [the plan](https://example.com/plan) | the long column of notes about it |\n|---|---|\n| a | some words that are long enough to wrap |'), surface: 'terminal', viewport: { columns, rows: 40 } })
+    const links = await ui.findAll({ type: 'Link' })
+    expect(links.map(l => l.props.href)).toEqual(['https://example.com/plan'])
+    expect(links[0]!.text).toBe('https://example.com/planthe plan')
+    await ui.unmount()
+  })
+}
+
 test('tableLayout stacked on desktop falls back to the shared percent layout', { options: { tableLayout: 'stacked' } }, async $ => {
   const ui = await $.ui.mount({ ...draw(TABLE), surface: 'desktop' })
   expect(await ui.findAll({ type: 'Text', text: /^Checksum$/ })).toHaveLength(0)
