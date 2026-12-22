@@ -533,7 +533,7 @@ const imagesOn = async ($: EngineInterface, probes: Probes, { surface, viewport 
 }
 
 const hostPictures = async ($: EngineInterface, probes: Probes, reach: LinkReach, e: RenderInput<'ToolGroup'>, next: () => Promise<RenderElement>): Promise<RenderElement | undefined> => {
-  if (!reach.pictures || e.viewport?.isFullscreen !== true || !e.props.calls.some(call => holdsImage(call.output)) || !(await imagesOn($, probes, e))) return undefined
+  if (!reach.pictures || e.props.isActive || e.viewport?.isFullscreen !== true || !e.props.calls.some(call => holdsImage(call.output)) || !(await imagesOn($, probes, e))) return undefined
   const drawn = await next()
   return drawn.type === 'engine' ? drawn : undefined
 }

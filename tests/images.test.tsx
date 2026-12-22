@@ -422,10 +422,10 @@ const hostDraws = (on: On, base = '2.1.354') => {
 }
 const drawnGroup = async (ui: { drawn: () => Promise<unknown> }) => JSON.stringify(await ui.drawn())
 
-for (const [name, call] of Object.entries(PICTURE_CALLS)) for (const isActive of [false, true]) test(`${name} that holds a picture keeps Claude Code's thumbnails under its ${isActive ? 'running' : 'finished'} row`, async ($, on) => {
+for (const [name, call] of Object.entries(PICTURE_CALLS)) test(`${name} that holds a picture keeps Claude Code's thumbnails under its finished row`, async ($, on) => {
   mock.env(on, PICTURE_TERMINAL)
   hostDraws(on)
-  const ui = await $.ui.mount(pictureGroup([TEXT_CALL, call], { isActive }))
+  const ui = await $.ui.mount(pictureGroup([TEXT_CALL, call]))
   const drawn = await drawnGroup(ui)
   expect(drawn).toContain('"type":"engine"')
   expect(drawn).toMatch(/Read \d files?/)
@@ -468,6 +468,7 @@ for (const [name, env, base, more] of [
   ['tmux', { ...PICTURE_TERMINAL, TMUX: '/tmp/tmux-1' }, '2.1.354', {}],
   ['a terminal with no pictures', { TERM: 'xterm-256color', HOME: '/home/me' }, '2.1.354', {}],
   ['the desktop app', PICTURE_TERMINAL, '2.1.354', { surface: 'desktop' as const }],
+  ['a group that is still running, whose hint line can wrap', PICTURE_TERMINAL, '2.1.354', { isActive: true }],
 ] as const) test(`a group with a picture draws only its row in ${name}`, async ($, on) => {
   mock.env(on, env)
   hostDraws(on, base)
