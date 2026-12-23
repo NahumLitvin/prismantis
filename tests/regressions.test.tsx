@@ -1749,6 +1749,51 @@ test('in Orca paths link without FORCE_HYPERLINK', async ($, on) => {
   await ui.unmount()
 })
 
+for (const [where, env, lines] of [
+  ['in Orca carries its line, which Orca opens the file at', { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color' }, ['#L42', '#L7C3', '#L9', '#L12C4', '', '', '#L42', '#L5', '#L6C2', '', '', '', '#L12C5']],
+  ['in another terminal links the file alone', { TERM_PROGRAM: 'ghostty' }, ['', '', undefined, undefined, '', '', '', '', '', '', '', '', '']],
+] as const) {
+  test(`a path with a line number ${where}`, async ($, on) => {
+    filesAt(on, '2.1.289', { ...env, FORCE_HYPERLINK: '1' })
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const paths = ['/srv/a.ts:42', '/srv/b.ts:7:3', '`/srv/c.ts:9`', '`/srv/d.ts:12:4`', '/srv/e.ts: 5 lines', '/srv/f.ts:4x']
+    const ui = await $.ui.mount(mount(`${paths.join(', ')}\n\n- **/srv/g.ts:42**\n- /srv/h.ts:5: reason\n- /srv/i.ts:6:2: error TS1\n- /srv/j.ts:50% covered\n- /srv/k.ts:3.5 s\n- /srv/l.ts:1,234 rows\n\n\`\`\`\nat /srv/m.ts:12:5\n\`\`\``))
+    const found = (await ui.findAll({ type: 'Link' })).map(l => l.props.href as string)
+    expect(found).toEqual([...'abcdefghijklm'].flatMap((name, i) => (lines[i] === undefined ? [] : [`file:///srv/${name}.ts${lines[i]}`])))
+    expect(await ui.find({ text: /\/srv\/c\.ts:9/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const [program, stats] of [['ghostty', []], ['Orca', ['/work/app/src/nope.ts']]] as const) {
+  test(`a code span with a line looks for its file only where the link can carry the line, in ${program}`, async ($, on) => {
+    filesAt(on, '2.1.289', { TERM_PROGRAM: program, TERM: 'xterm-256color', FORCE_HYPERLINK: '1' })
+    const seen: string[] = []
+    on('fs.stat', (_, e, next) => (seen.push(e.path), next(e)))
+    const clock = mock.clock(on)
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    seen.length = 0
+    const ui = await $.ui.mount(mount('See `src/nope.ts:12`'))
+    await clock.settle()
+    expect(seen).toEqual([...stats])
+    await ui.unmount()
+  })
+}
+
+for (const [where, env, said] of [
+  ['its own claude alias started it', {}, true],
+  ['Orca turned them on', { CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' }, false],
+  ['the person turned them off', { CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '0' }, false],
+  ['its Inline Images setting is off', { ORCA_IMAGE_PROTOCOL: '' }, false],
+  ['the terminal is another one', { TERM_PROGRAM: 'ghostty' }, false],
+] as const) {
+  test(`/prismantis in Orca ${said ? 'says why pictures are off' : 'says nothing about pictures'} when ${where}`, async ($, on) => {
+    mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', ORCA_IMAGE_PROTOCOL: 'kitty', ...env })
+    const help = await $.command.run({ command: 'prismantis', args: '', origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(JSON.stringify(help).includes('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')).toBe(said)
+  })
+}
+
 for (const [where, surface, base, env] of [
   ['on Claude Code 2.1.288, which refuses file hyperlinks', 'terminal', '2.1.288', {}],
   ['when the Claude Code version is unknown', 'terminal', undefined, {}],

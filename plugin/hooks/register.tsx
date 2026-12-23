@@ -17,7 +17,7 @@ import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey,
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
 import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
-import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
+import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, ORCA_IMAGES_OFF, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
 import { backdropOf, colorsOver, sceneOf, sceneSvg } from './backdrop'
 import { desktopLook } from './desktop'
@@ -46,10 +46,12 @@ const LATEX_HINT = 'This terminal typesets LaTeX math: a formula in $$…$$ on l
 
 const runsInOrca = (program?: string | null, term?: string | null): boolean => program === 'Orca' && !/kitty|alacritty/.test(term ?? '')
 
+const inOrcaTeam = async ($: EngineInterface, program?: string): Promise<boolean> => !program && ((await $.env.get('TMUX')) ?? '').includes('orca-claude-agent-teams')
+
 const detectTerminal = async ($: EngineInterface): Promise<Terminal | null> => {
   const program = await $.env.get('TERM_PROGRAM')
   const term = await $.env.get('TERM')
-  if (runsInOrca(program, term)) return 'orca'
+  if (runsInOrca(program, term) || (await inOrcaTeam($, program))) return 'orca'
   if ((await $.env.get('KITTY_WINDOW_ID')) || term === 'xterm-kitty') return 'kitty'
   if (program === 'Apple_Terminal') return 'apple-terminal'
   if (program === 'WarpTerminal') return 'warp'
@@ -375,6 +377,9 @@ const showsImages = async ($: EngineInterface): Promise<ImageSupport> => {
   if (terminal === 'iterm') return atLeast(await $.env.get('TERM_PROGRAM_VERSION'), 3, 5) && 'fullscreen'
   return terminal === 'kitty' || terminal === 'ghostty'
 }
+
+const orcaNote = async ($: EngineInterface): Promise<string> =>
+  (await detectTerminal($)) === 'orca' && (await $.env.get('ORCA_IMAGE_PROTOCOL')) === 'kitty' && (await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')) == null ? ORCA_IMAGES_OFF : ''
 
 type Latex = { command: string; dir: string }
 type LatexSession = { style: Style; color: string; pending: Set<string>; wanted: Set<string>; batch: string[]; engine?: Promise<Latex | null>; ready?: Latex | null; stopped?: boolean; queue: Promise<void> }
@@ -1401,7 +1406,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
     e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
-    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
+    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths, lineLinks: !links.opensApps } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
     const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
     return (surface === 'mobile' || surface === 'vscode') && rooted.copyButtonStyle === 'hover' ? { ...rooted, copyButtonStyle: 'inline' } : rooted
   }
@@ -1551,7 +1556,7 @@ export const register: Register = (on, options) => {
       await probe($, style, probes)
       return { text: rtlShowcaseText() }
     }
-    if (sub !== 'theme') return { text: helpText(PRESET_NAMES) }
+    if (sub !== 'theme') return { text: `${helpText(PRESET_NAMES)}${await orcaNote($).catch(() => '')}` }
     if (!name) return { text: currentTheme(picked) }
     if (!THEME_ARGS.includes(name)) return { text: `Unknown theme "${name}". Themes: ${PRESET_NAMES.join(', ')}, random` }
     return { text: await setTheme($, picked, name) }

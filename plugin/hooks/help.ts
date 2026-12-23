@@ -565,6 +565,11 @@ erDiagram
 `
 }
 
+export const ORCA_IMAGES_OFF = `
+> [!NOTE]
+> Orca can draw images here, but Claude Code started without them, so pictures and round pies draw as text. That happens when your shell has its own \`claude\` alias or function. Add \`export CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1\` to it, then start Claude Code again.
+`
+
 export const helpText = (themes: readonly string[]): string => `
 ## Commands
 

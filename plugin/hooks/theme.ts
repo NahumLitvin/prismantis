@@ -111,6 +111,7 @@ export type Style = {
   namedFileLinks: boolean
   fileLinks: string | null
   pathLinks: boolean
+  lineLinks?: boolean
   hyperlinks: boolean
   found?: ReadonlySet<string>
   diagramHints: boolean
