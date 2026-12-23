@@ -12,8 +12,8 @@
         "source": "git-subdir",
         "url": "https://github.com/NahumLitvin/prismantis.git",
         "path": "codex",
-        "ref": "v0.57.0",
-        "sha": "de4f32629959419ceb7d442c1d7c28ddba97f567"
+        "ref": "v0.58.0",
+        "sha": "332ea9b0502c6e0ccd64e9ab3b0f1e990d38b3d1"
       },
       "version": "0.58.0",
       "category": "appearance",
