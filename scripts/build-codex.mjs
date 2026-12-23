@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeOrca } from './orca.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'codex')
@@ -48,10 +49,12 @@ const TEXTMATE = {
 const EXTRA = { inlineCode: ['markup.inline.raw.string.markdown', 'markup.raw.inline.markdown'], heading: ['markup.heading'], strong: ['markup.bold'], emphasis: ['markup.italic'], quote: ['markup.quote'], bullet: ['markup.list'], link: ['markup.underline.link'] }
 
 const rule = (scopes, fg) => `\t\t<dict><key>scope</key><string>${scopes.join(', ')}</string><key>settings</key><dict><key>foreground</key><string>${fg}</string></dict></dict>`
+const tokenColors = t => [
+  ...Object.entries(cc.PRISM_COLORS).map(([prism, slot]) => ({ scope: TEXTMATE[prism], color: t[slot] })),
+  ...Object.entries(EXTRA).map(([slot, scope]) => ({ scope, color: t[slot] })),
+].filter(({ scope, color }) => scope && color)
 const tmTheme = (name, t) => {
-  const rules = []
-  for (const [prism, slot] of Object.entries(cc.PRISM_COLORS)) if (t[slot] && TEXTMATE[prism]) rules.push(rule(TEXTMATE[prism], t[slot]))
-  for (const [slot, scopes] of Object.entries(EXTRA)) if (t[slot]) rules.push(rule(scopes, t[slot]))
+  const rules = tokenColors(t).map(({ scope, color }) => rule(scope, color))
   const fg = t.codeText ? `<key>foreground</key><string>${t.codeText}</string>` : ''
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -271,3 +274,5 @@ writeFileSync(join(opencode, 'README.md'), [
   'This folder is generated from the Claude Code source by `npm --prefix scripts run build:codex`. Edit the source, not these files.',
   '',
 ].join('\n'))
+
+writeOrca({ root, manifest, presets: cc.PRESETS, backgrounds: cc.PRESET_BACKGROUNDS, tokenColors })

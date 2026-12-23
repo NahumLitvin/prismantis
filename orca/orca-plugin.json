@@ -1,0 +1,216 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "data",
+  "id": "prismantis",
+  "name": "Prismantis",
+  "version": "0.57.0",
+  "description": "19 matching themes for the app, chat, code and terminal: 13 dark and 6 light, from Catppuccin and Dracula to Tokyo Night. The same palettes the prismantis mod uses for Claude Code replies.",
+  "author": {
+    "name": "Nahum Litvin",
+    "url": "https://github.com/NahumLitvin"
+  },
+  "repository": "https://github.com/NahumLitvin/prismantis",
+  "homepage": "https://github.com/NahumLitvin/prismantis",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "id": "catppuccin-mocha",
+        "title": "Catppuccin Mocha",
+        "path": "themes/catppuccin-mocha.json"
+      },
+      {
+        "id": "catppuccin-latte",
+        "title": "Catppuccin Latte",
+        "path": "themes/catppuccin-latte.json"
+      },
+      {
+        "id": "dracula",
+        "title": "Dracula",
+        "path": "themes/dracula.json"
+      },
+      {
+        "id": "nord",
+        "title": "Nord",
+        "path": "themes/nord.json"
+      },
+      {
+        "id": "tokyo-night",
+        "title": "Tokyo Night",
+        "path": "themes/tokyo-night.json"
+      },
+      {
+        "id": "gruvbox-dark",
+        "title": "Gruvbox Dark",
+        "path": "themes/gruvbox-dark.json"
+      },
+      {
+        "id": "gruvbox-light",
+        "title": "Gruvbox Light",
+        "path": "themes/gruvbox-light.json"
+      },
+      {
+        "id": "rose-pine",
+        "title": "Rosé Pine",
+        "path": "themes/rose-pine.json"
+      },
+      {
+        "id": "rose-pine-dawn",
+        "title": "Rosé Pine Dawn",
+        "path": "themes/rose-pine-dawn.json"
+      },
+      {
+        "id": "everforest",
+        "title": "Everforest",
+        "path": "themes/everforest.json"
+      },
+      {
+        "id": "github-dark",
+        "title": "GitHub Dark",
+        "path": "themes/github-dark.json"
+      },
+      {
+        "id": "github-light",
+        "title": "GitHub Light",
+        "path": "themes/github-light.json"
+      },
+      {
+        "id": "one-dark",
+        "title": "One Dark",
+        "path": "themes/one-dark.json"
+      },
+      {
+        "id": "solarized-dark",
+        "title": "Solarized Dark",
+        "path": "themes/solarized-dark.json"
+      },
+      {
+        "id": "solarized-light",
+        "title": "Solarized Light",
+        "path": "themes/solarized-light.json"
+      },
+      {
+        "id": "neon",
+        "title": "Neon",
+        "path": "themes/neon.json"
+      },
+      {
+        "id": "kanagawa-wave",
+        "title": "Kanagawa Wave",
+        "path": "themes/kanagawa-wave.json"
+      },
+      {
+        "id": "morning-haze",
+        "title": "Morning Haze",
+        "path": "themes/morning-haze.json"
+      },
+      {
+        "id": "bailu-light",
+        "title": "Bailu Light",
+        "path": "themes/bailu-light.json"
+      }
+    ],
+    "terminalThemes": [
+      {
+        "id": "catppuccin-mocha",
+        "title": "Catppuccin Mocha",
+        "path": "terminal/catppuccin-mocha.json"
+      },
+      {
+        "id": "catppuccin-latte",
+        "title": "Catppuccin Latte",
+        "path": "terminal/catppuccin-latte.json"
+      },
+      {
+        "id": "dracula",
+        "title": "Dracula",
+        "path": "terminal/dracula.json"
+      },
+      {
+        "id": "nord",
+        "title": "Nord",
+        "path": "terminal/nord.json"
+      },
+      {
+        "id": "tokyo-night",
+        "title": "Tokyo Night",
+        "path": "terminal/tokyo-night.json"
+      },
+      {
+        "id": "gruvbox-dark",
+        "title": "Gruvbox Dark",
+        "path": "terminal/gruvbox-dark.json"
+      },
+      {
+        "id": "gruvbox-light",
+        "title": "Gruvbox Light",
+        "path": "terminal/gruvbox-light.json"
+      },
+      {
+        "id": "rose-pine",
+        "title": "Rosé Pine",
+        "path": "terminal/rose-pine.json"
+      },
+      {
+        "id": "rose-pine-dawn",
+        "title": "Rosé Pine Dawn",
+        "path": "terminal/rose-pine-dawn.json"
+      },
+      {
+        "id": "everforest",
+        "title": "Everforest",
+        "path": "terminal/everforest.json"
+      },
+      {
+        "id": "github-dark",
+        "title": "GitHub Dark",
+        "path": "terminal/github-dark.json"
+      },
+      {
+        "id": "github-light",
+        "title": "GitHub Light",
+        "path": "terminal/github-light.json"
+      },
+      {
+        "id": "one-dark",
+        "title": "One Dark",
+        "path": "terminal/one-dark.json"
+      },
+      {
+        "id": "solarized-dark",
+        "title": "Solarized Dark",
+        "path": "terminal/solarized-dark.json"
+      },
+      {
+        "id": "solarized-light",
+        "title": "Solarized Light",
+        "path": "terminal/solarized-light.json"
+      },
+      {
+        "id": "neon",
+        "title": "Neon",
+        "path": "terminal/neon.json"
+      },
+      {
+        "id": "kanagawa-wave",
+        "title": "Kanagawa Wave",
+        "path": "terminal/kanagawa-wave.json"
+      },
+      {
+        "id": "morning-haze",
+        "title": "Morning Haze",
+        "path": "terminal/morning-haze.json"
+      },
+      {
+        "id": "bailu-light",
+        "title": "Bailu Light",
+        "path": "terminal/bailu-light.json"
+      }
+    ]
+  }
+}
