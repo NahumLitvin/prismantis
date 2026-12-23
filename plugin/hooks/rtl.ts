@@ -2,7 +2,7 @@ import { DIRECTION, type Inline } from './markdown'
 
 type Dir = 'R' | 'L'
 export type Flow = { base: Dir; lines: Inline[][] }
-export type Shape = 'visual' | 'words' | 'logical' | 'mirror' | 'inverse' | 'engine'
+export type Shape = 'visual' | 'words' | 'pinned' | 'logical' | 'mirror' | 'inverse' | 'engine'
 
 export const TERMINALS = {
   warp: 'visual',
@@ -13,6 +13,7 @@ export const TERMINALS = {
   'windows-terminal': 'engine',
   'apple-terminal': 'inverse',
   kitty: 'words',
+  orca: 'pinned',
   iterm: 'mirror',
   gnome: 'logical',
   konsole: 'logical',
@@ -29,6 +30,7 @@ const LATIN = /[A-Za-zÀ-ɏ]/
 const MARK = /\p{M}/u
 const MIRROR: Record<string, string> = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<' }
 const DIGIT = /[0-9\u0660-\u0669\u06F0-\u06F9]/
+const ARABIC_POINT = /[٫٬]/
 const TERMINATOR = /[#%\u2030\u00B0$\u20AC\u00A3\u00A5\u20AA]/
 const COMMENT = /^(.*?)((?:^|\s)(?:#|\/\/)\s+)(.*)$/
 
@@ -104,7 +106,7 @@ const turn = <U extends Unit>(us: U[]): U[] => us.map(u => ({ ...u, ch: MIRROR[u
 
 const reorder = <U extends Unit>(all: U[], base: Dir): U[] => {
   const strong = all.map((u, i) => {
-    const own = classify(u.ch)
+    const own = ARABIC_POINT.test(u.ch) && DIGIT.test(all[i - 1]?.ch ?? '') && DIGIT.test(all[i + 1]?.ch ?? '') ? 'L' : classify(u.ch)
     if (own) return own
     if (u.fmt.leaf === 'code' || u.fmt.leaf === 'math' || u.fmt.leaf === 'path' || (u.fmt.leaf === 'link' && /^file:/i.test(u.fmt.href ?? ''))) return 'L'
     return byDigit(all, i) ? 'L' : null
@@ -133,9 +135,10 @@ const reorder = <U extends Unit>(all: U[], base: Dir): U[] => {
 }
 
 const LRM = '\u200E'
+const PIN = '\u034F'
 
 const bidiClass = (ch: string): string =>
-  ch === LRM ? 'L' : R.test(ch) ? 'R' : /[٠-٩]/.test(ch) ? 'AN' : /[0-9۰-۹]/.test(ch) ? 'EN' : /\p{L}/u.test(ch) ? 'L' : /[+-]/.test(ch) ? 'ES' : /[#$%°£€¥₪‰¢]/.test(ch) ? 'ET' : /[,.:/]/.test(ch) ? 'CS' : 'N'
+  ch === LRM ? 'L' : /[٠-٩٫٬]/.test(ch) ? 'AN' : R.test(ch) ? 'R' : /[0-9۰-۹]/.test(ch) ? 'EN' : /\p{L}/u.test(ch) ? 'L' : /[+-]/.test(ch) ? 'ES' : /[#$%°£€¥₪‰¢]/.test(ch) ? 'ET' : /[,.:/]/.test(ch) ? 'CS' : 'N'
 
 const levelsOf = (all: Unit[], base: Dir): number[] => {
   const t = all.map(u => bidiClass(u.ch))
@@ -215,8 +218,14 @@ const clusters = (text: string): string[] => units(text, { wrap: [], leaf: 'text
 
 const RUN = new RegExp(`(?:${R.source}|\\p{M})+`, 'gu')
 
+const LONE = /[،٫٬﴾﴿٠-٩۰-۹]/
+
+const PINNED_RUN = new RegExp(`${LONE.source}|${R.source}(?:(?!${LONE.source})${R.source}|\\p{M})*`, 'gu')
+
+const pinned = (text: string): string => text.replace(PINNED_RUN, run => clusters(run).reverse().join('') + PIN)
+
 const shapeText = (text: string, shape: Shape): string =>
-  !R.test(text) ? text : shape === 'words' ? text.replace(RUN, run => clusters(run).reverse().join('')) : shape === 'inverse' ? terminalBidi(units(text, { wrap: [], leaf: 'text' })).map(u => u.ch).join('') : text
+  shape === 'pinned' ? pinned(text) : !R.test(text) ? text : shape === 'words' ? text.replace(RUN, run => clusters(run).reverse().join('')) : shape === 'inverse' ? terminalBidi(units(text, { wrap: [], leaf: 'text' })).map(u => u.ch).join('') : text
 
 const shapeNodes = (nodes: Inline[], shape: Shape): Inline[] =>
   nodes.map(n => {
@@ -306,7 +315,7 @@ export const flow = (nodes: Inline[], columns: number, measure: (s: string) => n
     const built = rebuild(ordered(line, shape, base, lead))
     return lead ? [ROW_MARK, ...built] : built
   })
-  return { base, lines: shape === 'words' ? lines.map(line => shapeNodes(line, shape)) : lines }
+  return { base, lines: shape === 'words' || shape === 'pinned' ? lines.map(line => shapeNodes(line, shape)) : lines }
 }
 
 const visualText = (text: string, command = false): string => {
@@ -460,6 +469,20 @@ export const listMarker = (marker: string, shape: Shape): string => (shape === '
 export const holdEngine = (chars: string[]): Held => (chars.some(ch => R.test(ch)) ? hold(chars, engineLabel, [LRM, ' ']) : asIs(chars))
 
 export const holdVisual = (chars: string[]): Held => (chars.some(ch => R.test(ch)) ? hold(chars, visualLabel, [' ']) : asIs(chars))
+
+const holdPinned = (chars: string[], inks: readonly unknown[] = []): Held => {
+  const { cells, from } = holdVisual(chars)
+  const inWord = (at: number): boolean => R.test(cells[at] ?? '') && !LONE.test(cells[at]!)
+  const runs: number[][] = []
+  cells.forEach((_, at) => (inWord(at) && inWord(at - 1) && inks[from[at - 1]!] === inks[from[at]!] ? runs.at(-1)!.unshift(at) : runs.push([at])))
+  const pins = (run: number[]): boolean => R.test(cells[run[0]!]!) || LONE.test(cells[run[0]!]!)
+  return {
+    cells: runs.flatMap(run => [...run.map(at => cells[at]!), ...(pins(run) ? [PIN] : [])]),
+    from: runs.flatMap(run => (pins(run) ? [...run, run.at(-1)!] : run).map(at => from[at]!)),
+  }
+}
+
+export const labelHold = (shape: Shape): ((chars: string[], inks?: readonly unknown[]) => Held) | null => (shape === 'visual' ? holdVisual : shape === 'pinned' ? holdPinned : null)
 
 export const holdRow = (chars: string[]): Held => (chars.some(ch => R.test(ch)) ? holdText(chars) : asIs(chars))
 

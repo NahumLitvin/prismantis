@@ -44,9 +44,12 @@ const drawsWhereAsked = async ($: EngineInterface, origin: PromptOrigin, drawn: 
 
 const LATEX_HINT = 'This terminal typesets LaTeX math: a formula in $$…$$ on lines of its own, or in a ```math block, renders as an image (KaTeX syntax). Inline $…$ does not render, so write inline math as plain text or Unicode.'
 
+const runsInOrca = (program?: string | null, term?: string | null): boolean => program === 'Orca' && !/kitty|alacritty/.test(term ?? '')
+
 const detectTerminal = async ($: EngineInterface): Promise<Terminal | null> => {
   const program = await $.env.get('TERM_PROGRAM')
   const term = await $.env.get('TERM')
+  if (runsInOrca(program, term)) return 'orca'
   if ((await $.env.get('KITTY_WINDOW_ID')) || term === 'xterm-kitty') return 'kitty'
   if (program === 'Apple_Terminal') return 'apple-terminal'
   if (program === 'WarpTerminal') return 'warp'
@@ -365,7 +368,8 @@ type Typeset = Exclude<Formula, { error: true }> & { tex: string }
 type ImageSupport = boolean | 'fullscreen'
 
 const showsImages = async ($: EngineInterface): Promise<ImageSupport> => {
-  if (await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')) return true
+  const forced = await $.env.get('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')
+  if (forced && !/^(0|false|no|off)$/i.test(forced)) return true
   if (await $.env.get('TMUX')) return false
   const terminal = await detectTerminal($)
   if (terminal === 'iterm') return atLeast(await $.env.get('TERM_PROGRAM_VERSION'), 3, 5) && 'fullscreen'
@@ -568,7 +572,7 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
   return await $.env.get('WAYLAND_DISPLAY') || await $.env.get('DISPLAY') ? 'linux' : null
 }
 
-type LinkReach = { pictures: boolean; http: boolean; editor: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
+type LinkReach = { pictures: boolean; http: boolean; editor: boolean; opensApps: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
 type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; freshFiles?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
@@ -591,13 +595,16 @@ const fileRootOf = async ($: EngineInterface): Promise<string> => {
   return fileRoot(linuxTerminal ? undefined : distro)
 }
 
+const appLinks = ({ editor, opensApps }: LinkReach, isFullscreen?: boolean): Pick<Style, 'editorLinks' | 'obsidianLinks'> => ({ editorLinks: editor && (opensApps || isFullscreen === true), obsidianLinks: editor && opensApps && isFullscreen === false })
+
 const readLinkReach = async ($: EngineInterface, style: Style): Promise<LinkReach> => {
   const base = await $.session.version().then(v => v.base, () => undefined)
   const http = takesHttpLinks(base)
   if (http) await locate($, style)
   const files = http && !(await overSsh($).catch(() => true)) ? await fileRootOf($).catch(() => 'file://') : null
   const hyperlinks = drawsHyperlinks(await terminalEnv($).catch(() => ({})))
-  return { pictures: drawsToolPictures(base), http, editor: takesEditorLinks(base), marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
+  const opensApps = (await detectTerminal($).catch(() => null)) !== 'orca'
+  return { pictures: drawsToolPictures(base), http, editor: takesEditorLinks(base), opensApps, marks: takesClickableMarks(base), monoText: takesMonoText(base), files, paths: files !== null && hyperlinks, hyperlinks }
 }
 
 const linkReach = async ($: EngineInterface, probes: Probes, style: Style): Promise<LinkReach> => {
@@ -1394,7 +1401,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
     e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
-    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, editorLinks: links.editor, obsidianLinks: links.editor && viewport?.isFullscreen === false, fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
+    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
     const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
     return (surface === 'mobile' || surface === 'vscode') && rooted.copyButtonStyle === 'hover' ? { ...rooted, copyButtonStyle: 'inline' } : rooted
   }

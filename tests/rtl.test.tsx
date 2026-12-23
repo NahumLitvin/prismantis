@@ -5,7 +5,7 @@ import type { Inline } from '../hooks/markdown'
 import { DIRECTION, inlineText } from '../hooks/markdown'
 import { rtlShowcaseText } from '../hooks/help'
 import { PRESETS } from '../hooks/presets'
-import { ROW_MARK, ROW_MARK_TEXT, TERMINALS, WALL, commentTail, flow, holdEngine, holdRow, holdVisual, terminalLine } from '../hooks/rtl'
+import { ROW_MARK, ROW_MARK_TEXT, TERMINALS, WALL, commentTail, flow, holdEngine, holdRow, holdVisual, labelHold, terminalLine } from '../hooks/rtl'
 import { claudeAt, linksHttp } from './claude-version'
 
 const measure = (s: string) => [...s].length
@@ -332,6 +332,78 @@ test('auto in kitty puts words in visual order and leaves each word for kitty to
   expect(await ui.find({ type: 'Text', text: /^עולם שלום$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^\(eu-west-ו us-east\) אזורים בשני פרוסים$/ })).toBeDefined()
   expect((await ui.findAll({ type: 'Box' })).some(b => b.props.alignItems === 'flex-end')).toBe(true)
+  await ui.unmount()
+})
+
+const ORCA = { TERM_PROGRAM: 'Orca', TERM_PROGRAM_VERSION: '1.4.320', TERM: 'xterm-256color' }
+const ORCA_JOINS = /[\u0590-\u08FF](?:[^A-Za-z\u0080-\u009F\u00A1-\u058F\u0900-\uFFFF\u034F]*[\u0590-\u08FF])+/g
+const orcaDraws = (row: string) => row.replace(ORCA_JOINS, run => inlineText(terminalLine([{ kind: 'text', text: run }]))).replace(/\u034F/g, '')
+
+test('Orca, which turns a run of Hebrew around across its spaces, shows every line in reading order', async () => {
+  for (const text of ['שלום עולם', 'שלום חברים, כמו kubectl, מספרים וגם', 'פרוסים בשני אזורים (us-east ו-eu-west)', 'שרתים ו-100% פעילים', 'גרסה 2.14.0 עלתה ב-14:20 היום', 'مرحبا بكم في 2024', 'كلمة، بيت', '﴿كلمة﴾ بيت']) {
+    const line = inlineText(flow([{ kind: 'text', text }], 100, measure, 'pinned')!.lines[0]!)
+    expect(orcaDraws(line)).toBe(visual(text)!)
+  }
+  expect(orcaDraws('עולם שלום')).not.toBe(visual('שלום עולם'))
+  expect(inlineText(flow([{ kind: 'text', text: 'كلمة، بيت' }], 100, measure, 'pinned')!.lines[0]!)).toContain('،\u034F')
+})
+
+test('an Arabic decimal keeps its digits in order on every terminal that gets reordered text', async () => {
+  for (const sign of ['٫', '٬']) {
+    const nodes: Inline[] = [{ kind: 'text', text: `وزن ١٢${sign}٥ كيلو` }]
+    const line = (shape: 'visual' | 'words' | 'inverse' | 'pinned') => inlineText(flow(nodes, 100, measure, shape)!.lines[0]!).replace(/\u034F/g, '')
+    for (const shape of ['visual', 'words', 'inverse', 'pinned'] as const) expect(line(shape)).toContain(`١٢${sign}٥`)
+    expect(inlineText(flow(nodes, 100, measure, 'pinned')!.lines[0]!)).toContain([...`١٢${sign}٥`].map(ch => `${ch}\u034F`).join(''))
+  }
+})
+
+test('Orca, which breaks a word where its color changes, gets the parts of a two-color figure word in screen order', async () => {
+  const row = [...'הבשרת']
+  const drawn = labelHold('pinned')!(row, ['a', 'a', 'b', 'b', 'b'])
+  expect(drawn.cells.join('')).toBe('שרת\u034Fהב\u034F')
+  expect(drawn.from).toEqual([2, 3, 4, 4, 0, 1, 1])
+})
+
+test('Orca shows a Hebrew diagram or figure label in reading order and leaves art without Hebrew alone', async () => {
+  const row = [...'│ בקשה חדשה │ האם יש cache? │']
+  const drawn = labelHold('pinned')!(row)
+  expect(orcaDraws(drawn.cells.join(''))).toBe(holdVisual(row).cells.join(''))
+  expect(drawn.cells.map((ch, i) => ch === '\u034F' || ch === row[drawn.from[i]!]).every(Boolean)).toBe(true)
+  expect(labelHold('pinned')!([...'│ plain │']).cells.join('')).toBe('│ plain │')
+})
+
+test('auto in Orca lays Hebrew out from the right, also when Orca was started from kitty', async ($, on) => {
+  mock.env(on, { ...ORCA, KITTY_WINDOW_ID: '1' })
+  on('session.start', () => ({ cwd: '/tmp' }))
+  await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(mount('שלום עולם\n\n```bash\nls # רשימת קבצים\n```\n\n```mermaid\nflowchart LR\n  A[בקשה חדשה] --> B[תשובה]\n```'))
+  const drawn = (await ui.findAll({ type: 'Text' })).map(t => orcaDraws(t.text))
+  for (const text of ['שלום עולם', 'רשימת קבצים', 'בקשה חדשה']) expect(drawn.some(t => t.includes(visual(text)!))).toBe(true)
+  expect((await ui.findAll({ type: 'Box' })).some(b => b.props.alignItems === 'flex-end')).toBe(true)
+  await ui.unmount()
+})
+
+test('Alacritty started from Orca is still Alacritty', async ($, on) => {
+  mock.env(on, { ...ORCA, TERM: 'alacritty' })
+  on('session.start', () => ({ cwd: '/tmp' }))
+  await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(mount('שלום עולם'))
+  expect(await ui.find({ type: 'Text', text: /^םלוע םולש$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('kitty started from Orca is still kitty', async ($, on) => {
+  mock.env(on, { ...ORCA, TERM: 'xterm-kitty', KITTY_WINDOW_ID: '1' })
+  on('session.start', () => ({ cwd: '/tmp' }))
+  await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(mount('שלום עולם'))
+  expect(await ui.find({ type: 'Text', text: /^עולם שלום$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('rtl orca turns on its handling where the terminal is not named, as over SSH', { options: { rtl: 'orca' } }, async $ => {
+  const ui = await $.ui.mount(mount('שלום עולם'))
+  expect((await ui.findAll({ type: 'Text' })).some(t => orcaDraws(t.text) === visual('שלום עולם'))).toBe(true)
   await ui.unmount()
 })
 

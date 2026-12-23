@@ -68,6 +68,31 @@ test('iTerm2 outside fullscreen, where Claude Code draws no picture, keeps the l
   await fullscreen.unmount()
 })
 
+for (const value of ['0', 'false']) test(`Orca with its inline images off, CLAUDE_CODE_FORCE_TERMINAL_IMAGES=${value}, keeps the link and the text pie`, async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', KITTY_WINDOW_ID: '1', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: value })
+  files(on, { '/home/me/shot.png': PNG_160x80 })
+  const ui = await $.ui.mount(reply('![the screenshot](/home/me/shot.png)\n\n```mermaid\npie\n  "a" : 60\n  "b" : 40\n```'))
+  expect(await ui.find({ type: 'Image' })).toBeUndefined()
+  expect((await ui.findAll({ type: 'Text', text: /^the screenshot$/ })).map(n => n.props.color)).toContain(PRESETS['catppuccin-mocha'].link)
+  await ui.unmount()
+})
+
+test('CLAUDE_CODE_FORCE_TERMINAL_IMAGES=0 leaves kitty drawing pictures, as Claude Code does', async ($, on) => {
+  mock.env(on, { ...KITTY, CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '0' })
+  files(on, { '/home/me/shot.png': PNG_160x80 })
+  const ui = await $.ui.mount(reply('![the screenshot](/home/me/shot.png)'))
+  expect(await ui.find({ type: 'Image' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('Orca with its inline images on draws a local PNG', async ($, on) => {
+  mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' })
+  files(on, { '/home/me/shot.png': PNG_160x80 })
+  const ui = await $.ui.mount(reply('![the screenshot](/home/me/shot.png)'))
+  expect((await ui.find({ type: 'Image' }))?.props.alt).toBe('the screenshot')
+  await ui.unmount()
+})
+
 test('a PNG data URL draws without reading a file', async ($, on) => {
   mock.env(on, KITTY)
   const reads = files(on)

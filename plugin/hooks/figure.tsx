@@ -4,7 +4,7 @@ import type { Ink } from './clipboard'
 import { cells, graphemes, width } from './layout'
 import { artFace, heldLtr, mirrored, remember } from './render'
 import { DIRECTION, FIGURE_ROLES } from './markdown'
-import { asIs, hasRtl, holdEngine, holdText, holdVisual, led } from './rtl'
+import { asIs, hasRtl, holdEngine, holdText, labelHold, led } from './rtl'
 import type { Style, Theme } from './theme'
 
 type FigureRole = (typeof FIGURE_ROLES)[number]
@@ -195,10 +195,10 @@ const isBold = (style: Style, role: FigureRole | undefined): boolean => role ===
 const runInk = (style: Style, role: FigureRole | undefined): Ink => ({ color: runColor(style, role), ...(isBold(style, role) ? { bold: true } : {}), ...(role === 'dim' && !style.theme.codeComment ? { dim: true } : {}) })
 
 const heldRuns = (style: Style, runs: readonly FigureRun[]): FigureRun[] => {
-  const hold = !hasRtl(runs.map(run => run.text).join('')) ? null : mirrored(style) ? holdText : style.shape === 'engine' ? holdEngine : style.reorder && style.shape === 'visual' ? holdVisual : null
+  const hold = !hasRtl(runs.map(run => run.text).join('')) ? null : mirrored(style) ? holdText : style.shape === 'engine' ? holdEngine : style.reorder ? labelHold(style.shape) : null
   const chars = runs.flatMap(run => [...run.text])
   const roles = runs.flatMap(run => [...run.text].map(() => run.role))
-  const base = hold ? hold(chars) : asIs(chars)
+  const base = hold ? hold(chars, roles) : asIs(chars)
   const { cells, from } = mirrored(style) ? led(chars, base) : base
   const held: FigureRun[] = []
   cells.forEach((ch, p) => {
