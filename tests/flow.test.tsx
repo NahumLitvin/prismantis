@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { contrast } from '../hooks/render'
 import { flowPath } from '../hooks/flow'
-import { PRESETS, PRESET_NAMES } from '../hooks/presets'
+import { PRESET_NAMES } from '../hooks/presets'
 
 const STEPS = `flowchart TD
   subgraph A[Checks only]
@@ -63,10 +63,19 @@ for (const [why, source] of Object.entries({
   'a cross head': 'flowchart TD\nA --x B --> C',
   'a click line': 'flowchart TD\nA --> B --> C\nclick A "https://example.com"',
   'a slanted shape': 'flowchart TD\nA[/In/] --> B --> C',
+  'a labelled line with no head': 'flowchart TD\nA --> B -- on fail --- C --> D',
+  'a labelled thick line with no head': 'flowchart TD\nA == x === B == y ==> C --> D',
+  'a labelled dotted line with no head': 'flowchart TD\nA -. x .- B -. y .-> C --> D',
+  'a labelled cross head': 'flowchart TD\nA -- x --x B -- y --> C --> D',
+  'a step after a class line': 'flowchart TD\nA --> B --> C\nclass A hot; C --> D',
   'an open group': 'flowchart TD\nsubgraph X\nA --> B --> C',
   'another diagram': 'sequenceDiagram\nA->>B: hi',
 })) test(`a flowchart with ${why} is no straight flow`, async () => {
   expect(flowPath(source)).toBeNull()
+})
+
+test('only a number with a full stop is a step number, and backticks go only inside quotes', async () => {
+  expect(steps('flowchart TD\nA[404: not found] --> B["2) go"] --> C[`npm ci`] --> D["`text`"] --> E[12. Stop]')).toEqual([[undefined, '404: not found', '2) go', '`npm ci`', 'text', '12|Stop']])
 })
 
 test('a long run of one character reads in linear-ish time', async () => {
@@ -115,12 +124,26 @@ test('entities and tags in a step read as text', { options: { flowStyle: 'cards'
   await ui.unmount()
 })
 
-for (const theme of PRESET_NAMES) test(`cards stay readable in ${theme}`, { options: { theme, flowStyle: 'cards' } }, async $ => {
+for (const flowStyle of ['cards', 'outline'] as const) for (const theme of PRESET_NAMES) test(`${flowStyle} stay readable in ${theme}`, { options: { theme, flowStyle } }, async $ => {
+  const ui = await $.ui.mount(reply(STEPS.replace('S3 --> S4', 'S3 -->|then| S4')))
+  const boxes = await ui.findAll({ type: 'Box' })
+  const hex = (color: unknown) => (/^#[0-9a-f]{6}$/i.test(String(color)) ? [String(color)] : [])
+  const [ground] = boxes.flatMap(b => hex(b.props.backgroundColor))
+  const fill = boxes.filter(b => b.props.paddingY === 0.3 && b.props.paddingX === 1).flatMap(b => hex(b.props.backgroundColor))[0] ?? ground
+  const ratios = async (texts: RegExp[], on: string | undefined) => {
+    const inks = (await Promise.all(texts.map(text => ui.find({ type: 'Text', text })))).flatMap(t => hex(t?.props.color))
+    return on ? inks.map(ink => contrast(ink, on)) : []
+  }
+  const all = [...(await ratios([/^Checks only$/, /^Read the files$/, /^1$/, /^ nothing changes$/], fill)), ...(await ratios([/^↓ then$/, /^Next: recheck$/], ground))]
+  expect(all.length).toBe(theme === 'mono' ? 0 : 6)
+  expect(Math.min(9, ...all)).toBeGreaterThanOrEqual(4.5)
+  await ui.unmount()
+})
+
+for (const linkColor of ['blue', 'rgb(30,30,60)', 'ansi256(114)', '#abc']) test(`every card has a tint with linkColor ${linkColor}`, { options: { linkColor, flowStyle: 'cards' } }, async $ => {
   const ui = await $.ui.mount(reply(STEPS))
-  const fills = (await ui.findAll({ type: 'Box' })).map(b => b.props.backgroundColor).filter((c): c is string => /^#[0-9a-f]{6}$/i.test(String(c)))
-  const inks = (await Promise.all([/^Checks only$/, /^Read the files$/, /^1$/, /^ nothing changes$/].map(text => ui.find({ type: 'Text', text })))).map(t => t?.props.color).filter((c): c is string => typeof c === 'string')
-  const panel = fills.at(theme === 'mono' ? 0 : 1)
-  if (PRESETS[theme].link) expect(Math.min(...inks.map(ink => contrast(ink, panel!)))).toBeGreaterThanOrEqual(4)
+  const panels = (await ui.findAll({ type: 'Box' })).filter(b => b.props.paddingY === 0.3 && b.props.paddingX === 1)
+  expect(panels.map(p => /^#[0-9a-f]{6}$/i.test(String(p.props.backgroundColor)))).toEqual([true, true])
   await ui.unmount()
 })
 

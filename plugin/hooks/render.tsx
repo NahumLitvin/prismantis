@@ -4609,7 +4609,7 @@ const replyLook = (style: Style): ReplyLook => {
   return look === 'solid' && replyFill(style.theme, style.background) === undefined ? 'framed' : look
 }
 
-const fillOf = (style: Style): string | undefined => {
+export const fillOf = (style: Style): string | undefined => {
   const look = replyLook(style)
   return look === 'framed' || look === 'off' ? undefined : replyFill(style.theme, style.background)
 }

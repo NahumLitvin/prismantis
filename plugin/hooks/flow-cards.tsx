@@ -1,39 +1,40 @@
 import type { ElementTable, RenderElement } from 'claude-code'
 
-import { held } from './desktop'
 import type { FlowLink, FlowPanel, FlowPath, FlowStep } from './flow'
-import { tint } from './render'
+import { ratexColor } from './latex'
+import { fillOf, onTint, tint } from './render'
 import { hasRtl, opensLatin } from './rtl'
 import type { Style, Theme } from './theme'
 
 const FILL_SHARE = 0.12
 const LINE_SHARE = 0.22
 const EDGE_SHARE = 0.55
-const TEXT_FLOOR = 4.5
 const HAIRLINE = 0.06
 const ROW_GAP = 0.3
 const DIGIT = 1.2
-
 const PANEL_PAD = 0.3
 
 type Look = { rtl: boolean; digits: number; fill?: string; edge?: string; line?: string; title?: string; text?: string; detail?: string }
 
-const HEX = /^#[0-9a-f]{6}$/i
+const groundOf = (style: Style): string | undefined => fillOf(style) ?? style.background
+
+const solid = (color: string): string => ratexColor(color, true).replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')
 
 const readable = (color: string | undefined, ground: string | undefined): string | undefined =>
-  color && ground && HEX.test(color) && HEX.test(ground) ? held(color, ground, TEXT_FLOOR) : color
+  color && ground ? onTint(solid(color), ground) : color
 
 const lookOf = (style: Style, hue: string | undefined, steps: readonly FlowStep[], rtl: boolean): Look => {
   const t: Theme = style.theme
-  const base = style.background
-  const fill = style.flowStyle === 'cards' ? tint(base, hue, FILL_SHARE) : undefined
+  const base = groundOf(style)
+  const mixed = hue && solid(hue)
+  const fill = style.flowStyle === 'cards' ? tint(base, mixed, FILL_SHARE) : undefined
   const ground = fill ?? base
   return {
     rtl,
     digits: Math.max(0, ...steps.map(s => s.number?.length ?? 0)),
     ...(fill ? { fill } : {}),
-    edge: tint(base, hue, EDGE_SHARE) ?? hue ?? t.rule,
-    line: tint(ground, hue ?? t.rule, LINE_SHARE) ?? t.rule,
+    edge: tint(base, mixed, EDGE_SHARE) ?? hue ?? t.rule,
+    line: tint(ground, mixed ?? t.rule, LINE_SHARE) ?? t.rule,
     title: readable(hue, ground),
     text: readable(t.diagramText, ground),
     detail: readable(t.codeComment, ground),
@@ -73,7 +74,7 @@ const panel = (el: ElementTable, style: Style, { title, steps, links }: FlowPane
 }
 
 const lone = ({ Box, Text }: ElementTable, style: Style, { number, text, detail }: FlowStep, key: string): RenderElement => (
-  <Box key={key} flexDirection="row" justifyContent="center"><Text color={readable(style.theme.diagramText, style.background)}>{[number && `${number}.`, text, detail].filter(Boolean).join(' ')}</Text></Box>
+  <Box key={key} flexDirection="row" justifyContent="center"><Text color={readable(style.theme.diagramText, groundOf(style))}>{[number && `${number}.`, text, detail].filter(Boolean).join(' ')}</Text></Box>
 )
 
 const runsRtl = ({ panels }: FlowPath): boolean => {
@@ -92,7 +93,7 @@ export const flowCards = (el: ElementTable, style: Style, path: FlowPath, palett
   }
   return (
     <Box key={key} flexDirection="column" width="100%">
-      {path.panels.flatMap((p, i) => [...(i ? [arrow(el, path.links[i - 1]!, style.theme.accent, `a${i}`)] : []), draw(p, i)])}
+      {path.panels.flatMap((p, i) => [...(i ? [arrow(el, path.links[i - 1]!, readable(style.theme.accent, groundOf(style)), `a${i}`)] : []), draw(p, i)])}
     </Box>
   )
 }

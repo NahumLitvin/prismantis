@@ -37,14 +37,14 @@ Diagrams too wide for the window, or over 80 lines, stay as code. `mermaidAscii`
 
 ### Flowcharts as cards in the desktop app
 
-`flowStyle` picks how a flowchart that runs in one straight line, step after step, draws in the Claude Code desktop app. Each `subgraph` becomes a panel with its title, each node a row, and a leading `1.` lines up in a column of its own. Text after a `<br>` draws dimmer:
+`flowStyle` picks how a flowchart of three or more steps in one straight line draws in the Claude Code desktop app. Each `subgraph` becomes a panel with its title and each node in it a row. A leading `1.` lines up in a column of its own, and text after a `<br>` draws dimmer. A single step outside the groups draws as a centered line, and a flow with no `subgraph` as one panel:
 
 | `boxes` (default) | `cards` | `outline` |
 |---|---|---|
-| boxes and arrows in text, as in the terminal | a tinted panel per group | the same panels with a border and no tint |
+| boxes and arrows in text, as in the terminal | a tinted panel per group, with no tint in `mono` | the same panels with a border and no tint |
 | ![boxes](flows/boxes.png) | ![cards](flows/cards.png) | ![outline](flows/outline.png) |
 
-The rows are real text, so you can select them, and they wrap to the window, so a flow too wide for boxes still draws. The `⧉ source` and `⧉ art` buttons copy the same things as before. A flowchart that branches, joins, loops or uses syntax the panels have no place for keeps its boxes, and so does one Claude is still writing. The terminal and VS Code always draw boxes.
+The rows are real text, so you can select them, and they wrap to the window, so a flow too wide for boxes still draws. The `⧉ source` and `⧉ art` buttons copy the same things as before. Bold, italic and other text tags draw plain. A flowchart that branches, joins, loops or uses syntax the panels have no place for keeps its boxes, and so does one Claude is still writing. The terminal and VS Code always draw boxes.
 
 ### Open a diagram in the browser
 

@@ -12,7 +12,7 @@ const SHAPES = [['([', '])'], ['[[', ']]'], ['[(', ')]'], ['((', '))'], ['{{', '
 const CLASS = /:::[\w-]+/y
 const ARROW = /\s*(--+>|==+>|-\.+->)\s*(?:\|([^|]*)\|\s*)?/y
 const LABELED_ARROW = /\s*(--|==|-\.)(?![ox]\s)\s*("[^"]*"\s*|[^\s"|<>=.-][^"|<>]*?)(?:--+>|==+>|\.+->)\s*/y
-const IGNORED = /^(?:%%|(?:style|classDef|class|linkStyle)\s|direction\s+(?:TB|TD|BT|LR|RL)$)/
+const IGNORED = /^(?:(?:style|classDef|class|linkStyle)\s[^;]*$|direction\s+(?:TB|TD|BT|LR|RL)$)/
 const HEADER = /^(?:flowchart|graph)(?:[ \t]+(?:TB|TD|BT|LR|RL))?;?$/
 
 const GAP_BEFORE_TITLE = / +(?=\[)/y
@@ -26,7 +26,7 @@ const take = (c: Cursor, pattern: RegExp): RegExpExecArray | null => {
   return m
 }
 
-const unquoted = (text: string): string => text.trim().replace(/^"([^]*)"$/, '$1').replace(/^`([^]*)`$/, '$1').trim()
+const unquoted = (text: string): string => text.trim().replace(/^"(`?)([^]*)\1"$/, '$2').trim()
 
 const takeLabel = (c: Cursor): string | null | undefined => {
   const shape = SHAPES.find(([open]) => c.text.startsWith(open, c.at))
@@ -55,6 +55,7 @@ const takeNode = (c: Cursor, g: Graph, home: string | undefined): string | null 
 
 const takeArrow = (c: Cursor): FlowLink | null => {
   const m = take(c, ARROW) ?? take(c, LABELED_ARROW)
+  if (m?.[2] && !m[2].startsWith('"') && /--|==|-\.|\.-/.test(m[2])) return null
   return m && { label: unquoted(m[2] ?? ''), dotted: m[1]!.startsWith('-.') }
 }
 
@@ -83,24 +84,27 @@ const readGroup = (text: string, g: Graph): string | null => {
   return name
 }
 
-const readGraph = (source: string): Graph | null => {
-  const lines = source.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('%%'))
-  if (!HEADER.test(lines[0] ?? '')) return null
-  const g: Graph = { labels: new Map(), homes: new Map(), groups: new Map(), edges: [] }
-  let home: string | undefined
-  for (const raw of lines.slice(1)) {
-    const line = raw.replace(/;$/, '').trimEnd()
-    const group = /^subgraph(?:\s+(.*))?$/.exec(line)
-    if (group) {
-      const name = home === undefined ? readGroup(group[1] ?? '', g) : null
-      if (name === null) return null
-      home = name
-    } else if (line === 'end') {
-      if (home === undefined) return null
-      home = undefined
-    } else if (!IGNORED.test(line) && !readStatement(line, g, home)) return null
+type Reading = { g: Graph; home?: string }
+
+const readLine = (line: string, at: Reading): boolean => {
+  const group = /^subgraph(?:\s+(.*))?$/.exec(line)
+  if (group) {
+    const name = at.home === undefined ? readGroup(group[1] ?? '', at.g) : null
+    at.home = name ?? undefined
+    return name !== null
   }
-  return home === undefined ? g : null
+  if (line === 'end') {
+    const open = at.home !== undefined
+    at.home = undefined
+    return open
+  }
+  return IGNORED.test(line) || readStatement(line, at.g, at.home)
+}
+
+const readGraph = (source: string): Graph | null => {
+  const [header = '', ...lines] = source.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('%%'))
+  const at: Reading = { g: { labels: new Map(), homes: new Map(), groups: new Map(), edges: [] } }
+  return HEADER.test(header) && lines.every(l => readLine(l.replace(/;$/, '').trimEnd(), at)) && at.home === undefined ? at.g : null
 }
 
 const walk = (nodes: readonly string[], edges: readonly Edge[]): { order: string[]; links: FlowLink[] } | null => {
@@ -135,7 +139,7 @@ const lineOf = (label: string, read: Read): string => partsOf(label, read).join(
 
 const stepOf = (label: string, read: Read): FlowStep => {
   const [first = '', ...rest] = partsOf(label, read)
-  const numbered = /^(\d{1,3})[.):]\s+(\S.*)$/.exec(first)
+  const numbered = /^(\d{1,3})\.\s+(\S.*)$/.exec(first)
   return { ...(numbered ? { number: numbered[1]! } : {}), text: numbered?.[2] ?? first, detail: rest.join(' ') }
 }
 
