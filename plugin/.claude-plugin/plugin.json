@@ -655,6 +655,13 @@
       "default": "round",
       "options": ["round", "bars"]
     },
+    "flowStyle": {
+      "type": "string",
+      "title": "Flowchart style in the desktop app",
+      "description": "How a mermaid flowchart of three or more steps in one straight line draws in the Claude Code desktop app. boxes: boxes and arrows in text, as in the terminal. cards: one tinted panel per subgraph with its title and a row per step. outline: the same panels with a border and no tint. A flowchart that branches, joins or loops keeps its boxes, and so do the terminal and VS Code.",
+      "default": "boxes",
+      "options": ["boxes", "cards", "outline"]
+    },
     "imageSize": {
       "type": "string",
       "title": "Image size",

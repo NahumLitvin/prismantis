@@ -4,7 +4,7 @@
 
 ## Guided setup
 
-Run `/prismantis setup` to pick a theme and the five styles that change every session (prompts, replies, tables, code blocks and tool output) from drawn samples, and `/prismantis demo` for a tour of the main features. `/prismantis setup more` goes on through the other 19 styles, from diffs and headings to tables of test results. In a terminal, setup opens a pane: the arrows or Tab move through the styles of a step with a preview of the one in focus, Enter saves it and shows the next step. Where the session has no terminal, as in the desktop app, it walks the same steps in the transcript.
+Run `/prismantis setup` to pick a theme and the five styles that change every session (prompts, replies, tables, code blocks and tool output) from drawn samples, and `/prismantis demo` for a tour of the main features. `/prismantis setup more` goes on through the other styles, from diffs and headings to tables of test results. In a terminal, setup opens a pane: the arrows or Tab move through the styles of a step with a preview of the one in focus, Enter saves it and shows the next step. Where the session has no terminal, as in the desktop app, it walks the same steps in the transcript.
 
 ## Configure
 
@@ -89,6 +89,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `codeStyle` | `plain` (no frame), `framed` (a rounded box), `filled` (a background, or the box in a theme with no colors), `card` (a rounded box on a background) | `plain` |
 | `planStyle` | `off` (Claude Code's own plain plan), `bare` (an approved plan drawn like a reply, with a `copy plan` button), `card` (the same in a rounded frame); see [Plans](tool-output.md#plans) | `off` |
 | `pieStyle` | `round` (a circle with a legend), `bars` (one bar per slice) | `round` |
+| `flowStyle` | `boxes` (boxes and arrows in text), `cards` (a tinted panel per group with a row per step), `outline` (the panels with no tint); how a flowchart of three or more steps in one straight line draws in the desktop app, see [Flowcharts as cards](diagrams.md#flowcharts-as-cards-in-the-desktop-app) | `boxes` |
 | `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty, Ghostty, Orca and iTerm2 3.5 or later in fullscreen, never wider than the terminal | `small` |
 | `latex` | `true`, `false` | `false` |
 | `slackTeams` | `host=id` pairs separated by commas, such as `acme.slack.com=T0123456789` or `acme.enterprise.slack.com=E0123456789`; a click on a message link to one of these hosts opens the Slack app, see [Links](appearance.md) | empty |

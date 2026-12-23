@@ -1769,7 +1769,7 @@ const renderList = (el: ElementTable, style: Style, block: Extract<Block, { kind
 
 export type CopyButton = (text: string | (() => string), key: string, label?: string, rich?: (() => string) | 'png' | 'open', hues?: () => Hues) => RenderElement | null
 export type Hues = Ink[][]
-export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string; open?: () => string; scales?: boolean }>
+export type Drawn = Map<number, { element?: RenderElement; art?: string; hues?: () => Hues; note?: string; open?: () => string; scales?: boolean; fills?: boolean }>
 export type FoldLook = { label?: string; face?: (folded: boolean) => RenderElement }
 export type Fold = (id: string, hidden: number, key: string, look?: FoldLook) => { folded: boolean; element: RenderElement; faced: boolean; around?: (rows: RenderElement, hover: TextHoverProps) => RenderElement } | null
 export type Tip = (note: number) => (() => void) | undefined
@@ -1894,7 +1894,11 @@ const copyAbove = (el: ElementTable, style: Style, b: number, element: RenderEle
   )
 }
 
-const markedRow = (el: ElementTable, key: string, element: RenderElement, float: Float, start: boolean) => {
+const standsBeside = (block: Block | undefined, drawn: ReturnType<Drawn['get']>): boolean => block?.kind === 'table' || (drawn?.art !== undefined && !drawn.fills)
+
+const takesRow = (block: Block, drawn: ReturnType<Drawn['get']>, rtl: boolean, rtlTable: boolean): boolean => !!drawn?.fills || (rtl && (block.kind === 'list' || rtlTable))
+
+const markedRow = (el: ElementTable, key: string, element: RenderElement, float: Float, start: boolean, fills = false) => {
   const { Box } = el
   const fits = shrinksToFit(element)
   const row = (
@@ -1905,7 +1909,7 @@ const markedRow = (el: ElementTable, key: string, element: RenderElement, float:
     </Box>
   )
   if (fits) return lane(el, key, row, start)
-  return <Box key={key} flexDirection="column" {...(start ? { alignItems: 'flex-end' as const } : { alignSelf: 'flex-start' as const })}>{row}</Box>
+  return <Box key={key} flexDirection="column" {...(start ? { alignItems: 'flex-end' as const } : fills ? {} : { alignSelf: 'flex-start' as const })}>{row}</Box>
 }
 
 type CodeBlock = Extract<Block, { kind: 'code' }>
@@ -2051,7 +2055,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
     if (hover) {
       const wide = rtl && (block.kind === 'list' || block.kind === 'quote' || block.kind === 'alert' || rtlTables[b])
       const start = !!wide && (!!rtlTables[b] || leadSide(style, block, room(b)) === 'R')
-      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png, open]), opensWithCopy(block), start), start)
+      return markedRow(el, `c${b}`, element, floating(fitted([first, second, html, png, open]), opensWithCopy(block), start), start, !!drawn.get(b)?.fills)
     }
     const button = second ? (
       <el.Box key={`copies${b}`} flexDirection="row" flexWrap="wrap" columnGap={1}>
@@ -2067,10 +2071,10 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         {element}
         {opensWithCopy(block) ? <Box alignSelf="flex-end">{button}</Box> : button}
       </Box>
-    ) : copyAbove(el, style, b, element, button, { mirror, wide: rtl && (block.kind === 'list' || rtlTables[b]!), rtlTable: rtlTables[b]! })
+    ) : copyAbove(el, style, b, element, button, { mirror, wide: takesRow(block, drawn.get(b), rtl, rtlTables[b]!), rtlTable: rtlTables[b]! })
   })
   const cut = budgetCut(copied)
-  const isFigure = (b: number) => b < cut && (blocks[b]?.kind === 'table' || drawn.get(b)?.art !== undefined)
+  const isFigure = (b: number) => b < cut && standsBeside(blocks[b], drawn.get(b))
   const out: RenderElement[] = []
   for (let b = 0; b < cut; b++) {
     if (!isFigure(b) || !isFigure(b + 1)) {
@@ -4607,7 +4611,7 @@ const replyLook = (style: Style): ReplyLook => {
   return look === 'solid' && replyFill(style.theme, style.background) === undefined ? 'framed' : look
 }
 
-const fillOf = (style: Style): string | undefined => {
+export const fillOf = (style: Style): string | undefined => {
   const look = replyLook(style)
   return look === 'framed' || look === 'off' ? undefined : replyFill(style.theme, style.background)
 }

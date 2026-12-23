@@ -41,7 +41,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | \`/prismantis\` | This screen |
 | \`/prismantis theme <name>\` | Switch theme on the spot (\`/prismantis <name>\` works too), \`random\` for a new dark one now and each time the mod loads |
 | \`/prismantis copy\` | Copy the last reply, or \`copy code\` for its last code block |
-| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors and flowcharts, plans and Code Mode scripts |
 | \`/config\` | Edit any option |
 
 > [!NOTE]
@@ -440,6 +440,19 @@ quadrantChart
     Localisation: [0.75, 0.4]
 \`\`\`
 
+Steps in a straight line, grouped by \`subgraph\`. In the Claude Code desktop app, set \`flowStyle\` to \`cards\` in \`/config\` and each group draws as a tinted panel with a row per step, or to \`outline\` for the panels with no tint:
+
+\`\`\`mermaid
+flowchart TD
+    subgraph Build
+        A[1. Run the tests] --> B[2. Build the zip]
+    end
+    subgraph Ship
+        C[3. Tag the release] --> D[4. Post the notes]
+    end
+    B --> C
+\`\`\`
+
 A mind map grows from its root to the right, one color per branch:
 
 \`\`\`mermaid
@@ -530,6 +543,7 @@ export const opencodeShowcase = (themes: readonly string[]): string => {
     .replace(/A diagram wider than the terminal[^]*?```\n\n/, '')
     .replace(/<\/?[bius]>/g, '')
     .replace(/, as a smooth picture in kitty and Ghostty\. Set `pieStyle`[^:]*:/, ':')
+    .replace(/(grouped by `subgraph`)\. In the Claude Code desktop app[^:]*:/, '$1:')
     .replace(new RegExp(`\`\`\`mermaid\\n(?=(?:${OPENCODE_CHARTS.join('|')})\\b)`, 'g'), '```chart\n')
   return `
 # prismantis in OpenCode
@@ -577,7 +591,7 @@ export const helpText = (themes: readonly string[]): string => `
 |---------|------|
 | \`/prismantis theme <name>\` | Switch theme on the spot (\`/prismantis <name>\` works too), \`random\` for a new dark one now and each time the mod loads |
 | \`/prismantis copy\` | Copy the last reply, or \`copy code\` for its last code block |
-| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| \`/prismantis setup\` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; \`/prismantis setup more\` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors and flowcharts, plans and Code Mode scripts |
 | \`/prismantis demo\` | Full showcase, every element and diagram, plus a section in your language (Korean so far, or \`demo ko\`) |
 | \`/prismantis demo-rtl\` | Hebrew right-to-left showcase |
 
@@ -587,7 +601,7 @@ export const helpText = (themes: readonly string[]): string => `
 - Light: ${themes.filter(t => /latte|light|dawn/.test(t)).join(', ')}
 - Plain: mono, no color, only bold and dim
 - Light and dark: set \`themeLight\` and it draws while macOS is in light mode, \`theme\` in dark mode
-- Desktop app: set \`desktopColors\` to \`match\` and the Code tab takes the theme too (Claude Code 2.1.324+); \`backdrop\` (\`still\`, \`grid\`, \`glow\`) draws behind the conversation
+- Desktop app: set \`desktopColors\` to \`match\` and the Code tab takes the theme too (Claude Code 2.1.324+); \`backdrop\` (\`still\`, \`grid\`, \`glow\`) draws behind the conversation; \`flowStyle\` (\`cards\`, \`outline\`) draws straight flowcharts as panels
 
 Docs and issues: https://github.com/NahumLitvin/prismantis
 
@@ -699,7 +713,7 @@ flowchart LR
 
 export const languageShowcase = (lang: string): string => (/^ko/i.test(lang) ? KOREAN_SHOWCASE : '')
 
-export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'promptTextAlign' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'clockPosition' | 'toolStyle' | 'toolOutput' | 'thinkingStyle' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'desktopColors' | 'backdrop' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
+export type SetupStep = { name: string; key: 'theme' | 'tableStyle' | 'tableLayout' | 'statusMatrix' | 'testMatrix' | 'benchTable' | 'schemaTable' | 'compareTable' | 'apiTable' | 'kvTable' | 'groupTable' | 'heatTable' | 'treeTable' | 'pivotTable' | 'taskStyle' | 'listMarker' | 'proseStyle' | 'headingStyle' | 'copyButtonStyle' | 'promptStyle' | 'promptAlign' | 'promptWidth' | 'promptTextAlign' | 'replyStyle' | 'bubbleLabels' | 'clock' | 'clockPosition' | 'toolStyle' | 'toolOutput' | 'thinkingStyle' | 'diffStyle' | 'shellEdits' | 'codeStyle' | 'planStyle' | 'pieStyle' | 'flowStyle' | 'desktopColors' | 'backdrop' | 'scriptStyle'; title: string; note: string; options: readonly string[]; sample: string }
 
 export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'theme', key: 'theme', title: 'Theme', note: 'Each theme draws the same line. `random` picks a new dark one each time the mod loads.', options: themes, sample: '**Bold**, `inline code`, 250ms and ~/src/app.ts.' },
@@ -735,6 +749,7 @@ export const setupSteps = (themes: readonly string[]): SetupStep[] => [
   { name: 'pivot-table', key: 'pivotTable', title: 'Pivot', note: 'How a table of metrics and periods draws. `off` keeps tables as written. `transpose` swaps its rows and columns: a first column of metric labels beside a header of period labels, with at least 60% numbers and fewer rows than periods, draws with the periods as rows and the metrics as columns. It adds no totals and no averages, so a table copied as markdown keeps exactly what was written.', options: ['transpose', 'off'], sample: '| Metric | Q1 | Q2 | Q3 | Q4 |\n|:-------|----:|----:|----:|----:|\n| Revenue | 120 | 148 | 162 | 190 |\n| Cost | 80 | 96 | 101 | 118 |\n| Margin | 40 | 52 | 61 | 72 |' },
   { name: 'desktop', key: 'desktopColors', title: 'Desktop app colors', note: 'Whether the Claude Code desktop app (Code tab) takes the theme too: its background, text, borders and accent. `match` paints it in the theme you picked, in light mode for a light theme, and needs Claude Code 2.1.324 or later. `off` leaves the app as it is, and going back to it restores the app\'s own look. The terminal and VS Code keep their colors either way.', options: ['match', 'off'], sample: '**Bold**, `inline code` and a [link](https://example.com).' },
   { name: 'backdrop', key: 'backdrop', title: 'Desktop app backdrop', note: 'What the Claude Code desktop and mobile apps draw behind the conversation, in the theme you picked. `off` leaves the app as it is. `still` is a gradient from the theme\'s background toward its accent. `grid` is a faint grid that moves slowly, `glow` two soft lights that drift. Motion stops under Reduce Motion. Needs Claude Code 2.1.325 or later. The terminal and VS Code draw none.', options: ['glow', 'grid', 'still', 'off'], sample: '**Bold**, `inline code` and a [link](https://example.com).' },
+  { name: 'flows', key: 'flowStyle', title: 'Desktop app flowcharts', note: 'How a mermaid flowchart of three or more steps in one straight line draws in the Claude Code desktop app. `boxes` draws boxes and arrows in text, as in the terminal. `cards` draws one tinted panel per subgraph, with its title and a row per step. `outline` draws the same panels with a border and no tint. A flowchart that branches, joins or loops keeps its boxes, and so do the terminal and VS Code, so the samples differ only in the desktop app.', options: ['cards', 'outline', 'boxes'], sample: '```mermaid\nflowchart TD\n  subgraph Build\n    A[1. Run the tests] --> B[2. Build the zip]\n  end\n  subgraph Ship\n    C[3. Tag it]\n  end\n  B --> C\n```' },
   { name: 'plans', key: 'planStyle', title: 'Plans', note: 'How a plan you approve in plan mode draws in the transcript. `off` keeps Claude Code\'s own plain text. `bare` draws it like a reply under Claude Code\'s header and saved-path line, with tables, code and diagrams, and a `copy plan` button for the whole markdown. `card` draws the same in a rounded frame, so a plan stands apart from replies. The approval dialog keeps Claude Code\'s look.', options: ['off', 'bare', 'card'], sample: '````plan\n## Plan: retry failed uploads\n\n| File | Change |\n|:-----|:-------|\n| src/upload.ts | retry 3 times |\n\n```ts\nconst retries = 3\n```\n````' },
   { name: 'scripts', key: 'scriptStyle', title: 'Code Mode scripts', note: 'How a Code Mode script draws above the tool calls it makes. `frame` puts it in a rounded box with `Code · N lines` in the top border and the copy button at the top right. `rail` draws a colored `▌` before every line on a background. `bar` heads it with a filled strip that says whether it is running, done or failed. `chip` folds it to one line with its first line of code, which opens on a click. Needs `toolRows` on.', options: ['frame', 'rail', 'bar', 'chip'], sample: '' },
   { name: 'shell-edits', key: 'shellEdits', title: 'Shell command edits', note: 'How the files a shell command changed (`sed -i`, a script, `git merge`) draw under its row. `list` draws one line per file, like Claude Code\'s own summary of a big change: `Updated <path> +N −M`, `Created`, `Deleted` or `Renamed`, then up to 3 more changed paths. `diffs` draws a diff card per file, as an edit draws. Needs `toolRows` on.', options: ['list', 'diffs'], sample: '' },
