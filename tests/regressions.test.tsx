@@ -423,7 +423,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(blocks.some(b => b.kind === 'paragraph' && b.inline.some(n => n.kind === 'number' && n.text === '2026-12-07'))).toBe(true)
   expect(showcaseText(Object.keys(PRESETS))).toContain('`wide`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`replyStyle`')
-  expect(showcaseText(Object.keys(PRESETS))).toContain('`You ⬤`')
+  expect(showcaseText(Object.keys(PRESETS))).toContain('`You ●`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('A paste of 4 lines or more')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`highlightOutput`')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`clock`')
@@ -593,6 +593,14 @@ test('a character written as an entity keeps its place beside a folded Thai labe
   expect(art.match(/นั/g)).toHaveLength(1)
   expect(art).toContain('\uf200')
   expect(art).toContain('\u3400')
+})
+
+test('a state diagram gives a transition label a row of its own, off the boxes', async () => {
+  const art = mermaidText('stateDiagram-v2\n  Idle --> Pooled\n  Pooled --> Running : lease', false, 100)!
+  expect(art.split('\n').find(line => line.includes('lease'))).not.toMatch(/[─╭╮╰╯┌┐└┘┬┴]/)
+  const plain = 'stateDiagram-v2\n  Idle --> Pooled\n  Pooled --> Running'
+  expect(mermaidText(plain, false, 100)!.split('\n').length).toBeLessThan(art.split('\n').length)
+  expect(mermaidText('stateDiagram-v2\n  direction LR\n  Pooled --> Running : lease', false, 100)).toContain('lease')
 })
 
 test('state diagrams keep states named in letters the layout folds or pads', async () => {

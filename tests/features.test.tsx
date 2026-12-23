@@ -547,7 +547,25 @@ test('standalone tool rows keep the prismantis look', async $ => {
 test('group summaries count by kind', async () => {
   expect(groupSummary([{ tool: 'Grep' }, { tool: 'Grep' }, { tool: 'Edit' }])).toBe('Searched 2 patterns, edited 1 file')
   expect(groupSummary([{ tool: 'WebSearch' }])).toBe('Fetched 1 page')
+  expect(groupSummary([{ tool: 'Bash' }, { tool: 'Read' }, { tool: 'mcp__acme__list' }], true)).toMatch(/^Running 1 command, reading 1 file, using 1 /)
 })
+
+for (const toolOutput of ['full', 'quiet'] as const) {
+  test(`a call that waits for your permission is not drawn as done, with toolOutput ${toolOutput}`, { options: { toolStyle: 'classic', toolOutput } }, async $ => {
+    const t = PRESETS['catppuccin-mocha']
+    const dotOf = async (props: object, isActive: boolean) => {
+      const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [{ ...call('Bash', { command: 'curl example.com' }, 'w'), ...props }], isActive, isExpanded: false } })
+      const texts = await ui.findAll({ type: 'Text' })
+      const said = { dot: texts.find(x => /^[●○⏺◌]/.test(x.text ?? ''))?.props.color, ran: texts.some(x => /^Ran 1 command/.test(x.text ?? '')), running: texts.some(x => /^Running 1 command/.test(x.text ?? '')) }
+      await ui.unmount()
+      return said
+    }
+    expect((await dotOf({}, true)).dot).toBe(t.accent)
+    if (toolOutput === 'full') expect(await dotOf({}, true)).toMatchObject({ ran: false, running: true })
+    for (const [props, isActive] of [[{ output: { stdout: 'ok' } }, true], [{}, false]] as const) expect((await dotOf(props, isActive)).dot).toBe(t.number)
+    expect((await dotOf({ isInterrupted: true }, true)).dot).toBe(t.number)
+  })
+}
 
 test('turn footer formats durations', async () => {
   expect(formatDuration(3000)).toBe('3s')
@@ -1134,7 +1152,7 @@ test('your prompts draw on the right under You ⬤ by default, in a bubble of th
     expect(bubble?.props.backgroundColor).toBe('#1d3928')
     expect(contrast(String(bubble?.props.backgroundColor), background)).toBeGreaterThanOrEqual(BUBBLE_STEP)
     expect(boxes.some(b => b.props.alignItems === 'flex-end' && b.props.width === '100%')).toBe(true)
-    expect((await ui.find({ type: 'Text', text: /^You {2}⬤ $/ }))?.props).toMatchObject({ color: t.diffAdded, bold: true })
+    expect((await ui.find({ type: 'Text', text: /^You ⬤ {2}$/ }))?.props).toMatchObject({ color: t.diffAdded, bold: true })
     expect((await ui.find({ type: 'Text', text: /^how many frog raids\?$/ }))?.props.color).toBe(t.heading)
     await ui.unmount()
   }
@@ -1291,7 +1309,7 @@ test('promptBorderColor and promptTextColor set the frame, label and text of you
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount(prompt('how many frog raids?', 'composer', surface))
     expect((await ui.findAll({ type: 'Box' })).find(b => b.props.borderStyle === 'round')?.props.borderColor).toBe('#a05a4a')
-    expect((await ui.find({ type: 'Text', text: /^You {2}⬤ $/ }))?.props.color).toBe('#a05a4a')
+    expect((await ui.find({ type: 'Text', text: /^You ⬤ {2}$/ }))?.props.color).toBe('#a05a4a')
     expect((await ui.find({ type: 'Text', text: /^how many frog raids\?$/ }))?.props.color).toBe('#cad3f5')
     await ui.unmount()
   }
@@ -1542,6 +1560,14 @@ test('promptStyle wide draws the bubble across the full width', { options: { pro
   await ui.unmount()
 })
 
+test('promptStyle wide puts a Hebrew prompt on the right of its frame and an English one on the left', { options: { promptStyle: 'wide', rtl: 'orca' } }, async $ => {
+  for (const [text, side] of [['שלום עולם', 'flex-end'], ['hi', 'flex-start']] as const) {
+    const ui = await $.ui.mount(prompt(text))
+    expect((await ui.findAll({ type: 'Box' })).find(b => b.props.borderStyle === 'round')?.props.justifyContent).toBe(side)
+    await ui.unmount()
+  }
+})
+
 test('the default bubble fits its text', async $ => {
   const ui = await $.ui.mount(prompt('hi'))
   expect((await ui.findAll({ type: 'Box' })).find(b => b.props.borderStyle === 'round')?.props.width).toBe(6)
@@ -1601,7 +1627,7 @@ for (const promptStyle of ['bubble', 'framed'] as const) {
       expect(boxes.find(b => b.props.borderStyle === 'round')?.props.width).toBe('100%')
       expect(boxes.some(b => b.props.flexDirection === 'column' && b.props.width === '100%' && b.props.alignItems === 'flex-end')).toBe(true)
       expect(boxes.find(b => b.props.borderStyle === 'round')?.props.backgroundColor !== undefined).toBe(promptStyle === 'bubble')
-      expect((await ui.find({ type: 'Text', text: /^You {2}⬤ $/ }))?.props.bold).toBe(true)
+      expect((await ui.find({ type: 'Text', text: /^You ⬤ {2}$/ }))?.props.bold).toBe(true)
       await ui.unmount()
     }
   })
@@ -1714,7 +1740,7 @@ for (const promptStyle of ['off', 'wide'] as const) {
     const at = setupSteps(PRESET_NAMES).findIndex(s => s.key === 'promptAlign')
     for (const surface of ['terminal', 'desktop'] as const) {
       const ui = await $.ui.mount({ plugin: 'prismantis', surface, component: 'CommandOutput', props: { command: 'prismantis', args: 'setup', text: setupText(setupParts(PRESET_NAMES, at)), isErrored: false }, viewport: { columns: 100, rows: 40 } })
-      expect(await ui.find({ type: 'Text', text: /^You {2}⬤ $/ })).toBeDefined()
+      expect(await ui.find({ type: 'Text', text: /^You ⬤ {2}$/ })).toBeDefined()
       expect(await ui.find({ type: 'Text', text: /^⬤ {2}You$/ })).toBeDefined()
       await ui.unmount()
     }
@@ -1895,7 +1921,7 @@ test('a prompt an SDK host carries is yours, as the desktop app stamps every row
     const bubble = (await ui.findAll({ type: 'Box' })).find(b => b.props.borderStyle === 'round')
     expect(bubble?.props.borderColor).toBe(t.diffAdded)
     expect(bubble?.props.backgroundColor).toBe('#1d3928')
-    expect((await ui.find({ type: 'Text', text: /^You {2}⬤ $/ }))?.props.color).toBe(t.diffAdded)
+    expect((await ui.find({ type: 'Text', text: /^You ⬤ {2}$/ }))?.props.color).toBe(t.diffAdded)
     await ui.unmount()
   }
 })
@@ -4097,7 +4123,7 @@ expect((await status.findAll({ type: 'Text', text: /^✓$/ })).filter(n => n.pro
   await copy.unmount()
   const prompts = await mount(step('prompts'))
   expect(await prompts.findAll({ type: 'Text', text: /fix the failing test/ })).toHaveLength(6)
-  expect((await prompts.findAll({ type: 'Text', text: /^You {2}⬤ $/ })).filter(n => n.props.bold)).toHaveLength(2)
+  expect((await prompts.findAll({ type: 'Text', text: /^You ⬤ {2}$/ })).filter(n => n.props.bold)).toHaveLength(2)
   await prompts.unmount()
   const replies = await mount(step('replies'))
   expect((await replies.findAll({ type: 'Text', text: /^⬤ {2}Claude$/ })).filter(n => n.props.bold)).toHaveLength(4)
@@ -4108,7 +4134,7 @@ expect((await status.findAll({ type: 'Text', text: /^✓$/ })).filter(n => n.pro
   await replies.unmount()
   const labels = await mount(step('labels'))
   expect(await labels.findAll({ type: 'Text', text: /fix the failing test/ })).toHaveLength(3)
-  expect((await labels.findAll({ type: 'Text', text: /^You {2}⬤ $/ })).filter(n => n.props.bold)).toHaveLength(1)
+  expect((await labels.findAll({ type: 'Text', text: /^You ⬤ {2}$/ })).filter(n => n.props.bold)).toHaveLength(1)
   expect((await labels.findAll({ type: 'Text', text: /^You ● $/ })).filter(n => n.props.bold)).toHaveLength(1)
   expect((await labels.findAll({ type: 'Text', text: /^⬤ {2}Claude$/ })).filter(n => n.props.bold)).toHaveLength(1)
   expect((await labels.findAll({ type: 'Text', text: /^● Claude$/ })).filter(n => n.props.bold)).toHaveLength(1)

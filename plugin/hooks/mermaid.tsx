@@ -97,7 +97,8 @@ const labelBars = (art: string, source: string): string => {
 
 const SIDEWAYS = /^(\s*(?:flowchart|graph)[ \t]+)(LR|RL)\b/
 const LABELED_EDGE = /\|[^|\n]+\||(?<![-.=])(?:--|==|-\.)[ \t]*[^-.=>\s]/
-const rowsBetween = (source: string) => (/^\s*(?:flowchart|graph)\b/.test(source) && !SIDEWAYS.test(source) && LABELED_EDGE.test(source) ? 3 : 1)
+const LABELED_STATE = /^\s*stateDiagram[^]*-->[^\n:]*:[ \t]*\S/
+const rowsBetween = (source: string) => ((LABELED_STATE.test(source) && !/^\s*direction[ \t]+(LR|RL)\b/m.test(source)) || (/^\s*(?:flowchart|graph)\b/.test(source) && !SIDEWAYS.test(source) && LABELED_EDGE.test(source)) ? 3 : 1)
 
 const SUPPORTED = /^(flowchart|graph|statediagram(-v2)?|xychart(-beta)?|sequencediagram|classdiagram|erdiagram|pie|gantt|quadrantchart|mindmap|journey|kanban|gitgraph)$/i
 

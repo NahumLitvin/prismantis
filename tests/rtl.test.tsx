@@ -163,6 +163,21 @@ test('a Hebrew table is mirrored and right aligned, with the first column on the
   await ui.unmount()
 })
 
+for (const rtl of ['warp', 'orca'] as const) {
+  test(`numbers and English in a Hebrew table line up under its headers on the right, with rtl ${rtl}`, { options: { rtl } }, async $ => {
+    const ui = await $.ui.mount(mount('| שירות גדול | כמות כוללת | מרכז |\n|---|---|:-:|\n| שער | 12 | 7 |\n| חיוב | api | 5 |'))
+    const cells = (await ui.findAll({ type: 'Box' })).filter(b => /^(12|api|7|5)$/.test(b.text ?? '')).map(b => [b.text, b.props.justifyContent])
+    expect(Object.fromEntries(cells)).toEqual({ 12: 'flex-end', api: 'flex-end', 7: 'center', 5: 'center' })
+    await ui.unmount()
+  })
+}
+
+test('numbers in a Hebrew table line up on the right in Terminal.app, where a row is one text', { options: { rtl: 'apple-terminal' } }, async $ => {
+  const ui = await $.ui.mount(mount('| שירות גדול | כמות כוללת |\n|---|---|\n| שער | 12 |'))
+  expect(await ui.find({ type: 'Text', text: /^│ +12 │ +\S+ │$/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('an English table with one Hebrew cell keeps its column order and side', { options: { rtl: 'warp' } }, async $ => {
   const ui = await $.ui.mount(mount('| name | tag |\n|---|---|\n| web | שלום |\n| api | db |'))
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)

@@ -337,3 +337,25 @@ test('messageNav leaves out the engine\'s empty band beneath its row', { options
   expect(await ui.find({ key: 'nav-up' })).toBeDefined()
   await ui.unmount()
 })
+
+test('/clear forgets the rows of the cleared session, so ▼ on the last message of the next one has nowhere to go and reads the session', { options: { messageNav: true } }, async ($, on) => {
+  engine(on)
+  const clock = mock.clock(on)
+  let reads = 0
+  on('session.messages', () => (reads++, { value: SESSION as never }))
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  const draw = async (requestId: string, text: string) => {
+    await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'UserMessage', requestId, props: { text, origin: { kind: 'composer' } as never, isExpanded: true, onScreen: top }, viewport: fullscreen })
+    await clock.advance(200)
+  }
+  await draw('old1', 'first prompt')
+  await draw('old2', 'second prompt')
+  await $.session.end({ reason: 'clear', sessionId: 'old', resume: { id: 'old' } })
+  await draw('new1', 'reply three')
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'AbovePrompt', props: band, viewport: fullscreen })
+  const before = reads
+  await ui.press({ key: 'nav-down' })
+  await clock.advance(200)
+  expect(reads).toBe(before + 1)
+  await ui.unmount()
+})

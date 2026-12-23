@@ -1420,8 +1420,8 @@ export const register: Register = (on, options) => {
     shellCommands.set(id, command)
     if (shellCommands.size > 500) shellCommands.delete(shellCommands.keys().next().value!)
   }
+  const nav = newNav()
   if (style.messageNav && (!style.surfaces || style.surfaces.includes('terminal'))) {
-    const nav = newNav()
     const read = { busy: false }
     on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolUse', 'ToolGroup', 'ToolResult'], surface: 'terminal' }, async ($, e, next) => {
       const key = e.component === 'UserMessage' || e.component === 'AssistantMessage' ? textKey(e.props.text) : toolKey(e.component === 'ToolGroup' ? (e.props.calls[0]?.tool_use_id ?? e.requestId) : e.props.tool_use_id)
@@ -1604,6 +1604,7 @@ export const register: Register = (on, options) => {
   on('session.end', async (_, e, next) => {
     hintSession = {}
     resetThinkingStore(thinking, true)
+    Object.assign(nav, { places: undefined, pending: undefined, anchor: undefined }, newNav())
     return next(e)
   })
 
