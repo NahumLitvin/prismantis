@@ -355,8 +355,10 @@ const drawnPath = (n: Extract<Inline, { kind: 'path' }>, reach: Reach): Inline =
   return href === undefined || !opens(reach, href) ? n : { ...n, text: shownPath(reach, n.text, href), href }
 }
 
+const LINE_END = /(:\d+){1,2}$/
+
 const lineOf = (text: string): string => {
-  const m = /^:(\d+)(?::(\d+))?(?![\w:])/.exec(text)
+  const m = /^:(\d+)(?::(\d+))?(?![\w%]|[.,:]\d)/.exec(text)
   return m ? `#L${m[1]}${m[2] ? `C${m[2]}` : ''}` : ''
 }
 
@@ -364,7 +366,7 @@ const withLines = (nodes: Inline[], reach: Reach): Inline[] =>
   reach.lineLinks ? nodes.map((n, i) => (n.kind === 'path' && n.href !== undefined ? { ...n, href: `${n.href}${lineOf(nodes.slice(i + 1, i + 5).map(x => ('text' in x ? x.text : '')).join(''))}` } : n)) : nodes
 
 const lineCode = (n: Extract<Inline, { kind: 'code' }>, reach: Reach, draw: (code: Extract<Inline, { kind: 'code' }>) => Inline): Inline => {
-  const at = reach.lineLinks ? /(:\d+){1,2}$/.exec(n.text)?.index : undefined
+  const at = reach.lineLinks ? LINE_END.exec(n.text)?.index : undefined
   if (at === undefined) return draw(n)
   const path = draw({ ...n, text: n.text.slice(0, at) })
   return path.kind === 'code' && path.href !== undefined ? { ...path, text: `${path.text}${n.text.slice(at)}`, href: `${path.href}${lineOf(n.text.slice(at))}` } : n
@@ -463,8 +465,7 @@ const spellingsIn = (nodes: Inline[]): string[] =>
   runsOf(nodes).flatMap(n => {
     if (Array.isArray(n)) return runSpellings(n).map(m => m[0])
     if ('children' in n) return spellingsIn(n.children)
-    const stem = n.kind === 'code' ? n.text.replace(/(:\d+){1,2}$/, '') : ''
-    return isWholePath(stem) ? [stem] : []
+    return n.kind === 'code' && isWholePath(n.text.replace(LINE_END, '')) ? [n.text] : []
   })
 
 const isPlainText = (lang: string): boolean => ['', 'text', 'txt', 'plain', 'plaintext'].includes(lang.toLowerCase())
@@ -514,7 +515,7 @@ export const pathsToProbe = (blocks: Block[], reach: Reach): string[] => {
   return nestedBlocks(blocks).flatMap(block => {
     const spellings = spelled.get(block) ?? inlinesOf(block).flatMap(spellingsIn)
     spelled.set(block, spellings)
-    const loose = reach.pathLinks ? spellings.flatMap(spelling => looseProbe(reach, spelling)?.key ?? []) : []
+    const loose = reach.pathLinks ? spellings.filter(spelling => reach.lineLinks || !LINE_END.test(spelling)).flatMap(spelling => looseProbe(reach, spelling.replace(LINE_END, ''))?.key ?? []) : []
     return [...loose, ...inlinesOf(block).flatMap(nodes => bareKeysIn(nodes, reach))]
   })
 }
@@ -539,7 +540,7 @@ const hyperlinkBlock = (block: Block, reach: Reach): Block => {
       const links = block.lines.map(line => {
         const found = codeSpans(line).flatMap((span): CodeLink[] => {
           const node = drawn([spanNode(line, span)])[0]
-          return node?.kind === 'code' && node.href ? [{ ...span, href: node.href }] : []
+          return node?.kind === 'code' && node.href ? [{ ...span, href: `${node.href}${reach.lineLinks ? lineOf(line.slice(span.end)) : ''}` }] : []
         })
         return found.length ? found : undefined
       })
@@ -555,7 +556,7 @@ const hyperlinked = new WeakMap<Block, Record<string, Block>>()
 const drawable = (block: Block, reach: Reach): Block => {
   const cached = hyperlinked.get(block) ?? {}
   hyperlinked.set(block, cached)
-  const key = `${reach.shape}${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${reach.namedFileLinks ? `1${reach.home}\0${reach.cwd}\0` : '0'}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
+  const key = `${reach.lineLinks ? 'L' : ''}${reach.shape}${+reach.httpLinks}${+reach.editorLinks}${+reach.obsidianLinks}${[...reach.slackTeams].join()}${reach.namedFileLinks ? `1${reach.home}\0${reach.cwd}\0` : '0'}${+reach.hyperlinks}${+reach.fullPaths}${reach.fileLinks ?? ''}\0${reach.found?.size ?? 0}${reach.pathLinks ? `\0${reach.home}\0${reach.cwd}` : ''}`
   return (cached[key] ??= hyperlinkBlock(block, reach))
 }
 
