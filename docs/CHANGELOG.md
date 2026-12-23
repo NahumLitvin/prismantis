@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.58.0] - 2026-12-23
+
+A theme plugin for [Orca](https://github.com/stablyai/orca), replies that draw right in Orca's terminal, and flowcharts as cards in the desktop app.
+
+### Added
+
+- An Orca plugin with 19 themes, 13 dark and 6 light. Each one colors Orca's app, chat view, code editor and terminal, so the window matches the reply. It holds colors only and asks for no access. See [the Orca plugin](../orca/README.md) ([#771](https://github.com/NahumLitvin/prismantis/pull/771)).
+- `flowStyle`, `boxes` by default: in the Claude Code desktop app, `cards` and `outline` draw a flowchart that is one straight line of steps as a list in panels, one per `subgraph`. The rows are text you can select, and they wrap to the window. It has a step in `/prismantis setup` ([#770](https://github.com/NahumLitvin/prismantis/pull/770)).
+- Orca's terminal is known by name. Hebrew and Arabic read right to left there, also in Agent Teams panes, pictures follow Orca's Inline Images setting, and `/prismantis` says when Claude Code started without them ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#767](https://github.com/NahumLitvin/prismantis/pull/767)).
+- In Orca, a path with a line, plain or in a code span, opens Orca's editor at that line and column. Links that Orca cannot open show their address ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#767](https://github.com/NahumLitvin/prismantis/pull/767)).
+
+### Fixed
+
+- The `messageNav` arrows work again after `/clear` ([#768](https://github.com/NahumLitvin/prismantis/pull/768)).
+- A state diagram puts a transition label on a row of its own, not over the box border ([#768](https://github.com/NahumLitvin/prismantis/pull/768)).
+- The large dot after `You` is no longer cut at the right edge, and the dot in the setup and demo text no longer covers the next letter ([#768](https://github.com/NahumLitvin/prismantis/pull/768)).
+- Numbers and English in a Hebrew table line up under their header, a Hebrew prompt with `promptStyle` set to `wide` sits on the right, and Arabic decimals read in order ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#768](https://github.com/NahumLitvin/prismantis/pull/768)).
+- A command that waits for permission says `Running 1 command`, not `Ran 1 command` ([#768](https://github.com/NahumLitvin/prismantis/pull/768)).
+- `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=0` no longer turns pictures on ([#766](https://github.com/NahumLitvin/prismantis/pull/766)).
+
 ## [0.57.0] - 2026-12-22
 
 A second theme for light mode, a button that opens a diagram in your browser, and the prompt time under its bubble. All three are off until you turn them on.

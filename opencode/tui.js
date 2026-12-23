@@ -4714,7 +4714,8 @@ var labelBars = (art2, source) => {
 };
 var SIDEWAYS = /^(\s*(?:flowchart|graph)[ \t]+)(LR|RL)\b/;
 var LABELED_EDGE = /\|[^|\n]+\||(?<![-.=])(?:--|==|-\.)[ \t]*[^-.=>\s]/;
-var rowsBetween = (source) => /^\s*(?:flowchart|graph)\b/.test(source) && !SIDEWAYS.test(source) && LABELED_EDGE.test(source) ? 3 : 1;
+var LABELED_STATE = /^\s*stateDiagram[^]*-->[^\n:]*:[ \t]*\S/;
+var rowsBetween = (source) => LABELED_STATE.test(source) && !/^[^{]*\n\s*direction[ \t]+(LR|RL)\b/.test(source) || /^\s*(?:flowchart|graph)\b/.test(source) && !SIDEWAYS.test(source) && LABELED_EDGE.test(source) ? 3 : 1;
 var kindOf = (source) => source.replace(/^(\s*%%[^\n]*\n)+/, "").trim().split(/[\s:]/)[0] ?? "";
 var OWN = {
   pie: pieText,
@@ -4800,7 +4801,8 @@ var draw = (source, ascii, columns2, gap = 3) => {
   return remember(textCache, key, () => {
     try {
       if (isChart) setChartSize(size.width, size.height);
-      const art2 = renderMermaidAscii(prepared(padded), { useAscii: ascii, colorMode: "none", paddingX: gap, paddingY: rowsBetween(padded) }).replace(/[ \t]+$/gm, "").trimEnd().replace(/▶/g, "\u25BA").replace(/◀/g, "\u25C4");
+      const source2 = prepared(padded);
+      const art2 = renderMermaidAscii(source2, { useAscii: ascii, colorMode: "none", paddingX: gap, paddingY: rowsBetween(source2) }).replace(/[ \t]+$/gm, "").trimEnd().replace(/▶/g, "\u25BA").replace(/◀/g, "\u25C4");
       return restore(unshield(isChart ? labelBars(art2, padded) : art2.split("\n").filter((l) => !/^[\s│|]*$/.test(l)).join("\n"))) || null;
     } catch {
       return null;
