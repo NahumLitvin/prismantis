@@ -821,6 +821,20 @@ test('iTerm draws a mostly Hebrew cell of a held table in the order the terminal
   await ui.unmount()
 })
 
+test('iTerm draws a held table cell that opens in Hebrew right to left, however much English follows, and one that opens in English by its words', { options: { rtl: 'iterm', tableStyle: 'box' } }, async $ => {
+  const ui = await $.ui.mount(mount('| night | result | deploy |\n|---|---|---|\n| ok | בדיקת unit tests on the main branch | 86m |\n| ok | run unit tests שוב | 51m |'))
+  expect(await ui.find({ type: 'Text', text: /^unit tests on the main branch בדיקת$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^run unit tests שוב$/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('iTerm keeps every wrapped line of a held cell that opens in Hebrew on the right, an all-English line too', { options: { rtl: 'iterm', tableStyle: 'box' } }, async $ => {
+  const ui = await $.ui.mount(mount('| night | result |\n|---|---|\n| ok | בדיקת unit tests on the main branch and the release branch for every nightly build |\n| ok | fine |', 40))
+  const sides = (await ui.findAll({ type: 'Box' })).filter(b => /branch|nightly/.test(b.text) && b.props.justifyContent !== undefined && !b.text.includes('│')).map(b => b.props.justifyContent)
+  expect(sides).toEqual(['flex-end', 'flex-end', 'flex-end'])
+  await ui.unmount()
+})
+
 test('iTerm holds every row of a mostly English rules table, the rules included, so the columns stay lined up', { options: { rtl: 'iterm', tableStyle: 'rules' } }, async $ => {
   const ui = await $.ui.mount(mount(MIXED_TABLE))
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)

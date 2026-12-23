@@ -92,12 +92,14 @@ const rebuild = (all: Unit[]): Inline[] => {
   return out
 }
 
+const firstStrong = (all: Unit[]) => all.map(u => classify(u.ch)).find(Boolean)
+
 const baseOf = (all: Unit[]): Dir => {
   const words = all.map(u => u.ch).join('').split(/\s+/)
   const rw = words.filter(w => R.test(w)).length
   const lw = words.filter(w => LATIN.test(w) && !R.test(w)).length
   if (rw !== lw) return rw > lw ? 'R' : 'L'
-  return all.map(u => classify(u.ch)).find(Boolean) ?? 'R'
+  return firstStrong(all) ?? 'R'
 }
 
 const turn = <U extends Unit>(us: U[]): U[] => us.map(u => ({ ...u, ch: MIRROR[u.ch] ?? u.ch })).reverse()
@@ -396,12 +398,12 @@ export type Held = { cells: string[]; from: number[] }
 
 const PLAIN: Fmt = { wrap: [], leaf: 'text' }
 
-const rightToLeft = <U extends Unit>(all: U[]): U[] => (baseOf(all) !== 'R' ? bindNumber(all) : all.some(u => bidiClass(u.ch) === 'L') ? terminalBidi(reorder(all, 'R')) : all)
+const rightToLeft = <U extends Unit>(all: U[], base = baseOf(all)): U[] => (base !== 'R' ? bindNumber(all) : all.some(u => bidiClass(u.ch) === 'L') ? terminalBidi(reorder(all, 'R')) : all)
 
-export const heldCell = (nodes: Inline[]): Flow | null => {
-  if (!containsRtl(nodes)) return null
-  const all = flatten(nodes)
-  return { base: baseOf(all), lines: [rebuild(rightToLeft(all))] }
+export const heldCell = (nodes: Inline[], whole: Inline[]): Flow => {
+  const all = flatten(whole)
+  const base = firstStrong(all) === 'R' ? 'R' : baseOf(all)
+  return { base, lines: [rebuild(rightToLeft(flatten(nodes), base))] }
 }
 
 const byWords = (label: (words: Cell[]) => Cell[]) => (all: Cell[]): Cell[] => {
