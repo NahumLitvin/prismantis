@@ -1896,6 +1896,8 @@ const copyAbove = (el: ElementTable, style: Style, b: number, element: RenderEle
 
 const standsBeside = (block: Block | undefined, drawn: ReturnType<Drawn['get']>): boolean => block?.kind === 'table' || (drawn?.art !== undefined && !drawn.fills)
 
+const takesRow = (block: Block, drawn: ReturnType<Drawn['get']>, rtl: boolean, rtlTable: boolean): boolean => !!drawn?.fills || (rtl && (block.kind === 'list' || rtlTable))
+
 const markedRow = (el: ElementTable, key: string, element: RenderElement, float: Float, start: boolean, fills = false) => {
   const { Box } = el
   const fits = shrinksToFit(element)
@@ -2069,7 +2071,7 @@ export const renderBlocks = (el: ElementTable, style: Style, blocks: Block[], co
         {element}
         {opensWithCopy(block) ? <Box alignSelf="flex-end">{button}</Box> : button}
       </Box>
-    ) : copyAbove(el, style, b, element, button, { mirror, wide: !!drawn.get(b)?.fills || (rtl && (block.kind === 'list' || rtlTables[b]!)), rtlTable: rtlTables[b]! })
+    ) : copyAbove(el, style, b, element, button, { mirror, wide: takesRow(block, drawn.get(b), rtl, rtlTables[b]!), rtlTable: rtlTables[b]! })
   })
   const cut = budgetCut(copied)
   const isFigure = (b: number) => b < cut && standsBeside(blocks[b], drawn.get(b))
