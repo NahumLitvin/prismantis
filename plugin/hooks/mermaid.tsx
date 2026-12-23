@@ -5,6 +5,8 @@ import { ganttText, pieRgba, pieText } from './charts'
 import type { Ink } from './clipboard'
 import { artColors, artPicture } from './clipboard'
 import { drawFigure, isFigureLang } from './figure'
+import { flowPath } from './flow'
+import { flowCards } from './flow-cards'
 import { ratexColor } from './latex'
 import type { Block } from './markdown'
 import { decodeEntities } from './markdown'
@@ -512,9 +514,21 @@ const pictured = (el: ElementTable, style: Style, drawn: Drawn, pixels?: number,
   return drawn
 }
 
+const carded = (el: ElementTable, style: Style, blocks: Block[], drawn: Drawn): Drawn => {
+  if (style.flowStyle === 'boxes' || !style.mermaid) return drawn
+  const palette = diagramPalette(style.theme)
+  for (const [i, block] of blocks.entries()) {
+    if (block.kind !== 'code' || block.isOpen || !/^mermaid$/i.test(block.lang)) continue
+    const source = block.lines.join('\n')
+    const path = tooLong(source) ? null : flowPath(labelEntities(source.replace(INLINE_TAG, ''), true), text => unshield(decodeEntities(text)))
+    if (path) drawn.set(i, { ...drawn.get(i), note: undefined, fills: true, element: flowCards(el, style, path, palette, `b${i}`) })
+  }
+  return drawn
+}
+
 export const drawDiagrams = (el: ElementTable, style: Style, blocks: Block[], columns: number): Drawn =>
   style.svgArt
     ? pictured(el, style, drawnArt(el, style, blocks, Math.max(columns, SVG_COLUMNS)))
     : style.svgFigures
-      ? pictured(el, style, drawnArt(el, style, blocks, columns), FIGURE_PIXELS, i => { const block = blocks[i]; return block?.kind === 'code' && isFigureLang(block.lang) })
+      ? carded(el, style, blocks, pictured(el, style, drawnArt(el, style, blocks, columns), FIGURE_PIXELS, i => { const block = blocks[i]; return block?.kind === 'code' && isFigureLang(block.lang) }))
       : drawnArt(el, style, blocks, columns)

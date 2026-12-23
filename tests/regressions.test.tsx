@@ -476,7 +476,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText(Object.keys(PRESETS))).toContain('In Code Mode each script Claude runs draws as a code card')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`scriptStyle`')
   expect(blocks.some(b => b.kind === 'code' && b.lang === 'plan' && b.lines.includes('```mermaid'))).toBe(true)
-  expect(helpText(Object.keys(PRESETS))).toContain('desktop app colors, plans and Code Mode scripts')
+  expect(helpText(Object.keys(PRESETS))).toContain('desktop app colors and flowcharts, plans and Code Mode scripts')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`bubbleLabels`')
   expect(helpText([])).toContain('bubble labels')
   expect(showcaseText(Object.keys(PRESETS))).toContain('`promptAlign` set to `left`')
@@ -785,7 +785,7 @@ test('a label stays off a vertical run too short to hold it and the arrowhead', 
 
 test('every diagram on the help screen draws as art', async () => {
   const diagrams = parse(showcaseText(Object.keys(PRESETS)), hl).flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
-  expect(diagrams.length).toBe(12)
+  expect(diagrams.length).toBe(13)
   for (const source of diagrams) expect(mermaidText(source, false, 100)).not.toBeNull()
 })
 
@@ -806,6 +806,8 @@ test('the help screen fits one screen: few blocks, two alerts, a table, a list a
   expect(showcaseText([])).toContain('`desktopColors` to `match`')
   expect(helpText([])).toContain('`backdrop` (`still`, `grid`, `glow`)')
   expect(showcaseText([])).toContain('`backdrop` draws a `still` gradient')
+  expect(helpText([])).toContain('`flowStyle` (`cards`, `outline`)')
+  expect(showcaseText([])).toContain('set `flowStyle` to `cards` in `/config`')
   expect(helpText([])).toContain('PNG image (macOS/Windows)')
   const diagrams = blocks.flatMap(b => (b.kind === 'code' && b.lang === 'mermaid' ? [b.lines.join('\n')] : []))
   expect(diagrams.length).toBe(2)
