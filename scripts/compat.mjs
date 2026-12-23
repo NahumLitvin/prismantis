@@ -2,6 +2,7 @@ import { build } from 'esbuild'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { contrast } from './orca.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = file => readFileSync(join(root, file), 'utf8')
@@ -46,10 +47,11 @@ const noteTail = text => text.slice(text.indexOf('\n\n') + 2)
 const version = json('plugin/.claude-plugin/plugin.json').version
 const codexThemes = readdirSync(join(root, CODEX_THEMES)).map(name => name.match(/^prismantis-(.+)\.tmTheme$/)?.[1]).filter(Boolean)
 const opencodeThemes = readdirSync(join(root, 'opencode/themes')).map(name => name.match(/^prismantis-(.+)\.json$/)?.[1]).filter(Boolean)
+const orcaThemes = readdirSync(join(root, 'orca/themes')).map(name => name.match(/^(.+)\.json$/)?.[1]).filter(Boolean)
 const shared = noteTail(read('codex/hint.md'))
 
 check('every surface names the plugin version', () => {
-  for (const file of ['opencode/package.json', 'antigravity/plugin.json']) same(json(file).version, version, file)
+  for (const file of ['opencode/package.json', 'antigravity/plugin.json', 'orca/orca-plugin.json']) same(json(file).version, version, file)
   const codex = json('codex/.codex-plugin/plugin.json').version
   if (codex.localeCompare(version, undefined, { numeric: true }) > 0) throw new Error(`codex/.codex-plugin/plugin.json: ${codex} is newer than ${version}`)
   const agents = json('.agents/plugins/marketplace.json').plugins[0]
@@ -67,7 +69,31 @@ check('every port points at the files it ships', () => {
   same(json('opencode/package.json').exports['.'], './server.js', 'opencode/package.json exports')
   const agy = json('antigravity/plugin.json')
   for (const file of ['assets/logo.png', 'rules/AGENTS.md', 'skills/prismantis/SKILL.md']) if (!here(`antigravity/${file}`)) throw new Error(`antigravity/plugin.json points at no ${file}`)
-  return '4 surfaces'
+  const orca = json('orca/orca-plugin.json')
+  for (const file of [orca.icon, orca.cover.path, ...orca.screenshots.map(shot => shot.path), ...orca.contributes.themes.map(theme => theme.path), ...orca.contributes.terminalThemes.map(theme => theme.path)]) if (!here(`orca/${file}`)) throw new Error(`orca/orca-plugin.json points at no ${file}`)
+  return '5 surfaces'
+})
+
+check('Orca themes match the OpenCode ones, and their text stays readable', () => {
+  same(orcaThemes.join(), opencodeThemes.join(), 'the theme list')
+  const { contributes, description } = json('orca/orca-plugin.json')
+  for (const [kind, folder] of [['themes', 'themes'], ['terminalThemes', 'terminal']]) {
+    same(contributes[kind].map(theme => theme.path).sort().join(), orcaThemes.map(name => `${folder}/${name}.json`).sort().join(), kind)
+    for (const { id, path } of contributes[kind]) same(path, `${folder}/${id}.json`, `${kind} ${id}`)
+  }
+  same(Number(description.match(/^(\d+) matching themes/)?.[1]), orcaThemes.length, 'Orca manifest')
+  same(Number(read('orca/README.md').match(/(\d+) themes for the app/)?.[1]), orcaThemes.length, 'Orca README')
+  for (const name of orcaThemes) {
+    const { tokens, base } = json(`orca/themes/${name}.json`)
+    const { terminal, mode } = json(`orca/terminal/${name}.json`)
+    same(mode, base, `terminal ${name} mode`)
+    same(tokens['--background'], json(`opencode/themes/prismantis-${name}.json`).theme.background, `theme ${name} background`)
+    same(terminal.background, tokens['--background'], `terminal ${name} background`)
+    for (const [text, surface] of [['--foreground', '--card'], ['--muted-foreground', '--muted'], ['--primary-foreground', '--primary'], ['--text-link', '--background'], ['--primary', '--card']]) if (contrast(tokens[text], tokens[surface]) < 4.5) throw new Error(`theme ${name}: ${text} is too faint on ${surface}`)
+    for (const [token, color] of Object.entries(tokens)) if (token.startsWith('--git-decoration-') && contrast(color, tokens['--sidebar']) < 3) throw new Error(`theme ${name}: ${token} is too faint on --sidebar`)
+    for (const [ink, least] of [['foreground', 4], ...['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].map(hue => [hue, 1.8])]) if (contrast(terminal[ink], terminal.background) < least) throw new Error(`terminal ${name}: ${ink} is too faint, ${contrast(terminal[ink], terminal.background).toFixed(2)}`)
+  }
+  return `${orcaThemes.length} themes, app and terminal`
 })
 
 check('OpenCode themes have a Codex twin in the same color', () => {
@@ -152,8 +178,8 @@ check('Antigravity names the same mermaid kinds in its rule and its README', () 
 })
 
 check('the generated folders say how they are made', () => {
-  for (const file of ['codex/README.md', 'opencode/README.md', 'antigravity/README.md']) if (!read(file).includes(GENERATED)) throw new Error(`${file} has lost its generated line`)
-  return '3 ports'
+  for (const file of ['codex/README.md', 'opencode/README.md', 'antigravity/README.md', 'orca/README.md']) if (!read(file).includes(GENERATED)) throw new Error(`${file} has lost its generated line`)
+  return '4 ports'
 })
 
 check('docs/compatibility.md agrees with the ports', () => {

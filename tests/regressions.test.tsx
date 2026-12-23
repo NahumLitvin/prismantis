@@ -1782,7 +1782,7 @@ for (const [program, stats] of [['ghostty', []], ['Orca', ['/work/app/src/nope.t
   test(`a code span with a line looks for its file only where the link can carry the line, in ${program}`, async ($, on) => {
     filesAt(on, '2.1.289', { TERM_PROGRAM: program, TERM: 'xterm-256color', FORCE_HYPERLINK: '1' })
     const seen: string[] = []
-    on('fs.stat', (_, e, next) => (seen.push(e.path), next(e)))
+    on('fs.stat', (_, e, next) => (seen.push(e.path.replace(/\\/g, '/').replace(/^[A-Za-z]:(?=\/)/, '')), next(e)))
     const clock = mock.clock(on)
     if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
     seen.length = 0
