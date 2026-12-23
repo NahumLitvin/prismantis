@@ -39,7 +39,7 @@ Code-shaped prose stays as written: f(*args, **kwargs), a link with parentheses 
 | `/prismantis` | This screen |
 | `/prismantis theme <name>` | Switch theme on the spot (`/prismantis <name>` works too), `random` for a new dark one now and each time the mod loads |
 | `/prismantis copy` | Copy the last reply, or `copy code` for its last code block |
-| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors, plans and Code Mode scripts |
+| `/prismantis setup` | Pick a theme and how prompts, replies, tables, code blocks and tool output look, from drawn samples; `/prismantis setup more` goes on to diffs, tool rows, headings, tasks, bubble labels, prompt side, width and text side, times and where a prompt's time sits, pie charts, the table extras, desktop app colors and flowcharts, plans and Code Mode scripts |
 | `/config` | Edit any option |
 
 > [!NOTE]
@@ -239,7 +239,7 @@ Set `proseStyle` in `/config` to `shaped`, `clauses` or `highlight` to shape lon
 
 ### Your prompts
 
-Scroll up: what you typed sits on the right under `You ⬤` and Claude's replies on the left under `⬤ Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, `promptAlign` set to `left` moves your bubble to the left under `⬤ You`, `promptWidth` set to `full` stretches it across the whole width, `promptTextAlign` set to `right` lines up each line of it on the right, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished; `clockPosition` set to `below` moves a prompt's time under its bubble. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set `messageNav` in `/config` and fullscreen draws `▲` and `▼` at the right end of the band above the prompt: `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, and `▼` on to the next; ctrl+x tab focuses them, and `k` and `j` press them.
+Scroll up: what you typed sits on the right under `You ●` and Claude's replies on the left under `● Claude`, each in a bubble of its own, like a chat app. `promptStyle` switches to `framed`, `wide`, `bar`, `chevron` or `off` in `/config`, which also brings back the dot before Claude's replies; `replyStyle` picks `solid`, `framed` or `off` for Claude's side, `promptAlign` set to `left` moves your bubble to the left under `● You`, `promptWidth` set to `full` stretches it across the whole width, `promptTextAlign` set to `right` lines up each line of it on the right, and `bubbleLabels` draws both labels with a `small` dot or turns them `off`. Set `clock` to `24h` or `12h` and each prompt shows when you sent it, and each turn's last line when it finished; `clockPosition` set to `below` moves a prompt's time under its bubble. A paste of 4 lines or more draws in a double frame of its own, folded to one button that opens it as highlighted code. Set `messageNav` in `/config` and fullscreen draws `▲` and `▼` at the right end of the band above the prompt: `▲` scrolls back to the message before the one at the top of the screen, yours or Claude's, and `▼` on to the next; ctrl+x tab focuses them, and `k` and `j` press them.
 
 ### Tool rows
 
@@ -436,6 +436,19 @@ quadrantChart
     Search: [0.8, 0.9]
     Dark mode: [0.3, 0.25]
     Localisation: [0.75, 0.4]
+```
+
+Steps in a straight line, grouped by `subgraph`. In the Claude Code desktop app, set `flowStyle` to `cards` in `/config` and each group draws as a tinted panel with a row per step, or to `outline` for the panels with no tint:
+
+```mermaid
+flowchart TD
+    subgraph Build
+        A[1. Run the tests] --> B[2. Build the zip]
+    end
+    subgraph Ship
+        C[3. Tag the release] --> D[4. Post the notes]
+    end
+    B --> C
 ```
 
 A mind map grows from its root to the right, one color per branch:
