@@ -9,7 +9,7 @@
     "--card-foreground": "#dcd7ba",
     "--popover": "#2a2a31",
     "--popover-foreground": "#dcd7ba",
-    "--primary": "#957fb8",
+    "--primary": "#9d89be",
     "--primary-foreground": "#1f1f28",
     "--secondary": "#303035",
     "--secondary-foreground": "#dcd7ba",
@@ -19,12 +19,12 @@
     "--accent-foreground": "#dcd7ba",
     "--border": "#414042",
     "--input": "#494748",
-    "--ring": "#957fb8",
-    "--chart-1": "#957fb8",
-    "--chart-2": "#7e9cd8",
-    "--chart-3": "#98bb6c",
-    "--chart-4": "#e6c384",
-    "--chart-5": "#e46876",
+    "--ring": "#9d89be",
+    "--chart-1": "#8c77ad",
+    "--chart-2": "#6780b1",
+    "--chart-3": "#708a50",
+    "--chart-4": "#937d54",
+    "--chart-5": "#d2606d",
     "--sidebar": "#27262e",
     "--tab-bar": "#27262e",
     "--chat-user-message": "#303035",
@@ -34,7 +34,7 @@
     "--chat-muted-foreground": "#a49db7",
     "--chat-inline-code-foreground": "#7fb4ca",
     "--text-link": "#83a0da",
-    "--editor-selection": "#957fb84d",
+    "--editor-selection": "#9d89be4d",
     "--diff-added": "#8fa785",
     "--diff-added-background": "#8fa78529",
     "--diff-added-emphasis": "#8fa7853d",
@@ -345,6 +345,18 @@
       ],
       "settings": {
         "foreground": "#7e9cd8"
+      }
+    },
+    {
+      "scope": "markup.inline.raw",
+      "settings": {
+        "foreground": "#7fb4ca"
+      }
+    },
+    {
+      "scope": "punctuation.definition.list.begin.markdown",
+      "settings": {
+        "foreground": "#957fb8"
       }
     }
   ]

@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const TITLES = { 'rose-pine': 'Rosé Pine', 'rose-pine-dawn': 'Rosé Pine Dawn', 'github-dark': 'GitHub Dark', 'github-light': 'GitHub Light' }
@@ -28,6 +28,15 @@ const readable = (color, surfaces, min) => {
 }
 const labelOn = (fill, bg) => [bg, '#ffffff', '#000000'].find(color => contrast(color, fill) >= 4.5)
 
+const underText = (color, text, card) => {
+  const pole = isDark(card) ? '#000000' : '#ffffff'
+  for (let share = 0; share < 1; share += 0.02) {
+    const tried = mix(color, pole, share)
+    if (contrast(mix(card, tried, 0.58), text) >= 4.5) return tried
+  }
+  return card
+}
+
 const tint = (color, text, surface, most) => {
   let share = most
   while (share > 0.06 && contrast(mix(surface, color, share), text) < 4.5) share -= 0.01
@@ -41,7 +50,7 @@ const appTheme = (t, bg, tokenColors) => {
   const text = (color, min = 4.5) => readable(color, surfaces, min)
   const onPage = (color, min) => readable(color, [bg], min)
   const block = isDark(bg) ? mix(bg, '#000000', 0.12) : raised(0.03)
-  const primary = onPage(t.accent, 3)
+  const primary = readable(t.accent, [bg, card], 4.5)
   const foreground = text(t.codeText, 5.5)
   const diff = (side, color) => ({ [`--diff-${side}`]: color, [`--diff-${side}-background`]: tint(color, mix(color, foreground, 0.3), card, 0.16), [`--diff-${side}-emphasis`]: tint(color, foreground, bg, 0.24) })
   return {
@@ -54,7 +63,7 @@ const appTheme = (t, bg, tokenColors) => {
       '--secondary': quiet, '--secondary-foreground': foreground, '--muted': quiet, '--muted-foreground': text(t.quote),
       '--accent': hover, '--accent-foreground': foreground,
       '--border': raised(0.18), '--input': raised(0.22), '--ring': primary,
-      '--chart-1': onPage(t.accent, 3), '--chart-2': onPage(t.alertNote, 3), '--chart-3': onPage(t.alertTip, 3), '--chart-4': onPage(t.alertWarning, 3), '--chart-5': onPage(t.alertCaution, 3),
+      ...Object.fromEntries([t.accent, t.alertNote, t.alertTip, t.alertWarning, t.alertCaution].map((color, i) => [`--chart-${i + 1}`, underText(color, foreground, card)])),
       '--sidebar': sidebar, '--tab-bar': sidebar,
       '--chat-user-message': quiet, '--chat-code-block': block, '--chat-inline-code': block,
       '--chat-bold-foreground': text(t.strong), '--chat-muted-foreground': text(t.quote), '--chat-inline-code-foreground': text(t.inlineCode),
@@ -63,13 +72,13 @@ const appTheme = (t, bg, tokenColors) => {
       '--git-decoration-added': text(t.diffAdded, 3), '--git-decoration-modified': text(t.alertWarning, 3), '--git-decoration-deleted': text(t.diffRemoved, 3),
       '--git-decoration-renamed': text(t.alertNote, 3), '--git-decoration-untracked': text(t.alertTip, 3), '--git-decoration-copied': text(t.alertImportant, 3), '--git-decoration-ignored': text(t.codeComment, 3),
     },
-    tokenColors: tokenColors(t).map(({ scope, color }) => ({ scope, settings: { foreground: onPage(color, 3) } })),
+    tokenColors: [...tokenColors(t), { scope: 'markup.inline.raw', color: t.inlineCode }, { scope: 'punctuation.definition.list.begin.markdown', color: t.bullet }].map(({ scope, color }) => ({ scope, settings: { foreground: onPage(color, 3) } })),
   }
 }
 
-const terminalTheme = (t, bg) => {
+const terminalTheme = (t, bg, name) => {
   const dark = isDark(bg)
-  const hues = { red: t.alertCaution, green: t.alertTip, yellow: t.alertWarning, blue: t.alertNote, magenta: t.alertImportant, cyan: cyanOf(t) }
+  const hues = { red: t.alertCaution, green: t.alertTip, yellow: t.alertWarning, blue: t.alertNote, magenta: t.alertImportant, cyan: cyanOf(t, name) }
   const bright = Object.fromEntries(Object.entries(hues).map(([name, color]) => [`bright${name[0].toUpperCase()}${name.slice(1)}`, mix(color, dark ? '#ffffff' : '#000000', 0.15)]))
   return {
     schemaVersion: 1,
@@ -89,7 +98,8 @@ const hueOf = color => {
   const turn = high === r ? (g - b) / (high - low) : high === g ? 2 + (b - r) / (high - low) : 4 + (r - g) / (high - low)
   return (turn * 60 + 360) % 360
 }
-const cyanOf = t => Object.values(t).filter(color => hueOf(color) !== undefined).sort((a, b) => Math.abs(hueOf(a) - 185) - Math.abs(hueOf(b) - 185))[0]
+const CYAN = { everforest: 'inlineCode', 'gruvbox-dark': 'inlineCode', 'gruvbox-light': 'inlineCode' }
+const cyanOf = (t, name) => t[CYAN[name]] ?? [t.inlineCode, t.path, t.link, t.codeCommand, t.codeString, t.accent].filter(color => color && hueOf(color) !== undefined).sort((a, b) => Math.abs(hueOf(a) - 185) - Math.abs(hueOf(b) - 185))[0]
 
 const readme = names => [
   '# prismantis for Orca',
@@ -102,13 +112,13 @@ const readme = names => [
   '',
   '## Install',
   '',
-  'In Orca, open **Settings > Plugins**, search for **Prismantis** and press **Install**. From a copy of this repository:',
+  'On its page in Orca\'s plugin directory, press **Install**. From a copy of this repository:',
   '',
   '```bash',
   'git clone https://github.com/NahumLitvin/prismantis && orca plugin install ./prismantis/orca',
   '```',
   '',
-  'Orca switches to Catppuccin Mocha, or to Catppuccin Latte in light mode. Pick another one in **Settings > Appearance**, once for the app and once for the terminal.',
+  '**Install** in the app switches to Catppuccin Mocha, or to Catppuccin Latte in light mode. After the command, or for another theme, pick it in **Settings > Appearance**, once for the app and once for the terminal.',
   '',
   '## The rest of prismantis in Orca',
   '',
@@ -126,7 +136,7 @@ const readme = names => [
   '|---|---|',
   ...names.map(name => `| ${title(name)} | \`${name}\` |`),
   '',
-  'Orca drops a color that is hard to see on its background. Where a palette has one, this plugin makes it a little lighter or darker instead. Every palette is MIT licensed: see [the credits](https://github.com/NahumLitvin/prismantis/blob/main/plugin/THIRD_PARTY_NOTICES.md#color-palettes).',
+  'Orca drops a color that is hard to see on its background. Where a palette has one, this plugin makes it lighter or darker until Orca keeps it. Every palette is MIT licensed: see [the credits](THIRD_PARTY_NOTICES.md).',
   '',
   'This folder is generated from the Claude Code source by `npm --prefix scripts run build:codex`. Edit the source, not these files.',
   '',
@@ -143,7 +153,7 @@ export const writeOrca = ({ root, manifest, presets, backgrounds, tokenColors })
   const json = (path, value) => write(path, `${JSON.stringify(value, null, 2)}\n`)
   for (const name of names) {
     json(`themes/${name}.json`, appTheme(presets[name], backgrounds[name], tokenColors))
-    json(`terminal/${name}.json`, terminalTheme(presets[name], backgrounds[name]))
+    json(`terminal/${name}.json`, terminalTheme(presets[name], backgrounds[name], name))
   }
   const entries = folder => names.map(name => ({ id: name, title: title(name), path: `${folder}/${name}.json` }))
   const light = names.filter(name => !isDark(backgrounds[name])).length
@@ -164,11 +174,13 @@ export const writeOrca = ({ root, manifest, presets, backgrounds, tokenColors })
     screenshots: [
       { path: 'images/terminal.png', alt: 'A Claude Code reply with a table and a flowchart in an Orca terminal, both in Catppuccin Mocha', caption: 'App and terminal in one theme' },
       { path: 'images/editor.png', alt: 'A TypeScript file in the Orca code editor in Tokyo Night', caption: 'Code editor' },
-      { path: 'images/light.png', alt: 'Orca and a Claude Code reply in Catppuccin Latte', caption: 'One of six light themes' },
+      { path: 'images/light.png', alt: 'Orca and a Claude Code reply in Catppuccin Latte', caption: 'Light themes too' },
     ],
     engines: { orca: '>=1.4.246' },
     contributes: { themes: entries('themes'), terminalThemes: entries('terminal') },
   })
   copyFileSync(join(root, 'LICENSE'), join(orca, 'LICENSE'))
+  const palettes = readFileSync(join(root, 'plugin/THIRD_PARTY_NOTICES.md'), 'utf8').match(/## Color palettes\n[\s\S]*?(?=\n## |$)/)[0].trim()
+  write('THIRD_PARTY_NOTICES.md', `# Third-party notices\n\n${palettes.replace('`hooks/presets.ts`', 'the prismantis source')}\n\nThe text of the MIT license is in [LICENSE](LICENSE).\n`)
   write('README.md', readme(names))
 }

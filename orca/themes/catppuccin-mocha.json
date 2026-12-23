@@ -20,11 +20,11 @@
     "--border": "#3e3f52",
     "--input": "#45465a",
     "--ring": "#cba6f7",
-    "--chart-1": "#cba6f7",
-    "--chart-2": "#89b4fa",
-    "--chart-3": "#a6e3a1",
-    "--chart-4": "#f9e2af",
-    "--chart-5": "#f38ba8",
+    "--chart-1": "#8e74ad",
+    "--chart-2": "#6382b4",
+    "--chart-3": "#678d64",
+    "--chart-4": "#8b7f62",
+    "--chart-5": "#b96a80",
     "--sidebar": "#252536",
     "--tab-bar": "#252536",
     "--chat-user-message": "#2e2f40",
@@ -345,6 +345,18 @@
       ],
       "settings": {
         "foreground": "#89b4fa"
+      }
+    },
+    {
+      "scope": "markup.inline.raw",
+      "settings": {
+        "foreground": "#89dceb"
+      }
+    },
+    {
+      "scope": "punctuation.definition.list.begin.markdown",
+      "settings": {
+        "foreground": "#cba6f7"
       }
     }
   ]

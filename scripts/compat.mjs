@@ -77,15 +77,21 @@ check('every port points at the files it ships', () => {
 check('Orca themes match the OpenCode ones, and their text stays readable', () => {
   same(orcaThemes.join(), opencodeThemes.join(), 'the theme list')
   const { contributes, description } = json('orca/orca-plugin.json')
-  for (const kind of ['themes', 'terminalThemes']) same(contributes[kind].map(theme => theme.id).sort().join(), [...orcaThemes].sort().join(), kind)
+  for (const [kind, folder] of [['themes', 'themes'], ['terminalThemes', 'terminal']]) {
+    same(contributes[kind].map(theme => theme.path).sort().join(), orcaThemes.map(name => `${folder}/${name}.json`).sort().join(), kind)
+    for (const { id, path } of contributes[kind]) same(path, `${folder}/${id}.json`, `${kind} ${id}`)
+  }
   same(Number(description.match(/^(\d+) matching themes/)?.[1]), orcaThemes.length, 'Orca manifest')
   same(Number(read('orca/README.md').match(/(\d+) themes for the app/)?.[1]), orcaThemes.length, 'Orca README')
   for (const name of orcaThemes) {
-    const { tokens } = json(`orca/themes/${name}.json`)
-    const { terminal } = json(`orca/terminal/${name}.json`)
+    const { tokens, base } = json(`orca/themes/${name}.json`)
+    const { terminal, mode } = json(`orca/terminal/${name}.json`)
+    same(mode, base, `terminal ${name} mode`)
     same(tokens['--background'], json(`opencode/themes/prismantis-${name}.json`).theme.background, `theme ${name} background`)
     same(terminal.background, tokens['--background'], `terminal ${name} background`)
-    for (const [text, surface] of [['--foreground', '--card'], ['--muted-foreground', '--muted'], ['--primary-foreground', '--primary'], ['--text-link', '--background']]) if (contrast(tokens[text], tokens[surface]) < 4.5) throw new Error(`theme ${name}: Orca would drop ${text} on ${surface}`)
+    for (const [text, surface] of [['--foreground', '--card'], ['--muted-foreground', '--muted'], ['--primary-foreground', '--primary'], ['--text-link', '--background'], ['--primary', '--card']]) if (contrast(tokens[text], tokens[surface]) < 4.5) throw new Error(`theme ${name}: ${text} is too faint on ${surface}`)
+    for (const [token, color] of Object.entries(tokens)) if (token.startsWith('--git-decoration-') && contrast(color, tokens['--sidebar']) < 3) throw new Error(`theme ${name}: ${token} is too faint on --sidebar`)
+    for (const [ink, least] of [['foreground', 4], ...['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'].map(hue => [hue, 1.8])]) if (contrast(terminal[ink], terminal.background) < least) throw new Error(`terminal ${name}: ${ink} is too faint, ${contrast(terminal[ink], terminal.background).toFixed(2)}`)
   }
   return `${orcaThemes.length} themes, app and terminal`
 })

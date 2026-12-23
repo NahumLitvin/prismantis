@@ -346,6 +346,18 @@
       "settings": {
         "foreground": "#0969da"
       }
+    },
+    {
+      "scope": "markup.inline.raw",
+      "settings": {
+        "foreground": "#0550ae"
+      }
+    },
+    {
+      "scope": "punctuation.definition.list.begin.markdown",
+      "settings": {
+        "foreground": "#cf222e"
+      }
     }
   ]
 }

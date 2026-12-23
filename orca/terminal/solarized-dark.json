@@ -14,7 +14,7 @@
     "yellow": "#b58900",
     "blue": "#268bd2",
     "magenta": "#6c71c4",
-    "cyan": "#073642",
+    "cyan": "#2aa198",
     "white": "#93a1a1",
     "brightBlack": "#586e75",
     "brightRed": "#e1514e",
@@ -22,7 +22,7 @@
     "brightYellow": "#c09b26",
     "brightBlue": "#479cd9",
     "brightMagenta": "#8286cd",
-    "brightCyan": "#2c545e",
+    "brightCyan": "#4aafa7",
     "brightWhite": "#ffffff"
   }
 }

@@ -20,10 +20,10 @@
     "--border": "#4d535e",
     "--input": "#535965",
     "--ring": "#88c0d0",
-    "--chart-1": "#88c0d0",
-    "--chart-2": "#81a1c1",
-    "--chart-3": "#a3be8c",
-    "--chart-4": "#ebcb8b",
+    "--chart-1": "#5a7f89",
+    "--chart-2": "#657e97",
+    "--chart-3": "#6f815f",
+    "--chart-4": "#8d7a53",
     "--chart-5": "#bf616a",
     "--sidebar": "#353b47",
     "--tab-bar": "#353b47",
@@ -343,6 +343,18 @@
       "scope": [
         "markup.underline.link"
       ],
+      "settings": {
+        "foreground": "#88c0d0"
+      }
+    },
+    {
+      "scope": "markup.inline.raw",
+      "settings": {
+        "foreground": "#8fbcbb"
+      }
+    },
+    {
+      "scope": "punctuation.definition.list.begin.markdown",
       "settings": {
         "foreground": "#88c0d0"
       }

@@ -20,10 +20,10 @@
     "--border": "#34393f",
     "--input": "#3d4147",
     "--ring": "#d2a8ff",
-    "--chart-1": "#d2a8ff",
+    "--chart-1": "#b994e0",
     "--chart-2": "#58a6ff",
     "--chart-3": "#3fb950",
-    "--chart-4": "#ffa657",
+    "--chart-4": "#e0924d",
     "--chart-5": "#f85149",
     "--sidebar": "#161a20",
     "--tab-bar": "#161a20",
@@ -345,6 +345,18 @@
       ],
       "settings": {
         "foreground": "#58a6ff"
+      }
+    },
+    {
+      "scope": "markup.inline.raw",
+      "settings": {
+        "foreground": "#79c0ff"
+      }
+    },
+    {
+      "scope": "punctuation.definition.list.begin.markdown",
+      "settings": {
+        "foreground": "#ff7b72"
       }
     }
   ]

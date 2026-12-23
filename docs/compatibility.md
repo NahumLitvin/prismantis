@@ -56,7 +56,7 @@ The Claude Code themes come from `plugin/hooks/presets.ts`. Codex gets one synta
 - a version or an install pin disagrees across the Claude Code manifest, `.agents`, `opencode`, `antigravity` and `orca`, or the version in `codex` is newer than theirs;
 - a port points at a file it does not ship;
 - an OpenCode theme has no Codex twin, or the two disagree on the code color;
-- Orca's themes differ from OpenCode's, or one has text too faint for Orca to keep;
+- Orca's themes differ from OpenCode's, or their main text, links, buttons, file marks or terminal colors are too faint;
 - the theme count in a port's manifest, skill or README does not match its folder;
 - the note Codex and Antigravity send differs from one another, names the wrong surface or loses the figure hint;
 - the mermaid kinds a port names in its note, its demo, its README and this page disagree;

@@ -8,13 +8,13 @@ It holds colors only. It runs no code and asks for no access.
 
 ## Install
 
-In Orca, open **Settings > Plugins**, search for **Prismantis** and press **Install**. From a copy of this repository:
+On its page in Orca's plugin directory, press **Install**. From a copy of this repository:
 
 ```bash
 git clone https://github.com/NahumLitvin/prismantis && orca plugin install ./prismantis/orca
 ```
 
-Orca switches to Catppuccin Mocha, or to Catppuccin Latte in light mode. Pick another one in **Settings > Appearance**, once for the app and once for the terminal.
+**Install** in the app switches to Catppuccin Mocha, or to Catppuccin Latte in light mode. After the command, or for another theme, pick it in **Settings > Appearance**, once for the app and once for the terminal.
 
 ## The rest of prismantis in Orca
 
@@ -50,6 +50,6 @@ Then run `/prismantis setup` in Claude Code and pick the theme you use in Orca. 
 | Morning Haze | `morning-haze` |
 | Bailu Light | `bailu-light` |
 
-Orca drops a color that is hard to see on its background. Where a palette has one, this plugin makes it a little lighter or darker instead. Every palette is MIT licensed: see [the credits](https://github.com/NahumLitvin/prismantis/blob/main/plugin/THIRD_PARTY_NOTICES.md#color-palettes).
+Orca drops a color that is hard to see on its background. Where a palette has one, this plugin makes it lighter or darker until Orca keeps it. Every palette is MIT licensed: see [the credits](THIRD_PARTY_NOTICES.md).
 
 This folder is generated from the Claude Code source by `npm --prefix scripts run build:codex`. Edit the source, not these files.
