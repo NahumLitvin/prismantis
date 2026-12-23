@@ -8,9 +8,9 @@ A theme plugin for [Orca](https://github.com/stablyai/orca), replies that draw r
 
 ### Added
 
-- An Orca plugin with 19 themes, 13 dark and 6 light. Each one colors Orca's app, chat view, code editor and terminal, so the window matches the reply. It holds colors only and asks for no access. See [the Orca plugin](../orca/README.md) ([#771](https://github.com/NahumLitvin/prismantis/pull/771)).
+- An Orca plugin with 19 themes, 13 dark and 6 light. Each one colors Orca's app, chat view, code editor and terminal, so the window matches the reply. It holds colors only and asks for no access. See [the Orca plugin](https://github.com/NahumLitvin/prismantis/blob/main/orca/README.md) ([#771](https://github.com/NahumLitvin/prismantis/pull/771)).
 - `flowStyle`, `boxes` by default: in the Claude Code desktop app, `cards` and `outline` draw a flowchart that is one straight line of steps as a list in panels, one per `subgraph`. The rows are text you can select, and they wrap to the window. It has a step in `/prismantis setup` ([#770](https://github.com/NahumLitvin/prismantis/pull/770)).
-- Orca's terminal is known by name. Hebrew and Arabic read right to left there, also in Agent Teams panes, pictures follow Orca's Inline Images setting, and `/prismantis` says when Claude Code started without them ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#767](https://github.com/NahumLitvin/prismantis/pull/767)).
+- Orca's terminal is known by name. Hebrew and Arabic read right to left there, also in Agent Teams panes, pictures follow Orca's Inline Images setting, and `/prismantis` says when Claude Code started without them. Over SSH, where the name may not arrive, set `rtl` to `orca` ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#767](https://github.com/NahumLitvin/prismantis/pull/767)).
 - In Orca, a path with a line, plain or in a code span, opens Orca's editor at that line and column. Links that Orca cannot open show their address ([#766](https://github.com/NahumLitvin/prismantis/pull/766), [#767](https://github.com/NahumLitvin/prismantis/pull/767)).
 
 ### Fixed
