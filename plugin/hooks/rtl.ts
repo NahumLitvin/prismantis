@@ -218,11 +218,11 @@ const clusters = (text: string): string[] => units(text, { wrap: [], leaf: 'text
 
 const RUN = new RegExp(`(?:${R.source}|\\p{M})+`, 'gu')
 
-const LONE = /[،٫٬﴾﴿]/
+const LONE = /[،٫٬﴾﴿٠-٩۰-۹]/
 
-const PINNED_RUN = new RegExp(`${LONE.source}|${R.source}(?:(?!${LONE.source})${R.source}|\\p{M})*|[٠-٩۰-۹]+`, 'gu')
+const PINNED_RUN = new RegExp(`${LONE.source}|${R.source}(?:(?!${LONE.source})${R.source}|\\p{M})*`, 'gu')
 
-const pinned = (text: string): string => text.replace(PINNED_RUN, run => (R.test(run) ? clusters(run).reverse().join('') : run) + PIN)
+const pinned = (text: string): string => text.replace(PINNED_RUN, run => clusters(run).reverse().join('') + PIN)
 
 const shapeText = (text: string, shape: Shape): string =>
   shape === 'pinned' ? pinned(text) : !R.test(text) ? text : shape === 'words' ? text.replace(RUN, run => clusters(run).reverse().join('')) : shape === 'inverse' ? terminalBidi(units(text, { wrap: [], leaf: 'text' })).map(u => u.ch).join('') : text
@@ -435,8 +435,6 @@ const engineLabel = byWords(words => (baseOf(words) === 'R' ? terminalBidi(reord
 
 const visualLabel = byWords(words => reorder(words, baseOf(words)))
 
-const pinKind = (ch: string): 'lone' | 'letters' | 'digits' | null => (LONE.test(ch) ? 'lone' : R.test(ch) ? 'letters' : /[٠-٩۰-۹]/.test(ch) ? 'digits' : null)
-
 const hold = (chars: string[], label: (all: Cell[]) => Cell[], blank: string[]): Held => {
   const held: Held = { cells: [], from: [] }
   let run: Cell[] = []
@@ -474,16 +472,13 @@ export const holdVisual = (chars: string[]): Held => (chars.some(ch => R.test(ch
 
 const holdPinned = (chars: string[], inks: readonly unknown[] = []): Held => {
   const { cells, from } = holdVisual(chars)
-  const joins = (at: number): boolean => {
-    const kind = pinKind(cells[at]!)
-    return at > 0 && kind !== null && kind !== 'lone' && pinKind(cells[at - 1]!) === kind && inks[from[at - 1]!] === inks[from[at]!]
-  }
+  const inWord = (at: number): boolean => R.test(cells[at] ?? '') && !LONE.test(cells[at]!)
   const runs: number[][] = []
-  cells.forEach((_, at) => (joins(at) ? runs.at(-1)!.push(at) : runs.push([at])))
-  const order = runs.map(run => (pinKind(cells[run[0]!]!) === 'letters' ? run.reverse() : run))
+  cells.forEach((_, at) => (inWord(at) && inWord(at - 1) && inks[from[at - 1]!] === inks[from[at]!] ? runs.at(-1)!.unshift(at) : runs.push([at])))
+  const pins = (run: number[]): boolean => R.test(cells[run[0]!]!) || LONE.test(cells[run[0]!]!)
   return {
-    cells: order.flatMap(run => [...run.map(at => cells[at]!), ...(pinKind(cells[run[0]!]!) ? [PIN] : [])]),
-    from: order.flatMap(run => [...run, ...(pinKind(cells[run[0]!]!) ? [run.at(-1)!] : [])].map(at => from[at]!)),
+    cells: runs.flatMap(run => [...run.map(at => cells[at]!), ...(pins(run) ? [PIN] : [])]),
+    from: runs.flatMap(run => (pins(run) ? [...run, run.at(-1)!] : run).map(at => from[at]!)),
   }
 }
 
