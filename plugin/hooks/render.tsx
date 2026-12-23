@@ -1401,6 +1401,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
   const ruleChar = style.tableStyle === 'grid' ? '━' : '─'
   const justify = (c: number) =>
     base.align[c] === 'right' ? 'flex-end' : base.align[c] === 'center' ? 'center' : 'flex-start'
+  const cellSide = (c: number, isRight: boolean) => (isRight && base.align[c] !== 'center' ? 'flex-end' : justify(c))
 
   const rule = (k: string, heavy: boolean) => (
     <Box key={k} flexDirection="row" columnGap={columnGap} {...laidRuleSpace(style)}>
@@ -1426,7 +1427,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       const cell = flowOf({ ...style, shape: 'visual' }, cells[c]!, Infinity)
       const content = cell ? cell.lines[0]! : cells[c]!
       const pad = Math.max(0, widths[c]! - width(inlineText(content)))
-      const side = cell?.base === 'R' && base.align[c] !== 'center' ? 'flex-end' : justify(c)
+      const side = cellSide(c, true)
       const before = side === 'flex-end' ? pad : side === 'center' ? Math.floor(pad / 2) : 0
       parts.push({ kind: 'text', text: ' '.repeat(before) }, ...(isHeader ? [{ kind: 'strong' as const, children: content }] : content), { kind: 'text', text: ' '.repeat(pad - before) })
     })
@@ -1442,7 +1443,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
         const w = widths[c]!
         const cell = cellFlow(style, cells[c]!, held, marked)
         const content = cell ? cell.lines[0]! : cells[c]!
-        const side = mirror ? (base.align[c] === 'center' ? 'center' : 'flex-start') : cell?.base === 'R' && block.align[c] !== 'center' ? 'flex-end' : justify(c)
+        const side = mirror ? (base.align[c] === 'center' ? 'center' : 'flex-start') : cellSide(c, rtl || cell?.base === 'R')
         const runs = laidBreak(style, isHeader ? headerRuns(content) : content, words[c]!)
         const face = isHeader ? { bold: true, color: t.tableHeader } : look(at)(c, cells[c]!, own({ color: t.tableText }))
         const numberFace = numberPaint(face, isHeader, t)
@@ -4358,20 +4359,20 @@ const renderExpandedShell = (el: ElementTable, style: Style, row: ToolRow & { ou
   )
 }
 
-const GROUPS: [RegExp, string, string][] = [
-  [/^(Bash|PowerShell)$/, 'ran', 'command'],
-  [/^Read$/, 'read', 'file'],
-  [/^(Write|Edit|MultiEdit|NotebookEdit)$/, 'edited', 'file'],
-  [/^(Grep|Glob)$/, 'searched', 'pattern'],
-  [/^(WebFetch|WebSearch)$/, 'fetched', 'page'],
-  [/^(Agent|Task)$/, 'delegated', 'task'],
+const GROUPS: [RegExp, string, string, string][] = [
+  [/^(Bash|PowerShell)$/, 'ran', 'running', 'command'],
+  [/^Read$/, 'read', 'reading', 'file'],
+  [/^(Write|Edit|MultiEdit|NotebookEdit)$/, 'edited', 'editing', 'file'],
+  [/^(Grep|Glob)$/, 'searched', 'searching', 'pattern'],
+  [/^(WebFetch|WebSearch)$/, 'fetched', 'fetching', 'page'],
+  [/^(Agent|Task)$/, 'delegated', 'delegating', 'task'],
 ]
 
-export const groupSummary = (calls: readonly { tool: string }[]): string => {
+export const groupSummary = (calls: readonly { tool: string }[], isRunning = false): string => {
   const counts = new Map<string, number>()
   for (const call of calls) {
-    const [, verb, noun] = GROUPS.find(([re]) => re.test(call.tool)) ?? [, 'used', call.tool.replace(MCP_PREFIX, '$1 ')]
-    const label = `${verb} ${noun}`
+    const [, past, now, noun] = GROUPS.find(([re]) => re.test(call.tool)) ?? [, 'used', 'using', call.tool.replace(MCP_PREFIX, '$1 ')]
+    const label = `${isRunning ? now : past} ${noun}`
     counts.set(label, (counts.get(label) ?? 0) + 1)
   }
   const parts = [...counts].map(([label, n]) => {
@@ -4388,10 +4389,12 @@ const quietResults = (el: ElementTable, style: Style, calls: readonly (ToolRow &
   return calls.flatMap((c, i) => (c.isErrored || c.output === undefined || !isShell(c) || isReadOnlyCall(c.tool, c.input) || holdsImage(c.output) ? [] : [<el.Box key={`o${i}`}>{renderShellResult(el, style, c.output)}</el.Box>]))
 }
 
+export const isUnfinished = (c: Omit<ToolRow, 'tool' | 'input'> & { output?: unknown }): boolean => c.isRunning || (c.output === undefined && !c.isErrored && !c.isInterrupted)
+
 const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns: number, engine?: RenderElement): RenderElement => {
   const t = style.theme
   const failed = calls.filter(c => c.isErrored)
-  const running = isActive && calls.some(c => c.isRunning)
+  const running = isActive && calls.some(isUnfinished)
   const dot = failed.length ? t.codeFlag : running ? t.accent : t.number
   const labels = calls.map(c => callPieces(c, style)).filter((l, i, all) => pieceText(l) !== (i ? pieceText(all[i - 1]!) : undefined))
   const label = labels.map(pieceText).join(' · ')
@@ -4415,12 +4418,12 @@ export const renderToolGroup = (el: ElementTable, style: Style, calls: readonly 
   const { Text } = el
   const t = style.theme
   const failed = calls.filter(c => c.isErrored).length
-  const running = isActive && calls.some(c => c.isRunning)
+  const running = isActive && calls.some(isUnfinished)
   const dot = failed ? t.codeFlag : running ? t.accent : t.number
   const last = calls[calls.length - 1]
   const lastFound = last ? targetOf(style, last.input, ['command', ...TARGET_FIELDS]) : {}
   const lastTarget = lastFound.target?.split('\n')[0]
-  const summary = groupSummary(calls)
+  const summary = groupSummary(calls, running)
   const label = `${summary}${failed ? ` · ${failed} failed` : ""}${lastTarget ? ` · last: ${lastTarget}` : ""}`
   return overCountLine(el, columns, toolLayout(el, style, columns, label, dot, running, (
       <Text wrap="truncate-end" dimColor={toolDim(style)}>
@@ -4480,7 +4483,8 @@ const headDot = (style: Pick<Style, 'smallDot'>): string => (style.smallDot ? '�
 
 const youHead = (style: Style): string => {
   if (style.promptAlign === 'left') return style.bubbleLabels === 'small' ? '● You' : `${headDot(style)}  You`
-  return style.bubbleLabels === 'small' ? 'You ● ' : `You  ${headDot(style)} `
+  if (style.bubbleLabels === 'small') return 'You ● '
+  return style.smallDot ? 'You  ● ' : 'You ⬤  '
 }
 
 const claudeHead = (style: Style): string => style.bubbleLabels === 'small' ? '● Claude' : `${headDot(style)}  Claude`
@@ -4586,7 +4590,7 @@ export const renderUserPrompt = (el: ElementTable, style: Style, typed: string, 
   const content = stamp === null ? body : <Box flexDirection="row">{rtl ? body : stamp}{rtl ? stamp : body}</Box>
   if (isChatPrompt(style)) return chatPrompt(el, style, content, chatSize(style, hebrew, marked.map(inlineText), columns, time, rows.some(line => own(line) !== undefined)), below)
   if (style.promptStyle === 'wide') {
-    return <Box borderStyle="round" borderColor={t.accent} paddingX={1} alignSelf={rtl ? 'flex-end' : 'flex-start'} width="100%">{content}</Box>
+    return <Box borderStyle="round" borderColor={t.accent} paddingX={1} justifyContent={rtl ? 'flex-end' : 'flex-start'} width="100%">{content}</Box>
   }
   const room = columns - 2 - (time === undefined ? 0 : time.length + 1)
   const tall = rows.reduce((sum, line) => sum + (own(line) === undefined ? textRows(told(line), room) : own(line)!.split('\n').length + 4), 0)

@@ -27,4 +27,4 @@
 sudo apt install -y copyq && copyq --start-server && copyq config autostart true
 ```
 
-Clicking works where the terminal passes clicks through, as fullscreen mode does. Terminals with copy-on-select, such as Warp, may grab the word "copy" instead.
+Clicking works where the terminal passes clicks through, as fullscreen mode does. Terminals with copy-on-select, such as Warp, may grab the word "copy" instead. In a split terminal, the first click on another pane only moves the focus there, so click the button again.
