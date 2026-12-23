@@ -383,6 +383,17 @@ test('auto in Orca lays Hebrew out from the right, also when Orca was started fr
   await ui.unmount()
 })
 
+for (const [tmux, right] of [['/tmp/orca-claude-agent-teams/team-1,0,1', true], ['/tmp/tmux-501/default,0,1', false]] as const) {
+  test(`auto ${right ? 'knows Orca behind its Agent Teams panes' : 'leaves a real tmux alone'}`, async ($, on) => {
+    mock.env(on, { TERM: 'screen-256color', TMUX: tmux })
+    on('session.start', () => ({ cwd: '/tmp' }))
+    await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true })
+    const ui = await $.ui.mount(mount('שלום עולם'))
+    expect((await ui.findAll({ type: 'Box' })).some(b => b.props.alignItems === 'flex-end')).toBe(right)
+    await ui.unmount()
+  })
+}
+
 test('Alacritty started from Orca is still Alacritty', async ($, on) => {
   mock.env(on, { ...ORCA, TERM: 'alacritty' })
   on('session.start', () => ({ cwd: '/tmp' }))

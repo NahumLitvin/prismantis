@@ -1749,6 +1749,36 @@ test('in Orca paths link without FORCE_HYPERLINK', async ($, on) => {
   await ui.unmount()
 })
 
+for (const [where, env, lines] of [
+  ['in Orca carries its line, which Orca opens the file at', { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color' }, ['#L42', '#L7C3', '#L9', '#L12C4', '', '', '#L42']],
+  ['in another terminal links the file alone', { TERM_PROGRAM: 'ghostty' }, ['', '', undefined, undefined, '', '', '']],
+] as const) {
+  test(`a path with a line number ${where}`, async ($, on) => {
+    filesAt(on, '2.1.289', { ...env, FORCE_HYPERLINK: '1' })
+    if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+    const paths = ['/srv/a.ts:42', '/srv/b.ts:7:3', '`/srv/c.ts:9`', '`/srv/d.ts:12:4`', '/srv/e.ts: 5 lines', '/srv/f.ts:4x']
+    const ui = await $.ui.mount(mount(`${paths.join(', ')}\n\n- **/srv/g.ts:42**`))
+    const found = (await ui.findAll({ type: 'Link' })).map(l => l.props.href as string)
+    expect(found).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'].flatMap((name, i) => (lines[i] === undefined ? [] : [`file:///srv/${name}.ts${lines[i]}`])))
+    expect(await ui.find({ text: /\/srv\/c\.ts:9/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
+
+for (const [where, env, said] of [
+  ['its own claude alias started it', {}, true],
+  ['Orca turned them on', { CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' }, false],
+  ['the person turned them off', { CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '0' }, false],
+  ['its Inline Images setting is off', { ORCA_IMAGE_PROTOCOL: '' }, false],
+  ['the terminal is another one', { TERM_PROGRAM: 'ghostty' }, false],
+] as const) {
+  test(`/prismantis in Orca ${said ? 'says why pictures are off' : 'says nothing about pictures'} when ${where}`, async ($, on) => {
+    mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', ORCA_IMAGE_PROTOCOL: 'kitty', ...env })
+    const help = await $.command.run({ command: 'prismantis', args: '', origin: { kind: 'composer' as const }, presentation: { isFullscreen: false, columns: 120 } })
+    expect(JSON.stringify(help).includes('CLAUDE_CODE_FORCE_TERMINAL_IMAGES')).toBe(said)
+  })
+}
+
 for (const [where, surface, base, env] of [
   ['on Claude Code 2.1.288, which refuses file hyperlinks', 'terminal', '2.1.288', {}],
   ['when the Claude Code version is unknown', 'terminal', undefined, {}],

@@ -20,18 +20,20 @@ prismantis is one Claude Code plugin and three ports generated from the same ses
 
 ## Orca
 
-[Orca](https://github.com/stablyai/orca) runs Claude Code in its own terminal, which is built on the same engine as the VS Code terminal. prismantis finds it by `TERM_PROGRAM=Orca`, so there is nothing to set.
+[Orca](https://github.com/stablyai/orca) runs Claude Code in its own terminal, which is built on the same engine as the VS Code terminal. prismantis finds it by `TERM_PROGRAM=Orca`, so there is nothing to set. It also knows Orca's Agent Teams panes, which look like tmux.
 
 | In an Orca terminal | |
 |---|---|
 | Tables, headings, code, diagrams, figures, tool rows, themes | as in any truecolor terminal |
-| Images, LaTeX math, round pies | drawn as pictures while Orca's Inline Images setting is on, its default. Off, they draw as text. If you start Claude Code through your own `claude` alias or function, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` yourself |
-| Web links, paths and `file://` links | open on click. Over SSH, paths and `file://` links stay text, as in every terminal |
+| Images, LaTeX math, round pies | drawn as pictures while Orca's Inline Images setting is on, its default. Off, they draw as text. If you start Claude Code through your own `claude` alias or function, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` yourself; `/prismantis` says so when it is missing. After Orca reloads its window, press Ctrl+L to bring the pictures back |
+| Web links, paths and `file://` links | a click opens Orca's menu, Cmd+click opens the link at once. A path with a line, like `src/app.ts:12`, opens Orca's editor at that line. Over SSH, paths and `file://` links stay text, as in every terminal |
 | Editor, Obsidian and Slack app links | Orca opens only web and file links. Outside fullscreen, editor and Obsidian links show their address as text, and `slackTeams` links keep their web address |
 | Hebrew and Arabic | right to left with `rtl: auto`. Over SSH the terminal's name may not arrive, so set `rtl` to `orca` there |
-| Chat UI | Orca draws that view itself and a mod cannot draw in it. Use the terminal view for prismantis |
+| Chat UI | Orca draws that view itself and a mod cannot draw in it. Use the terminal view for prismantis. A figure from an earlier terminal reply shows its color marks there, like `{warn:full}` |
+| Light mode | `themeLight` follows macOS, not Orca. With a light Orca on a dark Mac, set `theme` to a light one |
+| Agent Teams native panes | run as tmux, so fills are gray, as in tmux |
 
-This comes from Orca 1.4.320's source and from real Claude Code sessions started with the variables Orca sets, drawn with the same terminal engine. It has not been checked by hand inside Orca. Codex, OpenCode and Antigravity in an Orca terminal use their ports, as in the table above.
+Checked inside Orca 1.4.321 on macOS with replayed sessions: every element of `/prismantis demo` and `demo-rtl`, light and dark, copy buttons, folds, message arrows, setup, split panes and narrow panes. SSH, WSL and real tmux inside Orca come from its source only. Codex, OpenCode and Antigravity in an Orca terminal use their ports, as in the table above.
 
 ## The same session note
 
