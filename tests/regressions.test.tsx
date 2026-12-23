@@ -1079,7 +1079,7 @@ for (const [where, surface, base, isFullscreen] of [
 test('Orca opens no app links outside fullscreen, so editor, Obsidian and Slack app links show their address or keep the web one', { options: { slackTeams: 'example.slack.com=T0123456789' } }, async ($, on) => {
   claudeAt(on, '2.1.294')
   mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', FORCE_HYPERLINK: '1' })
-  if (!(await linksHttp($.ui.mount(mount('[x](/x) https://example.com'))))) return
+  if (!(await linksHttp($.ui.mount({ ...mount('[x](vscode://file/C:/x.md)'), viewport: { columns: 120, rows: 40, isFullscreen: true } })))) return
   const slack = 'https://example.slack.com/archives/C0123456789/p1700000000000100'
   const sample = `[note](vscode://file/home/me/notes.md:12) [vault](obsidian://open?vault=notes&file=todo) [thread](${slack}) [site](https://example.com)`
   const hrefs = async (isFullscreen: boolean) => {

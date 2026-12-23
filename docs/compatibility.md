@@ -26,7 +26,7 @@ prismantis is one Claude Code plugin and three ports generated from the same ses
 |---|---|
 | Tables, headings, code, diagrams, figures, tool rows, themes | as in any truecolor terminal |
 | Images, LaTeX math, round pies | drawn as pictures while Orca's Inline Images setting is on, its default. Off, they draw as text. If you start Claude Code through your own `claude` alias or function, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` yourself |
-| Web links, paths and `file://` links | open on click |
+| Web links, paths and `file://` links | open on click. Over SSH, paths and `file://` links stay text, as in every terminal |
 | Editor, Obsidian and Slack app links | Orca opens only web and file links. Outside fullscreen, editor and Obsidian links show their address as text, and `slackTeams` links keep their web address |
 | Hebrew and Arabic | right to left with `rtl: auto`. Over SSH the terminal's name may not arrive, so set `rtl` to `orca` there |
 | Chat UI | Orca draws that view itself and a mod cannot draw in it. Use the terminal view for prismantis |

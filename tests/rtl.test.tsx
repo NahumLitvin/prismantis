@@ -353,6 +353,7 @@ test('an Arabic decimal keeps its digits in order on every terminal that gets re
     const nodes: Inline[] = [{ kind: 'text', text: `وزن ١٢${sign}٥ كيلو` }]
     const line = (shape: 'visual' | 'words' | 'inverse' | 'pinned') => inlineText(flow(nodes, 100, measure, shape)!.lines[0]!).replace(/\u034F/g, '')
     for (const shape of ['visual', 'words', 'inverse', 'pinned'] as const) expect(line(shape)).toContain(`١٢${sign}٥`)
+    expect(inlineText(flow(nodes, 100, measure, 'pinned')!.lines[0]!)).toContain([...`١٢${sign}٥`].map(ch => `${ch}\u034F`).join(''))
   }
 })
 
