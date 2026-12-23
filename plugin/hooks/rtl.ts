@@ -403,7 +403,7 @@ const rightToLeft = <U extends Unit>(all: U[], base = baseOf(all)): U[] => (base
 export const heldCell = (nodes: Inline[], whole: Inline[]): Flow => {
   const all = flatten(whole)
   const base = firstStrong(all) === 'R' ? 'R' : baseOf(all)
-  return { base, lines: [rebuild(rightToLeft(flatten(nodes), base))] }
+  return { base, lines: [containsRtl(nodes) ? rebuild(rightToLeft(flatten(nodes), base)) : nodes] }
 }
 
 const byWords = (label: (words: Cell[]) => Cell[]) => (all: Cell[]): Cell[] => {

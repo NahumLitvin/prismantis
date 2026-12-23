@@ -835,6 +835,14 @@ test('iTerm keeps every wrapped line of a held cell that opens in Hebrew on the 
   await ui.unmount()
 })
 
+test('iTerm keeps a footnote mark clickable on an all-English line of a held cell that opens in Hebrew', { options: { rtl: 'iterm', tableStyle: 'box' } }, async ($, on) => {
+  claudeAt(on, '2.1.295')
+  if (!(await linksHttp($.ui.mount(mount('Fast[^a].\n\n[^a]: Measured twice.'))))) return
+  const ui = await $.ui.mount(mount('| night | result |\n|---|---|\n| ok | בדיקת unit tests on the main branch and the release branch for every nightly[^1] build |\n| ok | fine |\n\n[^1]: one', 40))
+  expect((await ui.findAll({ type: 'Button', text: /^¹$/ })).length).toBe(1)
+  await ui.unmount()
+})
+
 test('iTerm holds every row of a mostly English rules table, the rules included, so the columns stay lined up', { options: { rtl: 'iterm', tableStyle: 'rules' } }, async $ => {
   const ui = await $.ui.mount(mount(MIXED_TABLE))
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
