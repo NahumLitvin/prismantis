@@ -600,6 +600,9 @@ test('a state diagram gives a transition label a row of its own, off the boxes',
   expect(art.split('\n').find(line => line.includes('lease'))).not.toMatch(/[─╭╮╰╯┌┐└┘┬┴]/)
   const plain = 'stateDiagram-v2\n  Idle --> Pooled\n  Pooled --> Running'
   expect(mermaidText(plain, false, 100)!.split('\n').length).toBeLessThan(art.split('\n').length)
+  for (const source of ['%% pool\nstateDiagram-v2\n  Pooled --> Running : lease', '%%{init: {"theme":"dark"}}%%\nstateDiagram-v2\n  Pooled --> Running : lease', 'stateDiagram-v2\n  Pooled --> Running : lease\n  state Busy {\n    direction LR\n    A --> B\n  }']) {
+    expect(mermaidText(source, false, 100)!.split('\n').find(line => line.includes('lease'))).not.toMatch(/[─╭╮╰╯┌┐└┘┬┴]/)
+  }
   expect(mermaidText('stateDiagram-v2\n  direction LR\n  Pooled --> Running : lease', false, 100)).toContain('lease')
 })
 

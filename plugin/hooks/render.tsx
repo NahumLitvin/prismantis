@@ -4372,7 +4372,7 @@ const quietResults = (el: ElementTable, style: Style, calls: readonly (ToolRow &
   return calls.flatMap((c, i) => (c.isErrored || c.output === undefined || !isShell(c) || isReadOnlyCall(c.tool, c.input) || holdsImage(c.output) ? [] : [<el.Box key={`o${i}`}>{renderShellResult(el, style, c.output)}</el.Box>]))
 }
 
-const isUnfinished = (c: ToolRow & { output?: unknown }): boolean => c.isRunning || (c.output === undefined && !c.isErrored && !c.isInterrupted)
+export const isUnfinished = (c: Omit<ToolRow, 'tool' | 'input'> & { output?: unknown }): boolean => c.isRunning || (c.output === undefined && !c.isErrored && !c.isInterrupted)
 
 const quietToolGroup = (el: ElementTable, style: Style, calls: readonly (ToolRow & { output?: unknown })[], isActive: boolean, columns: number, engine?: RenderElement): RenderElement => {
   const t = style.theme

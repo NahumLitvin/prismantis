@@ -1369,6 +1369,20 @@ test('runningDot blink blinks a running tool\'s dot while the call runs and stop
   await row.unmount()
 })
 
+test('runningDot blink blinks the dot of a group that waits for your permission, as its text says Running', { options: { toolStyle: 'classic', runningDot: 'blink' } }, async ($, on) => {
+  engine(on)
+  const clock = mock.clock(on)
+  const ui = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'ToolGroup', props: { calls: [call('Bash', { command: 'curl example.com' }, 'wait-1')], isActive: true, isExpanded: false } })
+  await clock.settle()
+  const seen = new Set<unknown>()
+  for (let i = 0; i < 4; i++) {
+    seen.add((await ui.find({ type: 'Text', text: /^[●◌ ]$/ }))?.children?.[0])
+    await clock.advance(500)
+  }
+  expect([...seen].sort()).toEqual([' ', '●'])
+  await ui.unmount()
+})
+
 test('runningDot blink stops blinking when a running call is refused or interrupted', { options: { toolStyle: 'classic', runningDot: 'blink' } }, async ($, on) => {
   engine(on)
   const clock = mock.clock(on)
