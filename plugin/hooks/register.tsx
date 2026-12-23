@@ -1556,7 +1556,7 @@ export const register: Register = (on, options) => {
       await probe($, style, probes)
       return { text: rtlShowcaseText() }
     }
-    if (sub !== 'theme') return { text: `${helpText(PRESET_NAMES)}${await orcaNote($)}` }
+    if (sub !== 'theme') return { text: `${helpText(PRESET_NAMES)}${await orcaNote($).catch(() => '')}` }
     if (!name) return { text: currentTheme(picked) }
     if (!THEME_ARGS.includes(name)) return { text: `Unknown theme "${name}". Themes: ${PRESET_NAMES.join(', ')}, random` }
     return { text: await setTheme($, picked, name) }
