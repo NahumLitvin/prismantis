@@ -11,7 +11,7 @@ import { decodeEntities } from './markdown'
 import type { Drawn } from './render'
 import { cells, graphemes, width } from './layout'
 import { artFace, heldLtr, mirrored, remember } from './render'
-import { asIs, hasRtl, holdEngine, holdRow, holdVisual, led } from './rtl'
+import { asIs, hasRtl, holdEngine, holdRow, labelHold, led } from './rtl'
 import type { Style, Theme } from './theme'
 import { gitGraphText } from './gitgraph'
 import { journeyText } from './journey'
@@ -351,11 +351,11 @@ const painting = (theme: Theme, art: string, slices?: number[][], series?: numbe
 
 export const boxArt = ({ Box, Text }: ElementTable, style: Style, art: string, key: string, marks: [string[], Mark][] = [], slices?: number[][], series?: number[][]): RenderElement => {
   const { grid, colors } = painting(style.theme, art, slices, series)
-  const visual = style.reorder && style.shape === 'visual' && hasRtl(art)
+  const holdLabels = style.reorder && hasRtl(art) ? labelHold(style.shape) : null
   return (
     <Box key={key} flexDirection="column" paddingLeft={mirrored(style) ? 0 : 2}>
       {grid.map((row, i) => {
-        const { cells: chars, from } = mirrored(style) ? led(row, holdRow(row)) : style.shape === 'engine' ? holdEngine(row) : visual ? holdVisual(row) : asIs(row)
+        const { cells: chars, from } = mirrored(style) ? led(row, holdRow(row)) : style.shape === 'engine' ? holdEngine(row) : holdLabels ? holdLabels(row) : asIs(row)
         const marked: (Mark | undefined)[] = row.map(() => undefined)
         for (const [phrase, mark] of marks)
           for (let c = 0; c + phrase.length <= row.length; c++)

@@ -83,13 +83,13 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `diagramHintsWhen` | `every` (each prompt), `once` (static hints first and after compaction or `/clear`, pane and LaTeX hints when they change) | `every` |
 | `issueHint` | `true`, `false` | `true` |
 | `keyPointHint` | `true` (each prompt carries a model-only note asking for each reply's key points in bold), `false` | `false` |
-| `rtl` | `auto`, a terminal (`warp`, `kitty`, `apple-terminal`, `iterm`, `ghostty`, `wezterm`, `vscode`, `alacritty`, `windows-terminal`, `gnome`, `konsole`), `off` | `auto` |
+| `rtl` | `auto`, a terminal (`warp`, `kitty`, `apple-terminal`, `iterm`, `ghostty`, `wezterm`, `vscode`, `alacritty`, `windows-terminal`, `gnome`, `konsole`, `orca`), `off` | `auto` |
 | `mermaid` | `true`, `false` | `true` |
 | `mermaidAscii` | `true`, `false` | `false` |
 | `codeStyle` | `plain` (no frame), `framed` (a rounded box), `filled` (a background, or the box in a theme with no colors), `card` (a rounded box on a background) | `plain` |
 | `planStyle` | `off` (Claude Code's own plain plan), `bare` (an approved plan drawn like a reply, with a `copy plan` button), `card` (the same in a rounded frame); see [Plans](tool-output.md#plans) | `off` |
 | `pieStyle` | `round` (a circle with a legend), `bars` (one bar per slice) | `round` |
-| `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty, Ghostty and iTerm2 3.5 or later in fullscreen, never wider than the terminal | `small` |
+| `imageSize` | `small` (20 rows), `medium` (40 rows), `large` (60 rows): the tallest a Markdown image draws in kitty, Ghostty, Orca and iTerm2 3.5 or later in fullscreen, never wider than the terminal | `small` |
 | `latex` | `true`, `false` | `false` |
 | `slackTeams` | `host=id` pairs separated by commas, such as `acme.slack.com=T0123456789` or `acme.enterprise.slack.com=E0123456789`; a click on a message link to one of these hosts opens the Slack app, see [Links](appearance.md) | empty |
 | `namedFileLinks` | `true`, `false`; a `file://` link to a file under your home or project folder draws as its name alone and still opens on click, see [Links](appearance.md) | `false` |

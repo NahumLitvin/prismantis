@@ -18,6 +18,21 @@ prismantis is one Claude Code plugin and three ports generated from the same ses
 
 ![Antigravity drawing a table, a flowchart and a figure from a prismantis reply](compare/antigravity.png)
 
+## Orca
+
+[Orca](https://github.com/stablyai/orca) runs Claude Code in its own terminal, which is built on the same engine as the VS Code terminal. prismantis finds it by `TERM_PROGRAM=Orca`, so there is nothing to set.
+
+| In an Orca terminal | |
+|---|---|
+| Tables, headings, code, diagrams, figures, tool rows, themes | as in any truecolor terminal |
+| Images, LaTeX math, round pies | drawn as pictures while Orca's Inline Images setting is on, its default. Off, they draw as text. If you start Claude Code through your own `claude` alias or function, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1` yourself |
+| Web links, paths and `file://` links | open on click |
+| Editor, Obsidian and Slack app links | Orca opens only web and file links. Outside fullscreen, editor and Obsidian links show their address as text, and `slackTeams` links keep their web address |
+| Hebrew and Arabic | right to left with `rtl: auto`. Over SSH the terminal's name may not arrive, so set `rtl` to `orca` there |
+| Chat UI | Orca draws that view itself and a mod cannot draw in it. Use the terminal view for prismantis |
+
+This comes from Orca 1.4.320's source and from real Claude Code sessions started with the variables Orca sets, drawn with the same terminal engine. It has not been checked by hand inside Orca. Codex, OpenCode and Antigravity in an Orca terminal use their ports, as in the table above.
+
 ## The same session note
 
 Every surface sends the model the same note, built in `plugin/hooks/help.ts` and `plugin/hooks/figure.ts`. A short paragraph before it names the surface and says what that surface draws itself, so the note asks for a table, a diagram or a figure the same way everywhere, and a port never keeps its own copy to fall behind.

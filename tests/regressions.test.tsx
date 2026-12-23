@@ -1076,6 +1076,32 @@ for (const [where, surface, base, isFullscreen] of [
   })
 }
 
+test('Orca opens no app links outside fullscreen, so editor, Obsidian and Slack app links show their address or keep the web one', { options: { slackTeams: 'example.slack.com=T0123456789' } }, async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-256color', FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](/x) https://example.com'))))) return
+  const slack = 'https://example.slack.com/archives/C0123456789/p1700000000000100'
+  const sample = `[note](vscode://file/home/me/notes.md:12) [vault](obsidian://open?vault=notes&file=todo) [thread](${slack}) [site](https://example.com)`
+  const hrefs = async (isFullscreen: boolean) => {
+    const ui = await $.ui.mount({ ...mount(sample), viewport: { columns: 200, rows: 40, isFullscreen } })
+    const links = (await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))
+    const shown = await ui.find({ type: 'Text', text: /^note \(vscode:\/\/file\/home\/me\/notes\.md:12\)$/ })
+    await ui.unmount()
+    return { links, addressShown: shown !== undefined }
+  }
+  expect(await hrefs(false)).toEqual({ links: [slack, 'https://example.com'], addressShown: true })
+  expect(await hrefs(true)).toEqual({ links: ['vscode://file/home/me/notes.md:12', 'slack://channel?team=T0123456789&id=C0123456789&message=1700000000.000100&thread_ts=1700000000.000100', 'https://example.com'], addressShown: false })
+})
+
+test('kitty started from Orca keeps its app links outside fullscreen', async ($, on) => {
+  claudeAt(on, '2.1.294')
+  mock.env(on, { TERM_PROGRAM: 'Orca', TERM: 'xterm-kitty', KITTY_WINDOW_ID: '1', FORCE_HYPERLINK: '1' })
+  if (!(await linksHttp($.ui.mount(mount('[x](vscode://file/C:/x.md)'))))) return
+  const ui = await $.ui.mount(inline('[note](vscode://file/home/me/notes.md:12)'))
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual(['vscode://file/home/me/notes.md:12'])
+  await ui.unmount()
+})
+
 const SLACK_LINKS = '[root](https://example.slack.com/archives/C0123456789/p1700000000000100) [reply](https://acme.enterprise.slack.com/archives/C0123456789/p1700000000000200?thread_ts=1700000000.000100&cid=C0123456789) [other](https://other.slack.com/archives/C0123456789/p1700000000000100) [file](https://example.slack.com/files/U0123456789/F0123456789/x.png) [lookalike](https://example.slack.com.evil.test/archives/C0123456789/p1700000000000100)'
 
 const SLACK_TEAMS = 'example.slack.com=T0123456789, acme.enterprise.slack.com=E0123456789'
