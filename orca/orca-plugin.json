@@ -14,6 +14,27 @@
   "homepage": "https://github.com/NahumLitvin/prismantis",
   "license": "MIT",
   "icon": "images/icon.png",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "The same Claude Code reply in six Orca terminals, each in a different theme"
+  },
+  "screenshots": [
+    {
+      "path": "images/terminal.png",
+      "alt": "A Claude Code reply with a table and a flowchart in an Orca terminal, both in Catppuccin Mocha",
+      "caption": "App and terminal in one theme"
+    },
+    {
+      "path": "images/editor.png",
+      "alt": "A TypeScript file in the Orca code editor in Tokyo Night",
+      "caption": "Code editor"
+    },
+    {
+      "path": "images/light.png",
+      "alt": "Orca and a Claude Code reply in Catppuccin Latte",
+      "caption": "One of six light themes"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.246"
   },

@@ -67,6 +67,7 @@ Claude Code gets everything. The other hosts draw replies themselves, so prisman
 | **OpenCode** 2.2.5+ | figures in color, the mermaid charts OpenCode leaves as source, themes for code and prose | [opencode/README.md](opencode/README.md) |
 | **Codex** 0.164.0+ | themes for code, prose, tables and diagrams; figures as text pictures | [codex/README.md](codex/README.md) |
 | **Antigravity** | a `/prismantis` demo; no themes, Antigravity keeps its own colors | [antigravity/README.md](antigravity/README.md) |
+| **Orca** 1.4.246+ | all 19 themes for the app, chat, code editor and terminal, next to the Claude Code mod in its terminals | [orca/README.md](orca/README.md) |
 
 Side by side: [docs/compatibility.md](docs/compatibility.md).
 
