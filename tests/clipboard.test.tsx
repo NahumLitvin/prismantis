@@ -179,6 +179,19 @@ for (const [key, toast] of [['html0', 'Copied formatted table'], ['png0', 'Copie
   await ui.unmount()
 })
 
+test('a desktop app press whose clipboard check fails keeps the plain text and names the helper', async ($, on) => {
+  clipboardEnv(on, 'macos', inApp)
+  on('process.run', () => runResult(1))
+  const copies = recordCopies(on)
+  const toasts = recordToasts(on)
+  await startSession($, on)
+  const ui = await $.ui.mount({ ...mount, surface: 'desktop' })
+  await ui.press({ key: 'html0' })
+  expect(copies).toEqual([plain])
+  expect(toasts).toEqual(['Copied as plain text (macOS clipboard helper failed)'])
+  await ui.unmount()
+})
+
 const elsewhere = {
   'a desktop app session over SSH': { platform: 'macos', env: { ...inApp, SSH_CONNECTION: 'remote connection' }, surface: 'desktop' },
   'a remote Mac the desktop app reaches without SSH variables': { platform: 'macos', env: { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }, surface: 'desktop' },

@@ -767,15 +767,16 @@ const readClipboardCount = async ($: EngineInterface): Promise<string | null> =>
   return result?.exitCode === 0 ? result.stdout.trim() || null : null
 }
 
-const sharesClipboard = async ($: EngineInterface, text: string, surface: RenderSurface): Promise<boolean> => {
+const clipboardMismatch = async ($: EngineInterface, text: string, surface: RenderSurface): Promise<string | null> => {
   const before = await readClipboardCount($)
-  if (before === null || !(await $.ui.copy({ text, surface })).isCopied) return false
-  const after = await readClipboardCount($)
-  return after !== null && after !== before
+  const isCopied = before !== null && (await $.ui.copy({ text, surface })).isCopied
+  const after = isCopied ? await readClipboardCount($) : null
+  if (after === null) return 'macOS clipboard helper failed'
+  return after === before ? 'this window uses another clipboard' : null
 }
 
 const copyRich = async ($: EngineInterface, backend: ClipboardBackend, content: string, surface: RenderSurface, build: (systemRoot?: string) => HelperCommand): Promise<string | null> =>
-  surface === 'terminal' || await sharesClipboard($, content, surface) ? runHelper($, backend, build) : 'this window uses another clipboard'
+  (surface === 'terminal' ? null : await clipboardMismatch($, content, surface)) ?? runHelper($, backend, build)
 
 const copyNow = async ($: EngineInterface, style: Style, content: string, surface: RenderSurface, rich?: (() => string) | 'png', hues?: Hues): Promise<string> => {
   const backend = style.htmlCopy
