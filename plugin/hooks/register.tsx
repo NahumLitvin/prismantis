@@ -7,7 +7,7 @@ import { LATEX_DPR, LATEX_FONT_PX, MAX_IMAGE_BYTES, fitImage, fitsImage, imageFi
 import type { Block } from './markdown'
 import { nestedBlocks, parse } from './markdown'
 import type { ClipboardBackend, HelperCommand } from './clipboard'
-import { artColors, clipboardCommand, drawsImages, imageCommand, opensPages } from './clipboard'
+import { CLIPBOARD_COUNT, artColors, clipboardCommand, drawsImages, imageCommand, opensPages } from './clipboard'
 import { FIGURE_HINT } from './figure'
 import { drawDiagrams } from './mermaid'
 import type { Gate } from './gate'
@@ -577,9 +577,12 @@ const htmlBackend = async ($: EngineInterface): Promise<ClipboardBackend | null>
   return await $.env.get('WAYLAND_DISPLAY') || await $.env.get('DISPLAY') ? 'linux' : null
 }
 
+const inDesktopApp = async ($: EngineInterface): Promise<boolean> =>
+  await $.env.get('CLAUDE_CODE_ENTRYPOINT') === 'claude-desktop' && await $.env.get('__CFBundleIdentifier') === 'com.anthropic.claudefordesktop'
+
 type LinkReach = { pictures: boolean; http: boolean; editor: boolean; opensApps: boolean; marks: boolean; monoText: boolean; files: string | null; paths: boolean; hyperlinks: boolean; root?: string }
 
-type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; freshFiles?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
+type Probes = { terminal?: Promise<Terminal | null>; multiplexed?: Promise<boolean>; freshFiles?: Promise<boolean>; htmlCopy?: Promise<ClipboardBackend | null>; inDesktopApp?: Promise<boolean>; links?: Promise<LinkReach>; images?: Promise<ImageSupport> }
 
 const terminalEnv = async ($: EngineInterface): Promise<TerminalEnv> => ({
   FORCE_HYPERLINK: await $.env.get('FORCE_HYPERLINK'),
@@ -710,10 +713,12 @@ const probe = async ($: EngineInterface, style: Style, probes: Probes): Promise<
   probes.terminal ??= applyRtl($, style)
   const terminal = await probes.terminal
   probes.htmlCopy ??= htmlBackend($)
+  probes.inDesktopApp ??= inDesktopApp($).catch(() => false)
   probes.multiplexed ??= multiplexed($).catch(() => false)
   if (style.diagramOpen) style.diagramOpen = await (probes.freshFiles ??= $.session.version().then(v => createsFreshFiles(v.base), () => false))
   const { htmlCopy, smallDot } = style
   style.htmlCopy = await probes.htmlCopy
+  style.desktopCopy = style.htmlCopy === 'macos' && await probes.inDesktopApp ? 'macos' : null
   style.smallDot = await probes.multiplexed
   if (style.htmlCopy !== htmlCopy || style.smallDot !== smallDot) $.ui.invalidate('ui.render')
   return terminal
@@ -755,9 +760,26 @@ const lastCopy = (run: () => Promise<string>): Promise<string | null> => {
   return done
 }
 
+const appCopy = (style: Style, surface: RenderSurface): ClipboardBackend | null => (surface === 'desktop' ? style.desktopCopy : null)
+
+const readClipboardCount = async ($: EngineInterface): Promise<string | null> => {
+  const result = await $.process.run(CLIPBOARD_COUNT.argv, { stdin: CLIPBOARD_COUNT.stdin, timeoutMs: 5000 }).catch(() => null)
+  return result?.exitCode === 0 ? result.stdout.trim() || null : null
+}
+
+const sharesClipboard = async ($: EngineInterface, text: string, surface: RenderSurface): Promise<boolean> => {
+  const before = await readClipboardCount($)
+  if (before === null || !(await $.ui.copy({ text, surface })).isCopied) return false
+  const after = await readClipboardCount($)
+  return after !== null && after !== before
+}
+
+const copyRich = async ($: EngineInterface, backend: ClipboardBackend, content: string, surface: RenderSurface, build: (systemRoot?: string) => HelperCommand): Promise<string | null> =>
+  surface === 'terminal' || await sharesClipboard($, content, surface) ? runHelper($, backend, build) : 'this window uses another clipboard'
+
 const copyNow = async ($: EngineInterface, style: Style, content: string, surface: RenderSurface, rich?: (() => string) | 'png', hues?: Hues): Promise<string> => {
   const backend = style.htmlCopy
-  const failure = rich && backend ? await runHelper($, backend, richCommand(style, backend, content, rich, hues)) : undefined
+  const failure = rich && backend ? await copyRich($, backend, content, surface, richCommand(style, backend, content, rich, hues)) : undefined
   if (failure === null) return rich === 'png' ? 'Copied as image' : 'Copied formatted table'
   const result = await $.ui.copy({ text: content, surface })
   if (!result.isCopied) return `Copy failed: ${result.reason}`
@@ -1406,7 +1428,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
     e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
-    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths, lineLinks: !links.opensApps } : {}) } : { ...base, hyperlinks: true, htmlCopy: null, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
+    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths, lineLinks: !links.opensApps } : {}) } : { ...base, hyperlinks: true, htmlCopy: appCopy(base, surface), diagramOpen: false, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
     const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
     return (surface === 'mobile' || surface === 'vscode') && rooted.copyButtonStyle === 'hover' ? { ...rooted, copyButtonStyle: 'inline' } : rooted
   }

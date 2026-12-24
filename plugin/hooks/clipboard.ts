@@ -232,6 +232,8 @@ export const clipboardCommand = (backend: ClipboardBackend, html: string, text: 
     ? { ...osascript(MAC_TABLE_COPY, JSON.stringify({ html, text })), failure: 'macOS clipboard helper failed' }
     : { stdin: JSON.stringify({ html, text }), argv: ['copyq', 'eval', LINUX_TABLE_COPY, '-'], failure: 'CopyQ failed; install and start CopyQ in the graphical session' }
 
+export const CLIPBOARD_COUNT = { stdin: "ObjC.import('AppKit')\nNumber($.NSPasteboard.generalPasteboard.changeCount)", argv: ['/usr/bin/osascript', '-l', 'JavaScript'] }
+
 export const drawsImages = (backend: ClipboardBackend | null): boolean => backend === 'macos' || backend === 'windows'
 
 export const opensPages = (backend: ClipboardBackend | null): boolean => backend === 'macos'

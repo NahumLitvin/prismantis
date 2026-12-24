@@ -98,6 +98,7 @@ export type Style = {
   promptCopyButtons: boolean
   diagramOpen: boolean
   htmlCopy: ClipboardBackend | null
+  desktopCopy: ClipboardBackend | null
   images: boolean
   nativeCode?: boolean
   gridFace?: boolean
@@ -228,6 +229,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     promptCopyButtons: options.promptCopyButtons === true,
     diagramOpen: options.diagramOpen === true,
     htmlCopy: null,
+    desktopCopy: null,
     images: false,
     httpLinks: false,
     editorLinks: false,
