@@ -10,7 +10,7 @@
 - **Code, lists and quotes:** `[ ⧉ copy ]` on each. Code copies without its fences, lists as markdown, quotes without their `> ` markers. Set `textCopyButtons` to `false` to drop the buttons on lists, quotes and alerts and keep the rest.
 - **Sections:** set `sectionCopyButtons` to `true` and each heading gets `[ ⧉ copy ]`, which copies its section as markdown, up to the next heading of the same or a higher level. Off by default.
 - **Diagrams and figures:** `⧉ source` copies the mermaid or figure source, `⧉ art` the drawn art.
-- **As an image:** `▣ png` on tables, diagrams and figures puts a PNG of the drawn art on the clipboard, monospace in the theme's text and background colors, ready to paste into Slack, docs or slides. It shows in a local macOS or Windows terminal and draws with the OS's own fonts (`osascript` on macOS, `powershell.exe` on Windows), so it needs nothing installed. If that fails, it copies the drawn text and the toast says why.
+- **As an image:** `▣ png` on tables, diagrams and figures puts a PNG of the drawn art on the clipboard, monospace in the theme's text and background colors, ready to paste into Slack, docs or slides. It shows in a local macOS or Windows terminal and in the desktop app on macOS, and draws with the OS's own fonts (`osascript` on macOS, `powershell.exe` on Windows), so it needs nothing installed. If that fails, it copies the drawn text and the toast says why.
 - **Whole replies:** replies with more than one block, or any Hebrew or Arabic, end with `⧉ copy reply`, which copies the reply as Claude wrote it. Selecting right-to-left text on screen copies letters in drawn order, not reading order.
 - **Your prompts:** set `promptCopyButtons` to `true` and each of your prompts gets `⧉ copy` under it, which copies it as you typed it, pasted text included. Off by default.
 - **No mouse:** `/prismantis copy` copies the last reply, `/prismantis copy code` its last code block.
@@ -21,10 +21,12 @@
 
 ![copyButtonStyle hover: at rest a table, a bash block and the reply each show a dim ⧉; with the pointer on the table's ⧉, its ⧉ md, ⧉ art and ⧉ html buttons draw over the marker and the end of the header row](copy/hover.png)
 
-`⧉ html` shows in a local macOS or Windows terminal, or a Linux graphical session. macOS and Windows need nothing extra. Linux needs [CopyQ](https://copyq.readthedocs.io/en/stable/installation.html) running (see its [Wayland caveats](https://copyq.readthedocs.io/en/stable/known-issues.html#on-linux-some-features-do-not-work-under-wayland)). On Ubuntu:
+`⧉ html` shows in a local macOS or Windows terminal, or a Linux graphical session, and in the desktop app on macOS. macOS and Windows need nothing extra. Linux needs [CopyQ](https://copyq.readthedocs.io/en/stable/installation.html) running (see its [Wayland caveats](https://copyq.readthedocs.io/en/stable/known-issues.html#on-linux-some-features-do-not-work-under-wayland)). On Ubuntu:
 
 ```bash
 sudo apt install -y copyq && copyq --start-server && copyq config autostart true
 ```
+
+In the desktop app both buttons show only when the app started the session on the same Mac, never over SSH, on mobile or in VS Code. A press first copies the plain text through the app, then replaces it with the table or picture only if this Mac's clipboard changed. When you watch the session from another computer, you keep the plain text and the toast says so.
 
 Clicking works where the terminal passes clicks through, as fullscreen mode does. Terminals with copy-on-select, such as Warp, may grab the word "copy" instead. In a split terminal, the first click on another pane only moves the focus there, so click the button again.
