@@ -80,6 +80,9 @@ for (const [input, expected] of [
   ['[Foo](<https://e.org/a b (c d).md>) ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b%20(c%20d).md' }, { kind: 'text', text: ' ok' }]],
   ['[Foo](<https://e.org/a b> "title") ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b' }, { kind: 'text', text: ' ok' }]],
   ['![Foo](<./a b.png>)', [{ kind: 'image', text: 'Foo', src: './a b.png' }]],
+  ['![Foo](<C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:/My Photos/a.png' }]],
+  ['![Foo](<C:\\My Photos\\a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:\\My Photos\\a.png' }]],
+  ['![Foo](<file:///C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'file:///C:/My%20Photos/a.png' }]],
   ['[Foo](<a b) ok', [{ kind: 'text', text: '[Foo](<a b) ok' }]],
   ['see https://e.org/wiki/Foo_(bar) ok', [{ kind: 'text', text: 'see ' }, { kind: 'link', text: 'https://e.org/wiki/Foo_(bar)', href: 'https://e.org/wiki/Foo_(bar)' }, { kind: 'text', text: ' ok' }]],
   ['see (https://e.org/x) ok', [{ kind: 'text', text: 'see (' }, { kind: 'link', text: 'https://e.org/x', href: 'https://e.org/x' }, { kind: 'text', text: ') ok' }]],
@@ -546,6 +549,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('```figure')
   expect(showcaseText([])).toContain('lined up with its corner')
   expect(showcaseText([])).toContain('pie showData')
+  expect(showcaseText([])).toContain('[the plan](<file:///tmp/my notes/plan.md>)')
   expect(showcaseText([])).toContain('Release  :milestone')
   expect(blocks.some(b => b.kind === 'code' && b.lines.length > 30)).toBe(true)
   expect(showcaseText([])).toContain('diff card headed `+N −M`')

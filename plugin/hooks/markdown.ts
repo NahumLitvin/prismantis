@@ -157,7 +157,7 @@ const decorate = (raw: string, hl: Highlight): Inline[] => {
 const destination = (target: string): string => {
   if (!/^<[^<>]+>$/.test(target)) return target
   const inner = target.slice(1, -1).trim()
-  return /^[a-z][a-z\d+.-]*:/i.test(inner) ? inner.replace(/\s/g, encodeURIComponent) : inner
+  return /^[a-z][a-z\d+.-]+:/i.test(inner) ? inner.replace(/\s/g, encodeURIComponent) : inner
 }
 
 const inlineOf = (m: RegExpExecArray, hl: Highlight): Inline[] => {
