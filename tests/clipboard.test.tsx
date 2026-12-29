@@ -684,6 +684,17 @@ test('table cells are not buttons by default', async ($, on) => {
   await ui.unmount()
 })
 
+for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
+  test(`cellCopy draws no cell buttons outside the terminal (${surface})`, { options: { cellCopy: true } }, async ($, on) => {
+    clipboardEnv(on, 'other')
+    await startSession($, on)
+    const ui = await $.ui.mount({ ...cellMount, surface })
+    expect(await cellButtons(ui, cellNote)).toEqual([])
+    expect(await cellButtons(ui, 'cert')).toEqual([])
+    await ui.unmount()
+  })
+}
+
 const cellRow = `| Host | Note | Port |\n|--|--|--:|\n| api | ${cellNote} | 443 |`
 const selectionMount = { ...mount, requestId: 'reply-1', props: { text: cellRow, isFirstOfReply: true }, viewport: { columns: 50, rows: 40 } }
 const selection = (on: Parameters<typeof clipboardEnv>[0]) => {
