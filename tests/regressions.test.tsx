@@ -3997,7 +3997,7 @@ test('a clickable Bash-edits diff keeps its linked file title as text, since a B
 })
 
 test('cellCopy leaves a table cell whose path or code span is a link as text, since a Button holds no Link', async ($, on) => {
-  const style = { ...resolveStyle({ cellCopy: true }), copyCell: () => {}, httpLinks: true, fileLinks: 'file://', pathLinks: true, home: '/home/me', cwd: '/work/app' }
+  const style = { ...resolveStyle({ cellCopy: true }), copyCell: async () => {}, httpLinks: true, fileLinks: 'file://', pathLinks: true, home: '/home/me', cwd: '/work/app' }
   const blocks = parse('| File | Note |\n|--|--|\n| /work/app/src/a.ts | plain |\n| `/work/app/src/b.ts` | plain |', hl)
   on('ui.render', ($, e) => {
     const el = $.ui.resolve(e)

@@ -710,7 +710,7 @@ test('cellCopy: a press right after selecting part of a wrapped cell copies only
   const now = selection(on)
   await startSession($, on)
   const ui = await $.ui.mount(selectionMount)
-  const lines = (await ui.findAll({ type: 'Button' })).filter(button => button.props.label === cellNote)
+  const lines = await cellButtons(ui, cellNote)
   expect(lines.length).toBeGreaterThan(2)
   now.answer = { text: 'balancer so the │ 443 │\n│     │ edge reaches the │     │', requestId: 'reply-1' }
   await ui.press({ key: lines[1]!.key! })
@@ -726,7 +726,7 @@ test('cellCopy ignores a selection from another reply or outside the cell and co
   const now = selection(on)
   await startSession($, on)
   const ui = await $.ui.mount(selectionMount)
-  const line = (await ui.findAll({ type: 'Button' })).find(button => button.props.label === cellNote)!
+  const line = (await cellButtons(ui, cellNote))[0]!
   now.answer = { text: 'balancer so the', requestId: 'reply-2' }
   await ui.press({ key: line.key! })
   now.answer = { text: 'Port\n443', requestId: 'reply-1' }

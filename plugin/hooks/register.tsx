@@ -850,9 +850,11 @@ const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['
     }
   }
   const tip = notes?.press ? noteTip(blocks, text => void $.ui.toast(text)) : undefined
-  const copyCell = (text: string, surface: RenderSurface) => void selectedPart($, text, notes?.id)
-    .then(part => lastCopy(() => copyNow($, style, part ?? text, surface)).then(said => said && $.ui.toast(part && said === 'Copied' ? 'Copied selection' : said)))
-    .catch(() => $.ui.toast('Copy failed'))
+  const copyCell = async (text: string, surface: RenderSurface) => {
+    const part = await selectedPart($, text, notes?.id)
+    const said = await lastCopy(() => copyNow($, style, part ?? text, surface)).catch(() => 'Copy failed')
+    if (said) $.ui.toast(part && said === 'Copied' ? 'Copied selection' : said)
+  }
   const noted = notes ? { ...style, noteKey: instanceKey(notes.id) } : style
   const drawnStyle = style.cellCopy ? { ...noted, copyCell } : noted
   const elements = renderBlocks(el, drawnStyle, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)

@@ -96,7 +96,7 @@ export type Style = {
   textCopyButtons: boolean
   sectionCopyButtons: boolean
   cellCopy: boolean
-  copyCell?: (text: string, surface: RenderSurface) => void
+  copyCell?: (text: string, surface: RenderSurface) => Promise<void>
   promptCopyButtons: boolean
   diagramOpen: boolean
   htmlCopy: ClipboardBackend | null

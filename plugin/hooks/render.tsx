@@ -1364,20 +1364,20 @@ const squeeze = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 export const selectionInCell = (selection: string, cell: string): string | undefined => {
   const whole = squeeze(cell)
-  const longest = (line: string) => line.split(/│|\s{2,}/).map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length)[0]
-  const pieces = selection.split('\n').map(longest).filter((piece): piece is string => piece !== undefined)
-  if (!pieces.length) return undefined
-  return [pieces.join(' '), pieces.join('')].find(joined => whole.includes(joined))
+  const longest = (line: string) => line.split(/│|\s{2,}/).map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length).slice(0, 1)
+  const pieces = selection.split('\n').flatMap(longest)
+  return [pieces.join(' '), pieces.join('')].find(joined => joined && whole.includes(joined))
 }
 
-const linksIn = (nodes: Inline[]): boolean => nodes.some(n => n.kind === 'link' || ((n.kind === 'code' || n.kind === 'path') && n.href !== undefined) || ('children' in n && linksIn(n.children)))
+const linksIn = (nodes: Inline[]): boolean => nodes.some(n => ('href' in n && n.href !== undefined) || ('children' in n && linksIn(n.children)))
 
 const pressToCopy = (el: ElementTable, style: Style, whole: Inline[], key: string, cell: string, text: RenderElement): RenderElement => {
-  const value = inlineText(whole).trim()
   const copyCell = style.copyCell
-  if (!copyCell || !value || linksIn(whole)) return text
+  if (!copyCell || linksIn(whole)) return text
+  const value = inlineText(whole).trim()
+  if (!value) return text
   const { Button } = el
-  return <Button key={key} plain label={value} hover={{ scope: `cell:${style.noteKey ?? ''}:${cell}`, inverse: true }} onPress={press => copyCell(value, press.surface)}>{text}</Button>
+  return <Button key={key} plain label={value} hover={{ scope: `cell:${style.noteKey ?? ''}:${cell}`, inverse: true }} onPress={press => void copyCell(value, press.surface)}>{text}</Button>
 }
 
 const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kind: 'table' }>, columns: number, key: string, rtl: boolean, tip?: Tip) => {
