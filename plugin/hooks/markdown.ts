@@ -105,7 +105,7 @@ const parseCell = (text: string, hl: Highlight): Inline[] => {
   return at ? [...out, ...parseInline(text.slice(at).trim(), hl)] : parseInline(text, hl)
 }
 
-const INLINE = /(`+)(?!`)(.+?)(?<!`)\1(?!`)|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)|\*\*(?!\s)((?:[^*]|\*[^*\s][^*]*?(?<!\s)\*)+?)(?<!\s)\*\*|(?<![\p{L}\p{M}\p{N}_])__(?!\s)([^_]+?)(?<!\s)__(?![\p{L}\p{M}\p{N}_])|~~([^~]+?)~~|(?<![\w*])\*([^*\s][^*]*?)(?<!\s)\*(?!\w)|(?<![\p{L}\p{M}\p{N}_])_([^_\s][^_]*?)(?<!\s)_(?![\p{L}\p{M}\p{N}_])|(https?:\/\/(?:(?!(?<![/=#⺀-鿿가-힣豈-﫿])[⺀-鿿가-힣豈-﫿])[^\s<>()　-〿！-／：-＠［-｀｛-･]|\([^\s<>()]*\))*(?:(?!(?<![/=#⺀-鿿가-힣豈-﫿])[⺀-鿿가-힣豈-﫿])[^\s<>().,;:!?'"　-〿！-／：-＠［-｀｛-･]|\([^\s<>()]*\)))|(?<![\\$\w])\$(?=\S)((?:\\.|[^$\n\\])+?)(?<=\S)\$(?![\w$])|\[\^([^\]\s]+)\]|!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)|<(https?:\/\/[^\s<>]+)>|\\([!-/:-@[-`{-~])/gu
+const INLINE = /(`+)(?!`)(.+?)(?<!`)\1(?!`)|\[([^\]]+)\]\((<[^<>\n]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)|\*\*(?!\s)((?:[^*]|\*[^*\s][^*]*?(?<!\s)\*)+?)(?<!\s)\*\*|(?<![\p{L}\p{M}\p{N}_])__(?!\s)([^_]+?)(?<!\s)__(?![\p{L}\p{M}\p{N}_])|~~([^~]+?)~~|(?<![\w*])\*([^*\s][^*]*?)(?<!\s)\*(?!\w)|(?<![\p{L}\p{M}\p{N}_])_([^_\s][^_]*?)(?<!\s)_(?![\p{L}\p{M}\p{N}_])|(https?:\/\/(?:(?!(?<![/=#⺀-鿿가-힣豈-﫿])[⺀-鿿가-힣豈-﫿])[^\s<>()　-〿！-／：-＠［-｀｛-･]|\([^\s<>()]*\))*(?:(?!(?<![/=#⺀-鿿가-힣豈-﫿])[⺀-鿿가-힣豈-﫿])[^\s<>().,;:!?'"　-〿！-／：-＠［-｀｛-･]|\([^\s<>()]*\)))|(?<![\\$\w])\$(?=\S)((?:\\.|[^$\n\\])+?)(?<=\S)\$(?![\w$])|\[\^([^\]\s]+)\]|!\[([^\]]*)\]\((<[^<>\n]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)|<(https?:\/\/[^\s<>]+)>|\\([!-/:-@[-`{-~])/gu
 const NUMBER = /(?<![\w.#/-]|\d[.,:])(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)?(?!-)|(?:(?<!\p{L})-(?=\d))?v?\d+(?:[.,:]\d+)*(?:%|ms|s|m|h|d|Gi|Mi|GB|MB|KB|x)?)(?![\w/]|[.,:]\d)/gu
 const PATH = /(?<![\p{L}\p{M}\p{N}_/.:])((?:~|\.{1,2})?\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]*)*)/gu
 const WHOLE_PATH = new RegExp(`^(?:${PATH.source})$`, PATH.flags.replace('g', ''))
@@ -154,15 +154,21 @@ const decorate = (raw: string, hl: Highlight): Inline[] => {
   return out
 }
 
+const destination = (target: string): string => {
+  if (!/^<[^<>]+>$/.test(target)) return target
+  const inner = target.slice(1, -1).trim()
+  return /^[a-z][a-z\d+.-]*:/i.test(inner) ? inner.replace(/\s/g, encodeURIComponent) : inner
+}
+
 const inlineOf = (m: RegExpExecArray, hl: Highlight): Inline[] => {
   if (m[2] !== undefined) return [{ kind: 'code', text: m[2].replace(/^ ([^]*[^ ][^]*) $/, '$1') }]
-  if (m[3] !== undefined) return [{ kind: 'link', text: linkText(m[3]), href: m[4]! }]
+  if (m[3] !== undefined) return [{ kind: 'link', text: linkText(m[3]), href: destination(m[4]!) }]
   if (m[5] !== undefined || m[6] !== undefined) return [{ kind: 'strong', children: parseInline(m[5] ?? m[6] ?? "", hl) }]
   if (m[7] !== undefined) return [{ kind: 'strike', children: parseInline(m[7], hl) }]
   if (m[8] !== undefined || m[9] !== undefined) return [{ kind: 'emphasis', children: parseInline(m[8] ?? m[9] ?? "", hl) }]
   if (m[11] !== undefined) return isTex(m[11]) ? [{ kind: 'math', text: texText(m[11]) }] : decorate(m[0], hl)
   if (m[12] !== undefined) return [{ kind: 'footnote', text: m[12] }]
-  if (m[14] !== undefined) return [{ kind: 'image', text: m[13] || 'image', src: m[14] }]
+  if (m[14] !== undefined) return [{ kind: 'image', text: m[13] || 'image', src: destination(m[14]) }]
   const url = m[10] ?? m[15]
   return url === undefined ? [] : [{ kind: 'link', text: url, href: url }]
 }
