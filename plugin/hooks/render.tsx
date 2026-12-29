@@ -656,6 +656,12 @@ const plainRun = ({ Text }: ElementTable, style: Style, text: string, key: strin
 const softBreak = ({ Text }: ElementTable, style: Style, text: string, key: string) =>
   pinnedOnDesktop(style, text) ? <Text key={`${key}.b`}>{SOFT_BREAK.text}</Text> : null
 
+const renderLink = (el: ElementTable, style: Style, n: Extract<Inline, { kind: 'link' }>, key: string): RenderElement => {
+  const href = asciiHref(n.href)
+  if (n.text !== n.href) return <el.Link key={key} href={href}><el.Text color={style.theme.link}>{n.text}{softBreak(el, style, n.text, key)}</el.Text></el.Link>
+  return <el.Text key={key} color={style.theme.link}>{style.hyperlinks && href !== n.text ? <el.Link href={href} label={n.text} /> : <el.Link href={href} />}</el.Text>
+}
+
 const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: string, numberFace: { color?: string } = { color: style.theme.number }): RenderNode[] => {
   const { Text } = el
   const t = style.theme
@@ -675,7 +681,7 @@ const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: 
       case 'math':
         return <Text key={key} italic color={t.emphasis}>{n.text}</Text>
       case 'link':
-        return n.text === n.href ? <Text key={key} color={t.link}><el.Link href={asciiHref(n.href)} label={n.text} /></Text> : <el.Link key={key} href={asciiHref(n.href)}><Text color={t.link}>{n.text}{softBreak(el, style, n.text, key)}</Text></el.Link>
+        return renderLink(el, style, n, key)
       case 'image':
         return <Text key={key} color={t.link}>{n.text}</Text>
       case 'number':
