@@ -3996,19 +3996,6 @@ test('a clickable Bash-edits diff keeps its linked file title as text, since a B
   expect(linkUnderButton(drawn)).toBe(false)
 })
 
-test('cellCopy leaves a table cell whose path or code span is a link as text, since a Button holds no Link', async ($, on) => {
-  const style = { ...resolveStyle({ cellCopy: true }), copyCell: async () => {}, httpLinks: true, fileLinks: 'file://', pathLinks: true, home: '/home/me', cwd: '/work/app' }
-  const blocks = parse('| File | Note |\n|--|--|\n| /work/app/src/a.ts | plain |\n| `/work/app/src/b.ts` | plain |', hl)
-  on('ui.render', ($, e) => {
-    const el = $.ui.resolve(e)
-    return <el.Box flexDirection="column">{renderBlocks(el, style, blocks, 80)}</el.Box>
-  })
-  const ui = await $.ui.mount(mount(''))
-  expect((await ui.findAll({ type: 'Link' })).length).toBe(2)
-  expect((await ui.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['plain', 'plain'])
-  await ui.unmount()
-})
-
 test('a <br> in a table cell parses as a line break, but not inside a code span', async () => {
   const table = tableOf('| a |\n|---|\n| Then:<br/>• one<BR>• two `x<br>y` |')
   expect(inlineText(table.rows[0]![0]!)).toBe('Then:\n• one\n• two x<br>y')

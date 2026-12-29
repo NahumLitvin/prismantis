@@ -710,7 +710,7 @@
     "cellCopy": {
       "type": "boolean",
       "title": "Copy a table cell by pressing it",
-      "description": "In the terminal, press a table cell to copy its text, the whole cell even when it wraps over several lines. Header cells and cells with a link stay as they are.",
+      "description": "In the terminal, press a table cell to copy its text, the whole cell even when it wraps over several lines. Header cells and cells with a link stay as they are. Needs Claude Code 2.1.295 or later.",
       "default": false
     },
     "promptCopyButtons": {

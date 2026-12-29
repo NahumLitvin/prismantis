@@ -74,6 +74,7 @@ export type Style = {
   ink?: string
   inside?: 'quote' | 'alert'
   noteKey?: string
+  within?: string
   pressPreview?: boolean
   diffStyle: 'card' | 'full' | 'marks' | 'bar'
   shellEdits: 'list' | 'diffs'
