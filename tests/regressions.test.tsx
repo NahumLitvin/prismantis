@@ -77,6 +77,13 @@ for (const [input, expected] of [
   ['## Using C#', [{ kind: 'text', text: 'Using C#' }]],
   ['## Title ##', [{ kind: 'text', text: 'Title' }]],
   ['[Foo](https://e.org/wiki/Foo_(bar)) ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/wiki/Foo_(bar)' }, { kind: 'text', text: ' ok' }]],
+  ['[Foo](<https://e.org/a b (c d).md>) ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b%20(c%20d).md' }, { kind: 'text', text: ' ok' }]],
+  ['[Foo](<https://e.org/a b> "title") ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b' }, { kind: 'text', text: ' ok' }]],
+  ['![Foo](<./a b.png>)', [{ kind: 'image', text: 'Foo', src: './a b.png' }]],
+  ['![Foo](<C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:/My Photos/a.png' }]],
+  ['![Foo](<C:\\My Photos\\a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:\\My Photos\\a.png' }]],
+  ['![Foo](<file:///C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'file:///C:/My%20Photos/a.png' }]],
+  ['[Foo](<a b) ok', [{ kind: 'text', text: '[Foo](<a b) ok' }]],
   ['see https://e.org/wiki/Foo_(bar) ok', [{ kind: 'text', text: 'see ' }, { kind: 'link', text: 'https://e.org/wiki/Foo_(bar)', href: 'https://e.org/wiki/Foo_(bar)' }, { kind: 'text', text: ' ok' }]],
   ['see (https://e.org/x) ok', [{ kind: 'text', text: 'see (' }, { kind: 'link', text: 'https://e.org/x', href: 'https://e.org/x' }, { kind: 'text', text: ') ok' }]],
   ['[`render.tsx`](hooks/render.tsx)', [{ kind: 'link', text: 'render.tsx', href: 'hooks/render.tsx' }]],
@@ -542,6 +549,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('```figure')
   expect(showcaseText([])).toContain('lined up with its corner')
   expect(showcaseText([])).toContain('pie showData')
+  expect(showcaseText([])).toContain('[the plan](<file:///tmp/my notes/plan.md>)')
   expect(showcaseText([])).toContain('Release  :milestone')
   expect(blocks.some(b => b.kind === 'code' && b.lines.length > 30)).toBe(true)
   expect(showcaseText([])).toContain('diff card headed `+N −M`')
@@ -1881,6 +1889,18 @@ test('with namedFileLinks, a file:// link under home draws as its name alone and
   for (const shown of ['outside home (file:///tmp/notes.md)', 'climbs out (file:///home/me/../../etc/hosts)', 'a launcher (file:///home/me/setup.command)', '/home/me/a.txt (file:///home/me/b.txt)', 'back out (file:///home/me/..%5C..%5Cetc/hosts)', '/home/me/c.txt (file:///home/me/d.txt)', '\u2215home\u2215me\u2215e.txt (file:///home/me/f.txt)', 'invoice.pdf (file:///home/me/drafts/draft.pdf)', 'invoice.pdf. (file:///home/me/drafts/draft.pdf)']) {
     expect(await ui.find({ type: 'Text', text: new RegExp(shown.replace(SPECIAL, '\\$&')) })).toBeDefined()
   }
+  await ui.unmount()
+})
+
+test('a file:// link in angle brackets with spaces opens its file, and a launcher in one stays text', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[שאלות לשיחות](<file:///home/me/My Drive/שאלות (29.12.2026).md>), [a launcher](<file:///home/me/My Drive/setup.command >), [outside](<file:///tmp/my notes.md>)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([encodeURI('file:///home/me/My Drive/שאלות (29.12.2026).md')])
+  expect(await ui.find({ type: 'Text', text: /a launcher \(file:\/\/\/home\/me\/My%20Drive\/setup\.command\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /outside \(file:\/\/\/tmp\/my%20notes\.md\)/ })).toBeDefined()
   await ui.unmount()
 })
 
