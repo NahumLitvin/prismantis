@@ -2503,6 +2503,29 @@ test('a terminal table cell with no whitespace gets no zero-width break', async 
   await ui.unmount()
 })
 
+const LONG_TARGET = '#local_01234567-89ab-cdef-0123-456789abcdef'
+const LONG_WORD_TABLE = `| Work | State | Next |\n|---|---|---|\n| First ticket | Merged into main | A live run, before the release |\n| [Transcript bug](${LONG_TARGET}), in its own session | Fix built, and the full gate passes | Three testers try to break it, then a commit proposal follows |\n| see \`src/components/transcript/renderTranscriptRow.tsx\` | open | later |`
+
+test('a desktop table with a very long word can shrink below that word, which breaks in pieces (#775)', async ($, on) => {
+  claudeAt(on, '2.1.325')
+  const ui = await $.ui.mount({ ...mount(LONG_WORD_TABLE, 110), surface: 'desktop' })
+  const cells = ((await ui.findAll({ type: 'Box' })) as Found[]).filter(b => typeof b.props.minWidth === 'number' && typeof b.props.width === 'string')
+  expect(cells.slice(0, 3).reduce((sum, b) => sum + (b.props.minWidth as number), 0) + 9 <= 73).toBe(true)
+  const text = cells.map(b => b.text ?? '')
+  for (const word of [LONG_TARGET, 'src/components/transcript/renderTranscriptRow.tsx']) {
+    const cell = text.find(t => t.replaceAll('\u200B', '').includes(word))
+    expect(cell).toBeDefined()
+    expect(Math.max(...cell!.split(/[\s\u200B]/).map(piece => piece.length)) <= 12).toBe(true)
+  }
+  await ui.unmount()
+})
+
+test('a terminal table never gets a break inside a long word', async $ => {
+  const ui = await $.ui.mount(mount(LONG_WORD_TABLE, 160))
+  expect(((await ui.findAll({ type: 'Text' })) as Found[]).filter(t => t.text?.includes('\u200B'))).toEqual([])
+  await ui.unmount()
+})
+
 const BODY_CELL = 1.19
 
 const WIDTH_TABLES = {
