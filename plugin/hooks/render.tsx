@@ -40,7 +40,8 @@ const sliceInline = (nodes: Inline[], from: number, to: number): Inline[] => {
     const b = Math.min(to - at, length)
     at += length
     if (a >= b) continue
-    if ('children' in n) out.push({ ...n, children: sliceInline(n.children, a, b) })
+    if (a === 0 && b === length) out.push(n)
+    else if ('children' in n) out.push({ ...n, children: sliceInline(n.children, a, b) })
     else out.push({ ...n, text: n.text.slice(a, b) })
   }
   return out
@@ -97,7 +98,7 @@ export const fileRoot = (distro?: string): string => (distro ? `file://wsl.local
 
 export type TerminalEnv = Partial<Record<'FORCE_HYPERLINK' | 'TERM_PROGRAM' | 'TERM_PROGRAM_VERSION' | 'TERM' | 'WT_SESSION' | 'LC_TERMINAL' | 'VTE_VERSION' | 'TERMINAL_EMULATOR', string>>
 
-const HYPERLINK_TERMINALS = ['ghostty', 'Hyper', 'kitty', 'alacritty', 'iTerm.app', 'iTerm2', 'WarpTerminal', 'Orca']
+const HYPERLINK_TERMINALS = ['ghostty', 'Hyper', 'kitty', 'alacritty', 'iTerm.app', 'iTerm2', 'WarpTerminal', 'Orca', 'rex']
 
 const versionOf = (value = ''): number[] => {
   const short = /^(\d{1,2})(\d{2})$/.exec(value)
@@ -696,9 +697,9 @@ const renderInline = (el: ElementTable, style: Style, nodes: Inline[], keyBase: 
   })
 }
 
-const renderFlow = (el: ElementTable, style: Style, lines: Inline[][], key: string, props: TextLook = {}) => {
+const renderFlow = (el: ElementTable, style: Style, lines: Inline[][], key: string, props: TextLook = {}, tip?: Tip, columns = Infinity) => {
   const { Text } = el
-  return lines.map((line, i) => <Text key={`${key}.${i}`} {...props}>{renderInline(el, style, line, `${key}.${i}`)}</Text>)
+  return lines.map((line, i) => pressInline(el, style, line, columns, `${key}.${i}`, tip, props) ?? <Text key={`${key}.${i}`} {...props}>{renderInline(el, style, line, `${key}.${i}`)}</Text>)
 }
 
 type Mark = { start: number; end: number; text: string; note: number }
@@ -739,7 +740,8 @@ const piecesOf = (text: string, a: number, b: number, columns: number, marks: Ma
 }
 
 const pressInline = (el: ElementTable, style: Style, nodes: Inline[], columns: number, key: string, tip: Tip | undefined, look: TextLook = {}, box: { justifyContent?: 'flex-start' | 'flex-end' | 'center' } = {}): RenderElement | null => {
-  const marks = tip ? marksIn(nodes).flatMap(m => {
+  const held = style.reorder && containsRtl(nodes)
+  const marks = tip && !(held && style.shape === 'engine') ? marksIn(nodes).flatMap(m => {
     const press = tip(m.note)
     return press ? [{ ...m, press }] : []
   }) : []
@@ -747,7 +749,7 @@ const pressInline = (el: ElementTable, style: Style, nodes: Inline[], columns: n
   const { Box, Text, Button } = el
   const run = (a: number, b: number) => <Text key={`${key}.t${a}`} {...look}>{renderInline(el, style, sliceInline(nodes, a, b), `${key}.t${a}`)}</Text>
   const text = inlineText(nodes)
-  const words = [...text.matchAll(/\s*\S+\s*/g)].flatMap(m => piecesOf(text, m.index, m.index + m[0].length, Math.max(1, columns), marks))
+  const words = held && width(text) <= columns ? [[0, text.length] as const] : [...text.matchAll(/\s*\S+\s*/g)].flatMap(m => piecesOf(text, m.index, m.index + m[0].length, Math.max(1, columns), marks))
   return (
     <Box key={key} flexDirection="row" flexWrap="wrap" {...box}>
       {words.map(([a, b]) => {
@@ -1604,7 +1606,7 @@ const ruledParagraph = (el: ElementTable, style: Style, inline: Inline[], column
 const renderParagraph = (el: ElementTable, style: Style, block: Extract<Block, { kind: 'paragraph' }>, columns: number, key: string, tip?: Tip) => {
   const { Box, Text } = el
   const rtl = flowOf(style, block.inline, columns)
-  if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style))}</Box>
+  if (rtl?.base === 'R') return <Box key={key} flexDirection="column" {...(mirrored(style) ? {} : { alignItems: 'flex-end' as const })}>{renderFlow(el, style, rtl.lines, key, prose(style), tip, columns)}</Box>
   const inline = rtl ? rtl.lines[0]! : block.inline
   const look = { ...(style.narration ? { bold: true } : {}), ...prose(style) }
   return ruledParagraph(el, style, inline, columns, key, tip) ?? pressInline(el, style, inline, columns, key, tip, look) ?? cjkFlow(el, style, inline, columns, key, look) ?? renderProse(el, style, inline, key, look, (ns, k) => renderInline(el, style, ns, k)) ?? <Text key={key} bold={style.narration} {...prose(style)}>{renderInline(el, style, inline, key)}</Text>
@@ -1699,13 +1701,13 @@ const leftItem = (el: ElementTable, style: Style, depth: number, lead: string, c
 
 const leadSide = (style: Style, block: Block, room: number) => (block.kind === 'list' ? listSide(style, block) : flowOf(style, leadInline([block]), room)?.base)
 
-const heldItem = (el: ElementTable, style: Style, item: Extract<Block, { kind: 'list' }>['items'][number], glyph: string, color: string | undefined, room: number, k: string, look: TextLook) => {
+const heldItem = (el: ElementTable, style: Style, item: Extract<Block, { kind: 'list' }>['items'][number], glyph: string, color: string | undefined, room: number, k: string, look: TextLook, tip?: Tip) => {
   const { Box, Text } = el
   const lines = mirrored(style) ? flowOf(style, item.inline, room - 1, false)!.lines.map(line => [{ kind: 'text' as const, text: LTR_BLANK }, ...line]) : flowOf(style, item.inline, room)!.lines
   return (
     <Box key={k} flexDirection="row" paddingLeft={item.depth * 2} {...laidRow(style)}>
       {laidMarker(el, style, <Text color={color}>{mirrored(style) ? glyph : `${glyph} `}</Text>)}
-      <Box flexDirection="column">{renderFlow(el, style, lines, k, look)}</Box>
+      <Box flexDirection="column">{renderFlow(el, style, lines, k, look, tip, room)}</Box>
     </Box>
   )
 }
@@ -1715,7 +1717,7 @@ const listRow = (el: ElementTable, style: Style, item: Extract<Block, { kind: 'l
   const rtl = flowOf(style, item.inline, room)
   const right = side ? side === 'R' : rtl?.base === 'R'
   const lines = rtl?.lines ?? [mirrored(style) ? [ROW_MARK, ...item.inline] : item.inline]
-  const drawn = () => (rtl ? null : pressInline(el, style, lines[0]!, room, `${k}.i`, tip, look, mirrored(style) ? {} : { justifyContent: 'flex-end' })) ?? renderFlow(el, style, lines, k, look)
+  const drawn = () => (rtl ? null : pressInline(el, style, lines[0]!, room, `${k}.i`, tip, look, mirrored(style) ? {} : { justifyContent: 'flex-end' })) ?? renderFlow(el, style, lines, k, look, tip, room)
   return right && mirrored(style) ? (
     <Box key={k} flexDirection="row" {...laidRow(style)}>
       {laidMarker(el, style, <Text color={glyphColor}>{`${' '.repeat(item.depth * 2)}${glyph} `}</Text>)}
@@ -1727,7 +1729,7 @@ const listRow = (el: ElementTable, style: Style, item: Extract<Block, { kind: 'l
       {laidMarker(el, style, <Text color={glyphColor}>{` ${listMarker(glyph, style.shape)}`}</Text>)}
     </Box>
   ) : rtl?.base === 'R' ? (
-    heldItem(el, style, item, glyph, glyphColor, room, k, look)
+    heldItem(el, style, item, glyph, glyphColor, room, k, look, tip)
   ) : (
     leftItem(el, style, item.depth, `${glyph} `, glyphColor, rtl ? rtl.lines[0]! : item.inline, room, k, look, tip)
   )
@@ -4460,13 +4462,16 @@ export const renderTurnDuration = ({ Text }: ElementTable, style: Style, word: s
   </Text>
 )
 
-export const swapTurnLine = (tree: RenderElement, own: RenderElement): RenderElement => {
+export const holdsEngineRow = (n: RenderNode): boolean =>
+  typeof n !== 'string' && (n.type === 'engine' || ('children' in n && (n.children ?? []).some(holdsEngineRow)))
+
+export const swapEngineRow = (tree: RenderElement | undefined, own: RenderElement): RenderElement => {
   const walk = (n: RenderNode): RenderNode => {
     if (typeof n === 'string') return n
     if (n.type === 'engine') return own
     return 'children' in n && n.children ? { ...n, children: n.children.map(walk) } : n
   }
-  return walk(tree) as RenderElement
+  return tree ? walk(tree) as RenderElement : own
 }
 
 export const pasteLang = (body: string): string => {

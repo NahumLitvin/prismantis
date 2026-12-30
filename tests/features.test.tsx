@@ -642,7 +642,10 @@ test('an old turn line that redraws never takes a later end with a close duratio
 })
 
 test('slash command output renders as markdown, errors stay native', async ($, on) => {
-  engine(on)
+  on('ui.render', { component: 'CommandOutput' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return e.props.isErrored ? <Text>engine</Text> : ({ type: 'engine', ref: 1 } as never)
+  })
   const ok = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'CommandOutput', props: { command: 'cost', args: '', text: '| a | b |\n|---|---|\n| 1 | 2 |', isErrored: false } })
   expect((await ok.find({ type: 'Text', text: /^a$/ }))?.props.color).toBe(t.tableHeader)
   await ok.unmount()
@@ -4388,6 +4391,33 @@ test('in the ctrl+o transcript a non-shell row still goes to the engine whole', 
   expect(await row.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
   await row.unmount()
 })
+
+const commandRow = (command: string) => ({ plugin: 'prismantis', component: 'CommandOutput' as const, props: { command, args: '', text: '**Showing** some.jpg', isErrored: false } })
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`command output another mod draws itself is left alone on ${surface} (#783)`, async ($, on) => {
+    on('ui.render', { component: 'CommandOutput' }, ($, e) => {
+      const { Text } = $.ui.resolve(e)
+      return <Text>drawn by the other mod</Text>
+    })
+    const ui = await $.ui.mount({ ...commandRow('img'), surface })
+    expect(await ui.find({ type: 'Text', text: /^drawn by the other mod$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Showing/ })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test(`command output another mod adds to still draws as markdown on ${surface}`, async ($, on) => {
+    on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+      const { Box, Text } = $.ui.resolve(e)
+      return <Box>{await next(e)}<Text>{'added'}</Text></Box>
+    })
+    on('ui.render', { component: 'CommandOutput' }, () => ({ type: 'engine', ref: 1 }) as never)
+    const ui = await $.ui.mount({ ...commandRow('cost'), surface })
+    expect((await ui.find({ type: 'Text', text: /^Showing$/ }))?.props.bold).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /^added$/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
 
 test('turn footer lets another mod below it add to the line', async ($, on) => {
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {

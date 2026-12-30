@@ -2136,6 +2136,7 @@ test('paths link in the terminals Claude Code draws hyperlinks in, and only thos
     [{ TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.0.0' }, true],
     [{ TERM_PROGRAM: 'ghostty' }, true],
     [{ TERM_PROGRAM: 'Orca', TERM_PROGRAM_VERSION: '1.4.230' }, true],
+    [{ TERM_PROGRAM: 'rex', TERM_PROGRAM_VERSION: '1.0.1' }, true],
     [{ TERM_PROGRAM: 'Apple_Terminal' }, false],
     [{ VTE_VERSION: '7600' }, true],
     [{ VTE_VERSION: '4600' }, false],
