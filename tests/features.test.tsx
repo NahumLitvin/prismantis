@@ -4260,6 +4260,38 @@ test('keyPointHint on adds the key point hint to every prompt, also with diagram
   expect(seen).toEqual([[KEY_POINT_HINT, ISSUE_HINT], [KEY_POINT_HINT]])
 })
 
+test('keyPointHintWhen once: the note rides the first prompt and the first after a compaction', { options: { keyPointHint: true, keyPointHintWhen: 'once', diagramHints: false, issueHint: false } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'one', toolUses: [] }] })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(KEY_POINT_HINT))).toEqual([true, false, true, false])
+})
+
+test('keyPointHintWhen once: the note rides the first prompt after a /clear', { options: { keyPointHint: true, keyPointHintWhen: 'once', diagramHints: false, issueHint: false } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.end({ reason: 'clear', sessionId: 'old', resume: { id: 'old' } })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(KEY_POINT_HINT))).toEqual([true, false, true, false])
+})
+
 test('/prismantis demo adds a section in the language of LANG, and demo ko picks one', async ($, on) => {
   mock.env(on, { LANG: 'ko_KR.UTF-8' })
   expect((await setupRun($, 'demo')).text).toContain('## 한국어')
