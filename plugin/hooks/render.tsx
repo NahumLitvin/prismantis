@@ -1336,9 +1336,9 @@ const breakLong = (nodes: Inline[]): Inline[] =>
 
 const laidBreak = (style: Style, runs: Inline[], floor: number): Inline[] => {
   if (!style.gridFace) return runs
-  if (floor > WORD_FLOOR_MAX) return breakLong(runs)
-  const text = inlineText(runs)
-  return width(text) > floor && !/\s/.test(text) ? [...runs, SOFT_BREAK] : runs
+  const broken = floor > WORD_FLOOR_MAX ? breakLong(runs) : runs
+  const text = inlineText(broken)
+  return width(text) > Math.min(floor, WORD_FLOOR_MAX) && !/[\s\u200B]/.test(text) ? [...broken, SOFT_BREAK] : broken
 }
 
 const laidRuleSpace = (style: Style) => (style.gridFace ? { marginY: 1, ...laidLine(style) } : {})

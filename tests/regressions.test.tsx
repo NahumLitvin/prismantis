@@ -2520,6 +2520,12 @@ test('a desktop table with a very long word can shrink below that word, which br
   await ui.unmount()
 })
 
+test('a CJK cell beside a very long Latin word in the same column still ends in a zero-width break', async $ => {
+  const ui = await $.ui.mount({ ...mount(`| 說明 | ok |\n|---|---|\n| ${'a'.repeat(30)} | 1 |\n| ${'中'.repeat(30)} | 2 |`, 90), surface: 'desktop' })
+  expect(await spacelessCells(ui)).toContain(`${'中'.repeat(30)}\u200B`)
+  await ui.unmount()
+})
+
 test('a terminal table never gets a break inside a long word', async $ => {
   const ui = await $.ui.mount(mount(LONG_WORD_TABLE, 160))
   expect(((await ui.findAll({ type: 'Text' })) as Found[]).filter(t => t.text?.includes('\u200B'))).toEqual([])
