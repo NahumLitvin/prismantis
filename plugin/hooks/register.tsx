@@ -1268,9 +1268,9 @@ const diagramNotes = (previous: DiagramState | undefined, current: DiagramState)
   ...changedHint(previous?.math, current.math, 'LaTeX image rendering is unavailable now. Write math as plain text or Unicode.'),
 ]
 
-const hintsFor = (style: Style, previous: DiagramState | undefined, current: DiagramState, nth: number): string[] => [
-  ...(style.diagramHints ? diagramNotes(style.diagramHintsWhen === 'once' ? previous : undefined, current) : []),
-  ...(style.keyPointHint ? [KEY_POINT_HINT] : []),
+const hintsFor = (style: Style, session: { sent?: DiagramState; keyPoint?: boolean }, current: DiagramState, nth: number): string[] => [
+  ...(style.diagramHints ? diagramNotes(style.diagramHintsWhen === 'once' ? session.sent : undefined, current) : []),
+  ...(style.keyPointHint && !(style.keyPointHintWhen === 'once' && session.keyPoint) ? [KEY_POINT_HINT] : []),
   ...(style.proseStyle === 'shaped' || style.proseStyle === 'clauses' ? [PROSE_STYLE_HINT] : []),
   ...(style.issueHint && nth % 10 === 0 ? [ISSUE_HINT] : []),
 ]
@@ -1403,7 +1403,7 @@ export const register: Register = (on, options) => {
   const parseCached = (text: string, cache = parsed, limit?: number) => remember(cache, text, () => parse(text, { numbers: style.highlightNumbers, paths: style.highlightPaths }), limit)
   const shared = new Map<string, ReturnType<typeof parse>>()
   let prompts = 0
-  let hintSession: { sent?: DiagramState } = {}
+  let hintSession: { sent?: DiagramState; keyPoint?: boolean } = {}
   let pane: number | undefined
   const latex: LatexSession = { style, color: ratexColor(style.theme.diagramText ?? style.theme.codeText ?? '#808080'), pending: new Set(), wanted: new Set(), batch: [], queue: Promise.resolve() }
   const light = pickLightTheme(options.themeLight)
@@ -1648,9 +1648,12 @@ export const register: Register = (on, options) => {
     if (style.diagramHints) void latexEngine($, latex)
     const session = hintSession
     const current = diagramState(latex, pane)
-    const hints = hintsFor(style, session.sent, current, prompts++)
+    const hints = hintsFor(style, session, current, prompts++)
     const result = await next(hints.length ? { ...e, context: [...(e.context ?? []), ...hints] } : e)
-    if (result.drop === undefined) session.sent = current
+    if (result.drop === undefined) {
+      session.sent = current
+      session.keyPoint = style.keyPointHint
+    }
     return result
   })
 
