@@ -1337,3 +1337,38 @@ test('Hebrew inside a display formula draws in screen order like the prose aroun
   expect(await ui.find({ type: 'Text', text: /^ןמז\/\(ללוכ קחרמ\)$/ })).toBeDefined()
   await ui.unmount()
 })
+
+const NOTED_LINE: Inline[] = [{ kind: 'text', text: 'בדיקת release' }, { kind: 'footnote', text: '¹', note: 1 }, { kind: 'text', text: ' עברה ' }, { kind: 'code', text: 'a.ts', href: 'file:///a.ts' }, { kind: 'text', text: ' ' }, { kind: 'dim', text: 'היום', tint: 'red' }]
+
+test('a Hebrew line keeps the note of a mark, the link of a code span and the tint of a dim run in every terminal (#769)', () => {
+  for (const shape of new Set(Object.values(TERMINALS))) {
+    const line = flow(NOTED_LINE, 100, measure, shape)!.lines[0]!
+    expect(line.find(n => n.kind === 'footnote')).toMatchObject({ note: 1 })
+    expect(line.find(n => n.kind === 'code')).toMatchObject({ href: 'file:///a.ts' })
+    expect(line.find(n => n.kind === 'dim' && 'tint' in n)).toMatchObject({ tint: 'red' })
+  }
+})
+
+test('a note mark in a Hebrew line stays right after its English word and left of its Hebrew one', () => {
+  const drawn = (inline: Inline[]) => inlineText(flow(inline, 100, measure, 'visual')!.lines[0]!)
+  expect(drawn(NOTED_LINE)).toContain('release¹')
+  expect(drawn([{ kind: 'text', text: 'הבדיקה עברה' }, { kind: 'footnote', text: '¹²', note: 12 }, { kind: 'text', text: ' היום' }])).toBe('םויה ¹²הרבע הקידבה')
+})
+
+for (const rtl of Object.keys(TERMINALS) as (keyof typeof TERMINALS)[])
+  test(`a mark in a Hebrew sentence, list or table cell opens its note on ${rtl}`, { options: { rtl } }, async ($, on) => {
+    claudeAt(on, '2.1.295')
+    if (!(await linksHttp($.ui.mount(mount('Fast[^a].\n\n[^a]: Measured twice.'))))) return
+    const ui = await $.ui.mount(mount('בדיקת release[^1] עברה היום\n\n- בדיקת build[^1] עברה\n\n| בדיקה | תוצאה |\n|---|---|\n| הרצת unit[^1] לילית | עברה |\n\n[^1]: The nightly run.'))
+    const marks = (await ui.findAll({ type: 'Button' })).filter(b => b.props.plain && b.props.label === '¹').length
+    expect(marks).toBe(TERMINALS[rtl] === 'engine' ? 0 : TERMINALS[rtl] === 'inverse' ? 2 : 3)
+    await ui.unmount()
+  })
+
+test('iTerm keeps the color of the row mark on a Hebrew line that holds a note mark', { options: { rtl: 'iterm' } }, async ($, on) => {
+  claudeAt(on, '2.1.295')
+  if (!(await linksHttp($.ui.mount(mount('Fast[^a].\n\n[^a]: Measured twice.'))))) return
+  const ui = await $.ui.mount(mount('kubectl נכשל[^1] על ה-cluster\n\n[^1]: one'))
+  expect((await ui.findAll({ type: 'Text' })).filter(t => t.text === ROW_MARK_TEXT && t.props.color === PRESETS['catppuccin-mocha'].rule).length).toBe(1)
+  await ui.unmount()
+})

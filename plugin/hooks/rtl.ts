@@ -21,7 +21,7 @@ export const TERMINALS = {
 
 export type Terminal = keyof typeof TERMINALS
 
-type Fmt = { wrap: ('strong' | 'emphasis' | 'strike')[]; leaf: 'text' | 'code' | 'math' | 'number' | 'path' | 'link' | 'dim' | 'footnote'; href?: string }
+type Fmt = { wrap: ('strong' | 'emphasis' | 'strike')[]; leaf: 'text' | 'code' | 'math' | 'number' | 'path' | 'link' | 'dim' | 'footnote'; href?: string; tint?: string; note?: number }
 type Unit = { ch: string; fmt: Fmt }
 
 const R = /[֐-׿؀-ٟ٪-ۯۺ-ݿࢠ-ࣿיִ-﷿ﹰ-\uFEFF]/
@@ -63,6 +63,12 @@ const flatten = (nodes: Inline[], wrap: Fmt['wrap'] = []): Unit[] =>
         const [, body = n.text, dot = ''] = /^(.*\w)(\.)$/.exec(n.text) ?? []
         return [...units(body, { wrap, leaf: 'path', href: n.href }), ...units(dot, { wrap, leaf: 'text' })]
       }
+      case 'code':
+        return units(n.text, { wrap, leaf: 'code', href: n.href })
+      case 'dim':
+        return units(n.text, { wrap, leaf: 'dim', tint: n.tint })
+      case 'footnote':
+        return units(n.text, { wrap, leaf: 'footnote', note: n.note })
       default:
         return units(n.text, { wrap, leaf: n.kind })
     }
@@ -75,10 +81,14 @@ export const dropsMarks = (shape: Shape) => shape === 'engine' || shape === 'mir
 export const undirected = (nodes: Inline[]): Inline[] =>
   nodes.map(n => ('children' in n ? { ...n, children: undirected(n.children) } : n.kind === 'link' || !DIRECTION.test(n.text) ? n : { ...n, text: n.text.replace(DIRECTIONS, '') }))
 
-const sameFmt = (a: Fmt, b: Fmt) => a.leaf === b.leaf && a.href === b.href && a.wrap.length === b.wrap.length && a.wrap.every((k, i) => k === b.wrap[i])
+const sameFmt = (a: Fmt, b: Fmt) => a.leaf === b.leaf && a.href === b.href && a.tint === b.tint && a.note === b.note && a.wrap.length === b.wrap.length && a.wrap.every((k, i) => k === b.wrap[i])
 
-const leafNode = ({ leaf, href }: Fmt, text: string): Inline =>
-  leaf === 'link' ? { kind: 'link', text, href: href! } : leaf === 'path' && href ? { kind: 'path', text, href } : { kind: leaf, text }
+const leafNode = ({ leaf, href, tint, note }: Fmt, text: string): Inline => {
+  if (leaf === 'link') return { kind: 'link', text, href: href! }
+  if ((leaf === 'path' || leaf === 'code') && href) return { kind: leaf, text, href }
+  if (leaf === 'dim' && tint) return { kind: 'dim', text, tint }
+  return leaf === 'footnote' && note !== undefined ? { kind: 'footnote', text, note } : { kind: leaf, text }
+}
 
 const rebuild = (all: Unit[]): Inline[] => {
   const out: Inline[] = []
@@ -106,12 +116,14 @@ const baseOf = (all: Unit[]): Dir => {
 
 const turn = <U extends Unit>(us: U[]): U[] => us.map(u => ({ ...u, ch: MIRROR[u.ch] ?? u.ch })).reverse()
 
+const heldLeft = ({ leaf, href }: Fmt, base: Dir): boolean =>
+  leaf === 'code' || leaf === 'math' || leaf === 'path' || (leaf === 'link' && /^file:/i.test(href ?? '')) || (leaf === 'footnote' && base === 'R')
+
 const reorder = <U extends Unit>(all: U[], base: Dir): U[] => {
   const strong = all.map((u, i) => {
     const own = ARABIC_POINT.test(u.ch) && DIGIT.test(all[i - 1]?.ch ?? '') && DIGIT.test(all[i + 1]?.ch ?? '') ? 'L' : classify(u.ch)
     if (own) return own
-    if (u.fmt.leaf === 'code' || u.fmt.leaf === 'math' || u.fmt.leaf === 'path' || (u.fmt.leaf === 'link' && /^file:/i.test(u.fmt.href ?? ''))) return 'L'
-    return byDigit(all, i) ? 'L' : null
+    return heldLeft(u.fmt, base) || byDigit(all, i) ? 'L' : null
   })
   const prev: (Dir | null)[] = []
   let seen: Dir | null = null
