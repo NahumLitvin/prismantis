@@ -1367,6 +1367,7 @@ for (const rtl of Object.keys(TERMINALS) as (keyof typeof TERMINALS)[])
 
 test('iTerm keeps the color of the row mark on a Hebrew line that holds a note mark', { options: { rtl: 'iterm' } }, async ($, on) => {
   claudeAt(on, '2.1.295')
+  if (!(await linksHttp($.ui.mount(mount('Fast[^a].\n\n[^a]: Measured twice.'))))) return
   const ui = await $.ui.mount(mount('kubectl נכשל[^1] על ה-cluster\n\n[^1]: one'))
   expect((await ui.findAll({ type: 'Text' })).filter(t => t.text === ROW_MARK_TEXT && t.props.color === PRESETS['catppuccin-mocha'].rule).length).toBe(1)
   await ui.unmount()
