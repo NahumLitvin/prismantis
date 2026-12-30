@@ -1003,6 +1003,26 @@ test('plain http links and bare URLs are hyperlinks drawn in the link color on t
   await ui.unmount()
 })
 
+for (const hyperlinks of ['0', '1'] as const) {
+  test(`bare URLs omit Link label when FORCE_HYPERLINK=${hyperlinks} so terminals without hyperlinks do not draw them twice`, async ($, on) => {
+    mock.env(on, { FORCE_HYPERLINK: hyperlinks })
+    const sample = 'look here: https://example.com/a#overview and https://zh.wikipedia.org/wiki/臺灣'
+    for (const surface of ['terminal', 'desktop'] as const) {
+      for (const spec of [{ ...mount(sample), surface }, userPrompt(sample, surface)] as const) {
+        const ui = await $.ui.mount(spec)
+        const links = await ui.findAll({ type: 'Link' })
+        expect(links.map(l => l.props.href)).toEqual([
+          'https://example.com/a#overview',
+          'https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3',
+        ])
+        expect(links[0]?.props.label).toBeUndefined()
+        expect(links[1]?.props.label).toBe(surface === 'desktop' || hyperlinks === '1' ? 'https://zh.wikipedia.org/wiki/臺灣' : undefined)
+        await ui.unmount()
+      }
+    }
+  })
+}
+
 for (const [where, surface, base] of [
   ['on desktop, which links only https', 'desktop', '2.1.289'],
   ['on Claude Code 2.1.288, which refuses http hyperlinks', 'terminal', '2.1.288'],
