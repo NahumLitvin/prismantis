@@ -84,6 +84,7 @@ Options sit under `options`, keyed by the plugin's install name. Project setting
 | `diagramHintsWhen` | `every` (each prompt), `once` (static hints first and after compaction or `/clear`, pane and LaTeX hints when they change) | `every` |
 | `issueHint` | `true`, `false` | `true` |
 | `keyPointHint` | `true` (each prompt carries a model-only note asking for each reply's key points in bold), `false` | `false` |
+| `keyPointHintWhen` | `every` (each prompt), `once` (first prompt and again after compaction or `/clear`) | `every` |
 | `rtl` | `auto`, a terminal (`warp`, `kitty`, `apple-terminal`, `iterm`, `ghostty`, `wezterm`, `vscode`, `alacritty`, `windows-terminal`, `gnome`, `konsole`, `orca`), `off` | `auto` |
 | `mermaid` | `true`, `false` | `true` |
 | `mermaidAscii` | `true`, `false` | `false` |

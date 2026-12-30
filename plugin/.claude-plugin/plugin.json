@@ -1,6 +1,6 @@
 {
   "name": "prismantis",
-  "version": "0.58.0",
+  "version": "0.59.0",
   "description": "Colorful, themeable rendering for Claude Code replies: tables, headings, code, numbers, paths and links.",
   "author": {
     "name": "Nahum Litvin",
@@ -736,6 +736,13 @@
       "title": "Key point hint",
       "description": "Attach a short note, read by the model and never shown, to each prompt you type or another plugin sends, asking for each reply's key points in bold. Set strongColor too if bold looks close to the body text. About 80 tokens per prompt.",
       "default": false
+    },
+    "keyPointHintWhen": {
+      "type": "string",
+      "title": "Key point hint: when",
+      "description": "When the key point hint goes with a prompt. every: each prompt you type or another plugin sends (about 80 tokens each). once: on the first prompt and again after a compaction or /clear.",
+      "default": "every",
+      "options": ["every", "once"]
     },
     "diagramHints": {
       "type": "boolean",

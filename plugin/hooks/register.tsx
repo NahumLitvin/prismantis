@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapTurnLine, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, selectionInCell, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsEngineRow, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapEngineRow, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, selectionInCell, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, ORCA_IMAGES_OFF, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -26,7 +26,7 @@ import type { Style } from './theme'
 import { isDarkLook, isLookFile, lookFile } from './system-look'
 import { RANDOM_THEMES, pickLightTheme, pickTheme, resolveStyle } from './theme'
 import type { ApiMessage, GroupThinking, NormMessage, ThinkingIndex, ThinkingStyle, ThinkingToggle } from './thinking'
-import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, thinkingForGroup, thinkingTextKey } from './thinking'
+import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, rowId, thinkingForGroup, thinkingTextKey } from './thinking'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
@@ -1296,9 +1296,9 @@ const diagramNotes = (previous: DiagramState | undefined, current: DiagramState)
   ...changedHint(previous?.math, current.math, 'LaTeX image rendering is unavailable now. Write math as plain text or Unicode.'),
 ]
 
-const hintsFor = (style: Style, previous: DiagramState | undefined, current: DiagramState, nth: number): string[] => [
-  ...(style.diagramHints ? diagramNotes(style.diagramHintsWhen === 'once' ? previous : undefined, current) : []),
-  ...(style.keyPointHint ? [KEY_POINT_HINT] : []),
+const hintsFor = (style: Style, session: { sent?: DiagramState; keyPoint?: boolean }, current: DiagramState, nth: number): string[] => [
+  ...(style.diagramHints ? diagramNotes(style.diagramHintsWhen === 'once' ? session.sent : undefined, current) : []),
+  ...(style.keyPointHint && !(style.keyPointHintWhen === 'once' && session.keyPoint) ? [KEY_POINT_HINT] : []),
   ...(style.proseStyle === 'shaped' || style.proseStyle === 'clauses' ? [PROSE_STYLE_HINT] : []),
   ...(style.issueHint && nth % 10 === 0 ? [ISSUE_HINT] : []),
 ]
@@ -1431,7 +1431,7 @@ export const register: Register = (on, options) => {
   const parseCached = (text: string, cache = parsed, limit?: number) => remember(cache, text, () => parse(text, { numbers: style.highlightNumbers, paths: style.highlightPaths }), limit)
   const shared = new Map<string, ReturnType<typeof parse>>()
   let prompts = 0
-  let hintSession: { sent?: DiagramState } = {}
+  let hintSession: { sent?: DiagramState; keyPoint?: boolean } = {}
   let pane: number | undefined
   const latex: LatexSession = { style, color: ratexColor(style.theme.diagramText ?? style.theme.codeText ?? '#808080'), pending: new Set(), wanted: new Set(), batch: [], queue: Promise.resolve() }
   const light = pickLightTheme(options.themeLight)
@@ -1618,7 +1618,7 @@ export const register: Register = (on, options) => {
     if (e.props.waitingFor) return row
     const at = style.clock === 'off' ? undefined : endedAt(await read($, turnEnds), e.props.durationMs, await firstDrawn($, e.requestId))
     const time = at === undefined ? undefined : clockText(at, await $.clock.now(), style.clock)
-    return swapTurnLine(row, renderTurnDuration($.ui.resolve(e), style, e.props.word, e.props.durationMs, time))
+    return swapEngineRow(row, renderTurnDuration($.ui.resolve(e), style, e.props.word, e.props.durationMs, time))
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -1676,9 +1676,12 @@ export const register: Register = (on, options) => {
     if (style.diagramHints) void latexEngine($, latex)
     const session = hintSession
     const current = diagramState(latex, pane)
-    const hints = hintsFor(style, session.sent, current, prompts++)
+    const hints = hintsFor(style, session, current, prompts++)
     const result = await next(hints.length ? { ...e, context: [...(e.context ?? []), ...hints] } : e)
-    if (result.drop === undefined) session.sent = current
+    if (result.drop === undefined) {
+      session.sent = current
+      session.keyPoint = style.keyPointHint
+    }
     return result
   })
 
@@ -1730,7 +1733,8 @@ export const register: Register = (on, options) => {
       return <el.Box flexDirection="column" rowGap={1}>{drawSetup($, el, base, options, found, columnsOf(e.viewport, base))}</el.Box>
     }
     const blocks = parseCached(e.props.text)
-    if (blocks.length === 0) return next(e)
+    const row = e.props.command === 'prismantis' && blocks.length ? undefined : await next(e)
+    if (row && (blocks.length === 0 || !holdsEngineRow(row))) return row
     const el = $.ui.resolve(e)
     const { Box } = el
     const reach = await linkReach($, probes, style)
@@ -1738,7 +1742,8 @@ export const register: Register = (on, options) => {
     const pictures = await picturesOf($, style, probes, e, blocks)
     const open = await read($, unfolded)
     const surfaceStyle = { ...(await withFoundPaths($, pathChecks, forSurface(style, e, reach), blocks)), images: await imagesOn($, probes, e) }
-    return <Box flexDirection="column" rowGap={1} {...fullWidth(e.props.text)}>{drawMarkdown($, el, surfaceStyle, blocks, columnsOf(e.viewport, surfaceStyle), math, pictures, undefined, open, { id: e.requestId, press: reach.marks })}</Box>
+    const drawn = <Box flexDirection="column" rowGap={1} {...fullWidth(e.props.text)}>{drawMarkdown($, el, surfaceStyle, blocks, columnsOf(e.viewport, surfaceStyle), math, pictures, undefined, open, { id: e.requestId, press: reach.marks })}</Box>
+    return swapEngineRow(row, drawn)
   })
 
   on('ui.render', { component: 'UserMessage', ...here }, async ($, e, next) => {
@@ -1766,7 +1771,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'AssistantMessage', ...here }, async ($, e, next) => {
-    if (toolRowsOn && style.thinkingStyle !== 'native') noteSeenUuid($, thinking.seenAssistants, thinking, e.requestId)
+    if (toolRowsOn && style.thinkingStyle !== 'native') noteSeenUuid($, thinking.seenAssistants, thinking, rowId(e.requestId))
     if (e.surface === 'terminal' && e.viewport?.columns) pane = e.viewport.columns
     const blocks = parseCached(e.props.text)
     if (blocks.length === 0) return next(e)

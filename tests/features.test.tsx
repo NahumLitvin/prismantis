@@ -642,7 +642,10 @@ test('an old turn line that redraws never takes a later end with a close duratio
 })
 
 test('slash command output renders as markdown, errors stay native', async ($, on) => {
-  engine(on)
+  on('ui.render', { component: 'CommandOutput' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return e.props.isErrored ? <Text>engine</Text> : ({ type: 'engine', ref: 1 } as never)
+  })
   const ok = await $.ui.mount({ plugin: 'prismantis', surface: 'terminal', component: 'CommandOutput', props: { command: 'cost', args: '', text: '| a | b |\n|---|---|\n| 1 | 2 |', isErrored: false } })
   expect((await ok.find({ type: 'Text', text: /^a$/ }))?.props.color).toBe(t.tableHeader)
   await ok.unmount()
@@ -1067,11 +1070,12 @@ test('a bare URL ends before full-width punctuation, so the Chinese sentence aft
   await ui.unmount()
 })
 
-test('a bare URL ends before Chinese, Japanese or Korean text that follows a word, and keeps a part written in it', async $ => {
+test('a bare URL ends before Chinese, Japanese or Korean text that follows a word, and keeps a part written in it', async ($, on) => {
+  mock.env(on, { FORCE_HYPERLINK: '1' })
   const text = '打开https://example.com/x看看，在https://example.com:8080上运行，https://example.com/aを見て、https://example.com/b에서 확인 https://zh.wikipedia.org/wiki/臺灣_(消歧義)/歷史。 https://example.com/s?q=臺灣&hl=zh https://例え.jp/#安装'
   const ui = await $.ui.mount({ plugin: 'prismantis', component: 'AssistantMessage', props: { text, isFirstOfReply: true }, viewport: { columns: 300, rows: 20 }, surface: 'terminal' })
   const links = await ui.findAll({ type: 'Link' })
-  expect(links.map(l => l.props.label)).toEqual([
+  expect(links.map(l => l.props.label ?? l.props.href)).toEqual([
     'https://example.com/x',
     'https://example.com:8080',
     'https://example.com/a',
@@ -4259,6 +4263,38 @@ test('keyPointHint on adds the key point hint to every prompt, also with diagram
   expect(seen).toEqual([[KEY_POINT_HINT, ISSUE_HINT], [KEY_POINT_HINT]])
 })
 
+test('keyPointHintWhen once: the note rides the first prompt and the first after a compaction', { options: { keyPointHint: true, keyPointHintWhen: 'once', diagramHints: false, issueHint: false } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.compact', () => ({ messages: [{ role: 'user', text: 'summary', toolUses: [] }] }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'one', toolUses: [] }] })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(KEY_POINT_HINT))).toEqual([true, false, true, false])
+})
+
+test('keyPointHintWhen once: the note rides the first prompt after a /clear', { options: { keyPointHint: true, keyPointHintWhen: 'once', diagramHints: false, issueHint: false } }, async ($, on) => {
+  const seen: (readonly string[] | undefined)[] = []
+  mock.env(on, {})
+  on('session.end', (_, e) => ({ sessionId: e.sessionId }))
+  on('prompt.submit', (_, e) => {
+    seen.push(e.context)
+    return { text: e.text, context: e.context }
+  })
+  await $.prompt.submit({ text: 'one', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'two', wait: false, origin: { kind: 'composer' } })
+  await $.session.end({ reason: 'clear', sessionId: 'old', resume: { id: 'old' } })
+  await $.prompt.submit({ text: 'three', wait: false, origin: { kind: 'composer' } })
+  await $.prompt.submit({ text: 'four', wait: false, origin: { kind: 'composer' } })
+  expect(seen.map(c => (c ?? []).includes(KEY_POINT_HINT))).toEqual([true, false, true, false])
+})
+
 test('/prismantis demo adds a section in the language of LANG, and demo ko picks one', async ($, on) => {
   mock.env(on, { LANG: 'ko_KR.UTF-8' })
   expect((await setupRun($, 'demo')).text).toContain('## 한국어')
@@ -4355,6 +4391,33 @@ test('in the ctrl+o transcript a non-shell row still goes to the engine whole', 
   expect(await row.find({ type: 'Text', text: /^engine$/ })).toBeDefined()
   await row.unmount()
 })
+
+const commandRow = (command: string) => ({ plugin: 'prismantis', component: 'CommandOutput' as const, props: { command, args: '', text: '**Showing** some.jpg', isErrored: false } })
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`command output another mod draws itself is left alone on ${surface} (#783)`, async ($, on) => {
+    on('ui.render', { component: 'CommandOutput' }, ($, e) => {
+      const { Text } = $.ui.resolve(e)
+      return <Text>drawn by the other mod</Text>
+    })
+    const ui = await $.ui.mount({ ...commandRow('img'), surface })
+    expect(await ui.find({ type: 'Text', text: /^drawn by the other mod$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Showing/ })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test(`command output another mod adds to still draws as markdown on ${surface}`, async ($, on) => {
+    on('ui.render', { component: 'CommandOutput' }, async ($, e, next) => {
+      const { Box, Text } = $.ui.resolve(e)
+      return <Box>{await next(e)}<Text>{'added'}</Text></Box>
+    })
+    on('ui.render', { component: 'CommandOutput' }, () => ({ type: 'engine', ref: 1 }) as never)
+    const ui = await $.ui.mount({ ...commandRow('cost'), surface })
+    expect((await ui.find({ type: 'Text', text: /^Showing$/ }))?.props.bold).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /^added$/ })).toBeDefined()
+    await ui.unmount()
+  })
+}
 
 test('turn footer lets another mod below it add to the line', async ($, on) => {
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {

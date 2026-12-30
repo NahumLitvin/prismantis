@@ -123,6 +123,7 @@ export type Style = {
   diagramHintsWhen: 'every' | 'once'
   issueHint: boolean
   keyPointHint: boolean
+  keyPointHintWhen: 'every' | 'once'
   rtl: 'auto' | Terminal | 'off'
   reorder: boolean
   shape: Shape
@@ -247,6 +248,7 @@ export const resolveStyle = (options: PluginOptions): Style => {
     diagramHintsWhen: pick(options.diagramHintsWhen, ['every', 'once'] as const, 'every'),
     issueHint: options.issueHint !== false,
     keyPointHint: options.keyPointHint === true,
+    keyPointHintWhen: pick(options.keyPointHintWhen, ['every', 'once'] as const, 'every'),
     rtl,
     reorder: rtl !== 'auto' && rtl !== 'off',
     shape: rtl === 'auto' || rtl === 'off' ? 'visual' : TERMINALS[rtl],

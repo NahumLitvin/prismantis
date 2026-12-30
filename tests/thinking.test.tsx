@@ -4,7 +4,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { setupParts, setupSteps, setupText } from '../hooks/help'
 import { PRESET_NAMES } from '../hooks/presets'
 import { resolveStyle } from '../hooks/theme'
-import { buildThinkingIndex, firstSentence, formatThoughtDuration, thinkingForGroup, thinkingTextKey, truncateColumns } from '../hooks/thinking'
+import { buildThinkingIndex, firstSentence, formatThoughtDuration, groupUuidOf, rowId, thinkingForGroup, thinkingTextKey, truncateColumns } from '../hooks/thinking'
 import type { ApiMessage, NormMessage } from '../hooks/thinking'
 import { claudeAt } from './claude-version'
 
@@ -321,6 +321,68 @@ test('narration thinking already rendered as AssistantMessage is skipped by Tool
     await group.unmount()
     await reply.unmount()
   }
+})
+
+test('narration is skipped and thinking is drawn once when Claude Code derives row ids after a message with an image', { options: { thinkingStyle: 'summary' } }, async ($, on) => {
+  const norm: NormMessage[] = [
+    { role: 'user', text: 'look at this', uuid: '49666fa6-7a1c-4f0e-9a55-3f2b8c1d7e60' },
+    { role: 'assistant', text: '', toolUses: [{ tool_use_id: 'img-c1' }], uuid: 'd2fd563a-fc41-471e-8af2-f2b6356f4cb7' },
+    { role: 'assistant', text: '', toolUses: [], uuid: '51178a41-60a9-4c97-99bc-cf1afb838638' },
+    { role: 'assistant', text: '', toolUses: [], uuid: '9f8f8ec1-54f0-41fb-96ce-e9ee78146b92' },
+    { role: 'assistant', text: '', toolUses: [{ tool_use_id: 'img-c2' }], uuid: 'd7e542a9-247c-4f7c-9c21-6d5b61f1c571' },
+  ]
+  const api: ApiMessage[] = [
+    { role: 'user', content: [{ type: 'text', text: 'look at this' }, { type: 'image' }] },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 'img-c1' }] },
+    { role: 'user', content: [{ type: 'tool_result' }] },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: 'Real thought between tools.' },
+        { type: 'thinking', thinking: 'Progress narration shown as reply.' },
+        { type: 'tool_use', id: 'img-c2' },
+      ],
+    },
+  ]
+  const clock = setup(on, norm, api)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const group = (requestId: string, id: string) =>
+      $.ui.mount({
+        plugin: 'prismantis',
+        surface,
+        component: 'ToolGroup',
+        requestId,
+        props: { calls: [call('Bash', { command: 'ls' }, id)], isActive: false, isExpanded: false, isCallsOnly: true },
+        viewport: { columns: 100, rows: 30 },
+      })
+    const first = await group('collapsed-d2fd563a-fc41-471e-8af2-000000000000', 'img-c1')
+    const reply = await $.ui.mount({
+      plugin: 'prismantis',
+      surface,
+      component: 'AssistantMessage',
+      requestId: '9f8f8ec1-54f0-41fb-96ce-000000000000',
+      props: { text: 'Progress narration shown as reply.', isFirstOfReply: true },
+    })
+    const second = await group('collapsed-d7e542a9-247c-4f7c-9c21-000000000000', 'img-c2')
+    await clock.advance(10)
+    expect(await first.find({ type: 'Text', text: /∴ Real thought between tools\./ })).toBeDefined()
+    expect(await first.find({ type: 'Text', text: /Progress narration/ })).toBeUndefined()
+    expect(await second.find({ type: 'Text', text: /Ran 1 command/ })).toBeDefined()
+    expect(await second.find({ type: 'Text', text: /∴/ })).toBeUndefined()
+    await second.unmount()
+    await reply.unmount()
+    await first.unmount()
+  }
+})
+
+test('rowId maps a transcript uuid and the id Claude Code derives for its first block to one value', () => {
+  const uuid = '9f8f8ec1-54f0-41fb-96ce-e9ee78146b92'
+  expect(rowId(uuid)).toBe('9f8f8ec1-54f0-41fb-96ce-000000000000')
+  expect(rowId('9f8f8ec1-54f0-41fb-96ce-000000000000')).toBe(rowId(uuid))
+  expect(rowId('9f8f8ec1-54f0-41fb-96ce-000000000001')).not.toBe(rowId(uuid))
+  expect(rowId('a-think-before')).toBe('a-think-before')
+  expect(rowId('')).toBe('')
+  expect(groupUuidOf(`collapsed-${uuid}`)).toBe(rowId(uuid))
 })
 
 test('/prismantis setup thinking previews summary, full, and native styles', async $ => {

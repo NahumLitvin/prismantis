@@ -77,6 +77,13 @@ for (const [input, expected] of [
   ['## Using C#', [{ kind: 'text', text: 'Using C#' }]],
   ['## Title ##', [{ kind: 'text', text: 'Title' }]],
   ['[Foo](https://e.org/wiki/Foo_(bar)) ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/wiki/Foo_(bar)' }, { kind: 'text', text: ' ok' }]],
+  ['[Foo](<https://e.org/a b (c d).md>) ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b%20(c%20d).md' }, { kind: 'text', text: ' ok' }]],
+  ['[Foo](<https://e.org/a b> "title") ok', [{ kind: 'link', text: 'Foo', href: 'https://e.org/a%20b' }, { kind: 'text', text: ' ok' }]],
+  ['![Foo](<./a b.png>)', [{ kind: 'image', text: 'Foo', src: './a b.png' }]],
+  ['![Foo](<C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:/My Photos/a.png' }]],
+  ['![Foo](<C:\\My Photos\\a.png>)', [{ kind: 'image', text: 'Foo', src: 'C:\\My Photos\\a.png' }]],
+  ['![Foo](<file:///C:/My Photos/a.png>)', [{ kind: 'image', text: 'Foo', src: 'file:///C:/My%20Photos/a.png' }]],
+  ['[Foo](<a b) ok', [{ kind: 'text', text: '[Foo](<a b) ok' }]],
   ['see https://e.org/wiki/Foo_(bar) ok', [{ kind: 'text', text: 'see ' }, { kind: 'link', text: 'https://e.org/wiki/Foo_(bar)', href: 'https://e.org/wiki/Foo_(bar)' }, { kind: 'text', text: ' ok' }]],
   ['see (https://e.org/x) ok', [{ kind: 'text', text: 'see (' }, { kind: 'link', text: 'https://e.org/x', href: 'https://e.org/x' }, { kind: 'text', text: ') ok' }]],
   ['[`render.tsx`](hooks/render.tsx)', [{ kind: 'link', text: 'render.tsx', href: 'hooks/render.tsx' }]],
@@ -543,6 +550,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('```figure')
   expect(showcaseText([])).toContain('lined up with its corner')
   expect(showcaseText([])).toContain('pie showData')
+  expect(showcaseText([])).toContain('[the plan](<file:///tmp/my notes/plan.md>)')
   expect(showcaseText([])).toContain('Release  :milestone')
   expect(blocks.some(b => b.kind === 'code' && b.lines.length > 30)).toBe(true)
   expect(showcaseText([])).toContain('diff card headed `+N −M`')
@@ -1004,6 +1012,26 @@ test('plain http links and bare URLs are hyperlinks drawn in the link color on t
   await ui.unmount()
 })
 
+for (const hyperlinks of ['0', '1'] as const) {
+  test(`bare URLs omit Link label when FORCE_HYPERLINK=${hyperlinks} so terminals without hyperlinks do not draw them twice`, async ($, on) => {
+    mock.env(on, { FORCE_HYPERLINK: hyperlinks })
+    const sample = 'look here: https://example.com/a#overview and https://zh.wikipedia.org/wiki/臺灣'
+    for (const surface of ['terminal', 'desktop'] as const) {
+      for (const spec of [{ ...mount(sample), surface }, userPrompt(sample, surface)] as const) {
+        const ui = await $.ui.mount(spec)
+        const links = await ui.findAll({ type: 'Link' })
+        expect(links.map(l => l.props.href)).toEqual([
+          'https://example.com/a#overview',
+          'https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3',
+        ])
+        expect(links[0]?.props.label).toBeUndefined()
+        expect(links[1]?.props.label).toBe(surface === 'desktop' || hyperlinks === '1' ? 'https://zh.wikipedia.org/wiki/臺灣' : undefined)
+        await ui.unmount()
+      }
+    }
+  })
+}
+
 for (const [where, surface, base] of [
   ['on desktop, which links only https', 'desktop', '2.1.289'],
   ['on Claude Code 2.1.288, which refuses http hyperlinks', 'terminal', '2.1.288'],
@@ -1028,7 +1056,7 @@ test('http hyperlinks start at Claude Code 2.1.289', () => {
   for (const base of ['2.1.288', '2.1.287', '2.0.999', '1.9.400', 'dev', '', undefined]) expect(takesHttpLinks(base)).toBe(false)
 })
 
-const EDITOR_LINKS = '[note](vscode://file/C:/src/notes.md:12) [insiders](vscode-insiders://file/home/me/app.ts) [cursor](cursor://file/C:/src/app.ts:3:5) [windsurf](windsurf://file/home/me/run.py:7) [zed](zed://file/home/me/main.rs:9:2) [clone](vscode://vscode.git/clone?url=https://example.com/x.git) [zclone](zed://git/clone?repo=https://example.com/x.git) [settings](zed://settings)'
+const EDITOR_LINKS = '[note](vscode://file/C:/src/notes.md:12) [insiders](vscode-insiders://file/home/me/app.ts) [cursor](cursor://file/C:/src/app.ts:3:5) [windsurf](windsurf://file/home/me/run.py:7) [zed](zed://file/home/me/main.rs:9:2) [idea](idea://open?file=/Users/me/project/MessageType.kt&line=5) [clone](vscode://vscode.git/clone?url=https://example.com/x.git) [zclone](zed://git/clone?repo=https://example.com/x.git) [settings](zed://settings) [isettings](idea://settings)'
 
 test('Editor file links become terminal hyperlinks from Claude Code 2.1.294', async ($, on) => {
   claudeAt(on, '2.1.294')
@@ -1040,10 +1068,12 @@ test('Editor file links become terminal hyperlinks from Claude Code 2.1.294', as
     'cursor://file/C:/src/app.ts:3:5',
     'windsurf://file/home/me/run.py:7',
     'zed://file/home/me/main.rs:9:2',
+    'idea://open?file=/Users/me/project/MessageType.kt&line=5',
   ])
   expect(await ui.find({ type: 'Text', text: /^clone \(vscode:\/\/vscode\.git\/clone\?url=https:\/\/example\.com\/x\.git\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^zclone \(zed:\/\/git\/clone\?repo=https:\/\/example\.com\/x\.git\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^settings \(zed:\/\/settings\)$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^isettings \(idea:\/\/settings\)$/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -1058,6 +1088,7 @@ for (const [where, surface, base] of [
     expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
     expect(await ui.find({ type: 'Text', text: /^note \(vscode:\/\/file\/C:\/src\/notes\.md:12\)$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^zed \(zed:\/\/file\/home\/me\/main\.rs:9:2\)$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^idea \(idea:\/\/open\?file=\/Users\/me\/project\/MessageType\.kt&line=5\)$/ })).toBeDefined()
     await ui.unmount()
   })
 }
@@ -1862,6 +1893,18 @@ test('with namedFileLinks, a file:// link under home draws as its name alone and
   await ui.unmount()
 })
 
+test('a file:// link in angle brackets with spaces opens its file, and a launcher in one stays text', { options: { namedFileLinks: true } }, async ($, on) => {
+  filesAt(on, '2.1.289')
+  const clock = folders(on, ['/home/me'])
+  if (!(await linksHttp($.ui.mount(mount('[/x.md](file:///x.md)'))))) return
+  const ui = await $.ui.mount(mount('[שאלות לשיחות](<file:///home/me/My Drive/שאלות (29.12.2026).md>), [a launcher](<file:///home/me/My Drive/setup.command >), [outside](<file:///tmp/my notes.md>)', 400))
+  await clock.settle()
+  expect((await ui.findAll({ type: 'Link' })).map(l => String(l.props.href))).toEqual([encodeURI('file:///home/me/My Drive/שאלות (29.12.2026).md')])
+  expect(await ui.find({ type: 'Text', text: /a launcher \(file:\/\/\/home\/me\/My%20Drive\/setup\.command\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /outside \(file:\/\/\/tmp\/my%20notes\.md\)/ })).toBeDefined()
+  await ui.unmount()
+})
+
 test('with namedFileLinks, a Windows home written with backslashes still names its files', { options: { namedFileLinks: true } }, async ($, on) => {
   filesAt(on, '2.1.289', { HOME: 'C:\\Users\\me' })
   const clock = folders(on, ['/Users/me'])
@@ -2094,6 +2137,7 @@ test('paths link in the terminals Claude Code draws hyperlinks in, and only thos
     [{ TERM_PROGRAM: 'iTerm.app', TERM_PROGRAM_VERSION: '3.0.0' }, true],
     [{ TERM_PROGRAM: 'ghostty' }, true],
     [{ TERM_PROGRAM: 'Orca', TERM_PROGRAM_VERSION: '1.4.230' }, true],
+    [{ TERM_PROGRAM: 'rex', TERM_PROGRAM_VERSION: '1.0.1' }, true],
     [{ TERM_PROGRAM: 'Apple_Terminal' }, false],
     [{ VTE_VERSION: '7600' }, true],
     [{ VTE_VERSION: '4600' }, false],
@@ -2458,6 +2502,35 @@ test('a short bold, code or header run of CJK in a desktop cell ends in a zero-w
 test('a terminal table cell with no whitespace gets no zero-width break', async $ => {
   const ui = await $.ui.mount(mount(SPACELESS_TABLE, 90))
   expect(await spacelessCells(ui)).toEqual([])
+  await ui.unmount()
+})
+
+const LONG_TARGET = '#local_01234567-89ab-cdef-0123-456789abcdef'
+const LONG_WORD_TABLE = `| Work | State | Next |\n|---|---|---|\n| First ticket | Merged into main | A live run, before the release |\n| [Transcript bug](${LONG_TARGET}), in its own session | Fix built, and the full gate passes | Three testers try to break it, then a commit proposal follows |\n| see \`src/components/transcript/renderTranscriptRow.tsx\` | open | later |`
+
+test('a desktop table with a very long word can shrink below that word, which breaks in pieces (#775)', async ($, on) => {
+  claudeAt(on, '2.1.325')
+  const ui = await $.ui.mount({ ...mount(LONG_WORD_TABLE, 110), surface: 'desktop' })
+  const cells = ((await ui.findAll({ type: 'Box' })) as Found[]).filter(b => typeof b.props.minWidth === 'number' && typeof b.props.width === 'string')
+  expect(cells.slice(0, 3).reduce((sum, b) => sum + (b.props.minWidth as number), 0) + 9 <= 73).toBe(true)
+  const text = cells.map(b => b.text ?? '')
+  for (const word of [LONG_TARGET, 'src/components/transcript/renderTranscriptRow.tsx']) {
+    const cell = text.find(t => t.replaceAll('\u200B', '').includes(word))
+    expect(cell).toBeDefined()
+    expect(Math.max(...cell!.split(/[\s\u200B]/).map(piece => piece.length)) <= 12).toBe(true)
+  }
+  await ui.unmount()
+})
+
+test('a CJK cell beside a very long Latin word in the same column still ends in a zero-width break', async $ => {
+  const ui = await $.ui.mount({ ...mount(`| 說明 | ok |\n|---|---|\n| ${'a'.repeat(30)} | 1 |\n| ${'中'.repeat(30)} | 2 |`, 90), surface: 'desktop' })
+  expect(await spacelessCells(ui)).toContain(`${'中'.repeat(30)}\u200B`)
+  await ui.unmount()
+})
+
+test('a terminal table never gets a break inside a long word', async $ => {
+  const ui = await $.ui.mount(mount(LONG_WORD_TABLE, 160))
+  expect(((await ui.findAll({ type: 'Text' })) as Found[]).filter(t => t.text?.includes('\u200B'))).toEqual([])
   await ui.unmount()
 })
 

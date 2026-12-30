@@ -12,10 +12,10 @@
         "source": "git-subdir",
         "url": "https://github.com/NahumLitvin/prismantis.git",
         "path": "codex",
-        "ref": "v0.58.0",
-        "sha": "332ea9b0502c6e0ccd64e9ab3b0f1e990d38b3d1"
+        "ref": "v0.59.0",
+        "sha": "a0d2e0a92772c395fbfbe7e4c04aa71685942bd5"
       },
-      "version": "0.58.0",
+      "version": "0.59.0",
       "category": "appearance",
       "tags": [
         "mod",
