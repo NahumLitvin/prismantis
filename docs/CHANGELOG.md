@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.59.0] - 2026-12-30
+
+Copy buttons for pictures and HTML tables in the Claude Code desktop app on macOS, and more links that open on click.
+
+### Added
+
+- `▣ png` and `⧉ html` show in the Claude Code desktop app when the session runs on the same Mac. They stay hidden over SSH, on phones, in VS Code, and on Windows and Linux. If you press one from another computer over Remote Control, prismantis checks that the click reached this Mac's clipboard before it copies the picture or table ([#774](https://github.com/NahumLitvin/prismantis/pull/774)).
+- Links that open a file in IntelliJ IDEA, `idea://open?file=…`, open on click, like those of VS Code, Cursor, Windsurf and Zed. Other `idea://` links stay text. Thanks @buer5 and @Applemoon ([#780](https://github.com/NahumLitvin/prismantis/pull/780)).
+- A link or image whose target is in angle brackets, like `[notes](<file:///home/me/My Drive/notes.md>)`, draws as one. Before, a space in the target left the whole markdown source on screen. Thanks @tomerbr1 ([#782](https://github.com/NahumLitvin/prismantis/pull/782)).
+
+### Fixed
+
+- A bare URL draws once, not twice, in a terminal without hyperlinks. Thanks @omermosko4 ([#781](https://github.com/NahumLitvin/prismantis/pull/781)).
+- With `thinkingStyle` set to `summary` or `full`, thoughts and progress notes draw once after you paste an image. Thanks @Nanako0129 ([#778](https://github.com/NahumLitvin/prismantis/pull/778)).
+- In iTerm2, a table cell that opens in Hebrew reads right to left, however much English it holds, and a cell that wraps keeps one direction. Thanks @tomerbr1 ([#765](https://github.com/NahumLitvin/prismantis/pull/765)).
+
 ## [0.58.0] - 2026-12-23
 
 A theme plugin for [Orca](https://github.com/stablyai/orca), replies that draw right in Orca's terminal, and flowcharts as cards in the desktop app.
