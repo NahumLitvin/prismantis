@@ -646,7 +646,7 @@ const cellFlow = (style: Style, nodes: Inline[], whole: Inline[], held: boolean,
 const noteHover = (style: Style, note: number | undefined) =>
   note === undefined || style.noteKey === undefined ? {} : { hover: { scope: `fn:${style.noteKey}:${note}`, inverse: true } }
 
-const SOFT_BREAK: Inline = { kind: 'text', text: '\u200B' }
+const SOFT_BREAK = { kind: 'text' as const, text: '\u200B' }
 
 const pinnedOnDesktop = (style: Style, text: string): boolean =>
   style.gridFace === true && !/\s/.test(text.trim()) && (text !== text.trim() || longestWord(text) < width(text))
@@ -1309,8 +1309,11 @@ const percentShares = (widths: number[]): number[] => {
 
 const drawnCells = (style: Style, n: number): number => (style.monoFace ? Math.ceil(n / DESKTOP_ROOM) + 1 : n)
 
+const WORD_FLOOR_MAX = 24
+const WORD_PIECE = 12
+
 const tableColumn = (style: Style, w: number, share: number, word: number) =>
-  style.gridFace ? { width: `${share}%`, flexShrink: 1, minWidth: drawnCells(style, Math.min(word, w)) } : { width: w, flexShrink: 0 }
+  style.gridFace ? { width: `${share}%`, flexShrink: 1, minWidth: drawnCells(style, Math.min(word, w, WORD_FLOOR_MAX)) } : { width: w, flexShrink: 0 }
 
 const tableRuleRun = ({ Box, Text }: ElementTable, style: Style, w: number, share: number, word: number, char: string, heavy: boolean, key: string) => {
   if (!style.gridFace) return <Text key={key} color={style.theme.tableRule} dimColor={!heavy && !style.theme.tableRule}>{char.repeat(w)}</Text>
@@ -1327,9 +1330,17 @@ const laidWidth = (style: Style, widths: number[], columns: number, box: boolean
 
 const laidLine = (style: Style) => (style.gridFace ? { flexWrap: 'nowrap' as const } : {})
 
+const breakWord = (word: string): string =>
+  longestWord(word) <= WORD_PIECE ? word : graphemes(word).map((g, i) => (i > 0 && i % WORD_PIECE === 0 ? SOFT_BREAK.text : '') + g).join('')
+
+const breakLong = (nodes: Inline[]): Inline[] =>
+  nodes.map(n => ('children' in n ? { ...n, children: breakLong(n.children) } : { ...n, text: n.text.replace(/\S+/g, breakWord) }))
+
 const laidBreak = (style: Style, runs: Inline[], floor: number): Inline[] => {
-  const text = inlineText(runs)
-  return style.gridFace && width(text) > floor && !/\s/.test(text) ? [...runs, SOFT_BREAK] : runs
+  if (!style.gridFace) return runs
+  const broken = floor > WORD_FLOOR_MAX ? breakLong(runs) : runs
+  const text = inlineText(broken)
+  return width(text) > Math.min(floor, WORD_FLOOR_MAX) && !/[\s\u200B]/.test(text) ? [...broken, SOFT_BREAK] : broken
 }
 
 const laidRuleSpace = (style: Style) => (style.gridFace ? { marginY: 1, ...laidLine(style) } : {})
