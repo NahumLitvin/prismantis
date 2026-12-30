@@ -26,7 +26,7 @@ import type { Style } from './theme'
 import { isDarkLook, isLookFile, lookFile } from './system-look'
 import { RANDOM_THEMES, pickLightTheme, pickTheme, resolveStyle } from './theme'
 import type { ApiMessage, GroupThinking, NormMessage, ThinkingIndex, ThinkingStyle, ThinkingToggle } from './thinking'
-import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, thinkingForGroup, thinkingTextKey } from './thinking'
+import { EMPTY_THINKING_INDEX, buildThinkingIndex, groupUuidOf, renderThinkingList, rowId, thinkingForGroup, thinkingTextKey } from './thinking'
 import { DEFAULT_COLUMNS, DESKTOP_ROOM, MIN_COLUMNS } from './layout'
 import type { Terminal } from './rtl'
 import { ROW_MARK_TEXT, TERMINALS, hasRtl, opensLatin } from './rtl'
@@ -1738,7 +1738,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'AssistantMessage', ...here }, async ($, e, next) => {
-    if (toolRowsOn && style.thinkingStyle !== 'native') noteSeenUuid($, thinking.seenAssistants, thinking, e.requestId)
+    if (toolRowsOn && style.thinkingStyle !== 'native') noteSeenUuid($, thinking.seenAssistants, thinking, rowId(e.requestId))
     if (e.surface === 'terminal' && e.viewport?.columns) pane = e.viewport.columns
     const blocks = parseCached(e.props.text)
     if (blocks.length === 0) return next(e)

@@ -56,6 +56,13 @@ export const EMPTY_THINKING_INDEX: ThinkingIndex = {
   byToolId: new Map(),
 }
 
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+const DERIVED_TAIL = '00000000'
+const FIRST_BLOCK_TAIL = '000000000000'
+
+export const rowId = (id: string): string =>
+  UUID.test(id) && !id.startsWith(DERIVED_TAIL, 24) ? `${id.slice(0, 24)}${FIRST_BLOCK_TAIL}` : id
+
 export const cleanThinking = (raw: string): string => raw.replace(CONTROL, '')
 
 export const thinkingTextKey = (raw: string): string => cleanThinking(raw).trim().replace(/\s+/g, ' ').slice(0, 200)
@@ -166,7 +173,7 @@ const pairUuids = (normAsst: readonly NormMessage[], timeline: TimelineEntry[], 
     const matched = findAnchor(timeline, assistantIndices, ai, row)
     if (!matched) continue
     const entry = timeline[assistantIndices[matched.first]!]
-    if (entry && entry.kind !== 'user' && row.uuid) entry.uuid = row.uuid
+    if (entry && entry.kind !== 'user' && row.uuid) entry.uuid = rowId(row.uuid)
     ai = matched.last + 1
   }
 }
@@ -187,7 +194,7 @@ export const buildThinkingIndex = (norm: readonly NormMessage[], api: readonly A
 }
 
 export const groupUuidOf = (requestId: string): string =>
-  requestId.startsWith('collapsed-') ? requestId.slice('collapsed-'.length) : ''
+  requestId.startsWith('collapsed-') ? rowId(requestId.slice('collapsed-'.length)) : ''
 
 const resolveGroupStart = (
   index: ThinkingIndex,
