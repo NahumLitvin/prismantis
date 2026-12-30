@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.60.0] - 2026-12-30
+
+The key point hint can go once instead of with every prompt, and long words no longer push a desktop table out of its card.
+
+### Added
+
+- `keyPointHintWhen`, `every` by default. With `once`, the key point hint goes with the first prompt of a session, then again only after a compaction or `/clear`, so a long session spends fewer tokens on it. Thanks @Echo009 ([#787](https://github.com/NahumLitvin/prismantis/pull/787)).
+
+### Fixed
+
+- In the Claude Code desktop app, a table column can shrink below a word longer than 24 characters, and that word breaks onto the next line. Before, one long word could push the last column out of the card. Thanks @kurokeita ([#789](https://github.com/NahumLitvin/prismantis/pull/789)).
+- A command whose output another mod draws itself, such as show-your-work's `/img`, shows that drawing. Thanks @Liquidmasl ([#788](https://github.com/NahumLitvin/prismantis/pull/788)).
+- File paths open on click in Rex. Thanks @raisedadead ([#788](https://github.com/NahumLitvin/prismantis/pull/788)).
+- In a Hebrew line, a footnote mark opens its note and code keeps its link and color. On Warp and kitty the mark sits after its English word. In Windows Terminal, and in Hebrew tables in Apple Terminal, the mark still does not open. Thanks @tomerbr1 ([#788](https://github.com/NahumLitvin/prismantis/pull/788)).
+
 ## [0.59.0] - 2026-12-30
 
 Copy buttons for pictures and HTML tables in the Claude Code desktop app on macOS, and more links that open on click.
