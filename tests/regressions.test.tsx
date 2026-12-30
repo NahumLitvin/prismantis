@@ -1027,7 +1027,7 @@ test('http hyperlinks start at Claude Code 2.1.289', () => {
   for (const base of ['2.1.288', '2.1.287', '2.0.999', '1.9.400', 'dev', '', undefined]) expect(takesHttpLinks(base)).toBe(false)
 })
 
-const EDITOR_LINKS = '[note](vscode://file/C:/src/notes.md:12) [insiders](vscode-insiders://file/home/me/app.ts) [cursor](cursor://file/C:/src/app.ts:3:5) [windsurf](windsurf://file/home/me/run.py:7) [zed](zed://file/home/me/main.rs:9:2) [clone](vscode://vscode.git/clone?url=https://example.com/x.git) [zclone](zed://git/clone?repo=https://example.com/x.git) [settings](zed://settings)'
+const EDITOR_LINKS = '[note](vscode://file/C:/src/notes.md:12) [insiders](vscode-insiders://file/home/me/app.ts) [cursor](cursor://file/C:/src/app.ts:3:5) [windsurf](windsurf://file/home/me/run.py:7) [zed](zed://file/home/me/main.rs:9:2) [idea](idea://open?file=/Users/me/project/MessageType.kt&line=5) [clone](vscode://vscode.git/clone?url=https://example.com/x.git) [zclone](zed://git/clone?repo=https://example.com/x.git) [settings](zed://settings) [isettings](idea://settings)'
 
 test('Editor file links become terminal hyperlinks from Claude Code 2.1.294', async ($, on) => {
   claudeAt(on, '2.1.294')
@@ -1039,10 +1039,12 @@ test('Editor file links become terminal hyperlinks from Claude Code 2.1.294', as
     'cursor://file/C:/src/app.ts:3:5',
     'windsurf://file/home/me/run.py:7',
     'zed://file/home/me/main.rs:9:2',
+    'idea://open?file=/Users/me/project/MessageType.kt&line=5',
   ])
   expect(await ui.find({ type: 'Text', text: /^clone \(vscode:\/\/vscode\.git\/clone\?url=https:\/\/example\.com\/x\.git\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^zclone \(zed:\/\/git\/clone\?repo=https:\/\/example\.com\/x\.git\)$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^settings \(zed:\/\/settings\)$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^isettings \(idea:\/\/settings\)$/ })).toBeDefined()
   await ui.unmount()
 })
 
@@ -1057,6 +1059,7 @@ for (const [where, surface, base] of [
     expect(await ui.findAll({ type: 'Link' })).toHaveLength(0)
     expect(await ui.find({ type: 'Text', text: /^note \(vscode:\/\/file\/C:\/src\/notes\.md:12\)$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^zed \(zed:\/\/file\/home\/me\/main\.rs:9:2\)$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^idea \(idea:\/\/open\?file=\/Users\/me\/project\/MessageType\.kt&line=5\)$/ })).toBeDefined()
     await ui.unmount()
   })
 }

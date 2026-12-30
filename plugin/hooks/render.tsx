@@ -160,7 +160,7 @@ const opensObsidianNote = (href: string): boolean =>
 
 const isHyperlink = (href: string, reach: Reach): boolean =>
   (reach.httpLinks ? /^https?:/i : /^(https:|http:\/\/localhost(:\d+)?([/?#]|$))/i).test(href)
-  || (reach.editorLinks && /^(vscode(-insiders)?|cursor|windsurf|zed):\/\/file\//i.test(href))
+  || (reach.editorLinks && (/^(vscode(-insiders)?|cursor|windsurf|zed):\/\/file\//i.test(href) || /^idea:\/\/open\?(?:[^#]*&)?file=/i.test(href)))
   || (reach.obsidianLinks && opensObsidianNote(href))
   || (reach.fileLinks !== null && /^file:/i.test(href) && !launches(href) && opens(reach, href))
 
