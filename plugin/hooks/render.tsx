@@ -1251,21 +1251,32 @@ const stackedTable = (el: ElementTable, style: Style, block: TableBlock, columns
       </Box>
     )
   }
-  const pairLine = (labels: Inline[][], values: Inline[][], c: number, i: number, k: string): RenderElement => (
-    <Box key={`${k}.${c}.${i}`} flexDirection="row">
-      {label(labels, i, `${k}.${c}.h${i}`)}
-      <Text>
-        {' '}
-        {values[i] ? pressInline(el, style, values[i]!, room, `${k}.${c}.v${i}`, tip) ?? renderInline(el, style, values[i]!, `${k}.${c}.v${i}`) : ''}
-      </Text>
-    </Box>
-  )
+  const pressable = (cell: TableCell, line: Inline[], c: number, i: number, k: string): RenderElement | null => {
+    const text = <Text>{renderInline(el, style, line, `${k}.${c}.v${i}`)}</Text>
+    const button = pressToCopy(el, style, cell, line, `${k}.${c}.v${i}`, `${k}.${c}`, text)
+    return button === text ? null : button
+  }
+  const pairLine = (labels: Inline[][], values: Inline[][], cell: TableCell, c: number, i: number, k: string): RenderElement => {
+    const line = values[i]
+    const tipped = line ? pressInline(el, style, line, room, `${k}.${c}.v${i}`, tip) : null
+    const button = style.copyCell && line && !tipped ? pressable(cell, line, c, i, k) : null
+    return (
+      <Box key={`${k}.${c}.${i}`} flexDirection="row">
+        {label(labels, i, `${k}.${c}.h${i}`)}
+        <Text>
+          {' '}
+          {button || !line ? '' : tipped ?? renderInline(el, style, line, `${k}.${c}.v${i}`)}
+        </Text>
+        {button}
+      </Box>
+    )
+  }
   const record = (cells: TableCell[], i: number): RenderElement[] => {
     const k = `${key}.r${i}`
     return block.header.flatMap((h, c) => {
       const labels = wrapInline(headerRuns(h), labelW)
       const values = wrapInline(cells[c]!, room)
-      return Array.from({ length: Math.max(1, Math.max(labels.length, values.length)) }, (_, l) => pairLine(labels, values, c, l, k))
+      return Array.from({ length: Math.max(1, Math.max(labels.length, values.length)) }, (_, l) => pairLine(labels, values, cells[c]!, c, l, k))
     })
   }
   const lines: RenderElement[] = block.rows.flatMap((r, i) => [
@@ -1379,6 +1390,29 @@ const treeRuns = (tree: Tree | undefined, style: Style, group: Group | undefined
   runs: tree ? { column: 0, starts: tree.starts[0]!, sizes: tree.sizes[0]! } : group,
 })
 
+const squeeze = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+export const selectionInCell = (selection: string, cell: string): string | undefined => {
+  const whole = squeeze(cell)
+  const longest = (line: string) => [line, ...line.split(/│|\s{2,}/)].map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length).slice(0, 1)
+  const [first, ...rest] = selection.split('\n').flatMap(longest)
+  return rest.reduce<string | undefined>((joined, piece) => joined && [`${joined} ${piece}`, joined + piece].find(text => whole.includes(text)), first)
+}
+
+const linksIn = (nodes: Inline[]): boolean => nodes.some(n => ('href' in n && n.href !== undefined) || ('children' in n && linksIn(n.children)))
+
+const withoutMarks = (nodes: Inline[]): string => nodes.map(n => (n.kind === 'footnote' ? '' : 'children' in n ? withoutMarks(n.children) : n.text)).join('')
+
+const pressToCopy = (el: ElementTable, style: Style, cell: Inline[], line: Inline[], key: string, cellKey: string, text: RenderElement): RenderElement => {
+  const copyCell = style.copyCell
+  if (!copyCell || linksIn(cell) || !inlineText(line).trim()) return text
+  const value = withoutMarks(cell).trim()
+  if (!value) return text
+  const { Button } = el
+  const within = style.within ?? ''
+  return <Button key={`${within}${key}.cell`} plain label={inlineText(line).trim()} hover={{ scope: `cell:${style.noteKey ?? ''}:${within}${cellKey}`, inverse: true }} onPress={press => copyCell(value, press.surface)}>{text}</Button>
+}
+
 const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kind: 'table' }>, columns: number, key: string, rtl: boolean, tip?: Tip) => {
   const { Box, Text } = el
   const t = style.theme
@@ -1454,7 +1488,9 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
     return <Text key={k}>{renderInline(el, style, terminalLine(parts), k)}</Text>
   }
 
-  const row = (cells: Inline[][], k: string, isHeader: boolean, border: (k: string, text: string) => RenderElement = bar, at?: number, whole = cells) => drawsTextRows(style, rtl) ? terminalRow(cells, k, isHeader) : (
+  const sourceRow = (at: number | undefined, whole: Inline[][]) => (at === undefined ? whole : base.rows[at]!)
+
+  const row = (cells: Inline[][], k: string, isHeader: boolean, border: (k: string, text: string) => RenderElement = bar, at?: number, whole = cells, cellKey = k) => drawsTextRows(style, rtl) ? terminalRow(cells, k, isHeader) : (
     <Box key={k} flexDirection="row" columnGap={columnGap} alignItems="stretch" {...laidLine(style)}>
       {!box && lead(k)}
       {box && border(`${k}.l`, wall('│ '))}
@@ -1472,7 +1508,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
               ?? (isHeader
                 ? <Text bold color={t.tableHeader}>{style.gridFace || runs.some(n => n.kind !== 'text') ? renderInline(el, style, runs, `${k}.${c}`) : inlineText(runs)}</Text>
                 : mirror && inlineText(content).trim() === '' ? <Text>{' '.repeat(w)}</Text>
-                : <Text {...face}>{renderInline(el, style, runs, `${k}.${c}`, numberFace)}</Text>)}
+                : pressToCopy(el, style, sourceRow(at, whole)[c]!, runs, `${k}.${c}`, `${cellKey}.${c}`, <Text {...face}>{renderInline(el, style, runs, `${k}.${c}`, numberFace)}</Text>))}
           </Box>
         )
         return [i > 0 && (box ? border(`${k}.${c}s`, wall(' │ ')) : spacer(`${k}.${c}g`)), cellBox]
@@ -1490,7 +1526,7 @@ const renderTable = (el: ElementTable, style: Style, block: Extract<Block, { kin
       return wrapInline(isHeader ? headerRuns(content) : content, w)
     })
     return Array.from({ length: Math.max(...wrapped.map(l => l.length)) }, (_, i) =>
-      row(wrapped.map(l => l[i] ?? []), `${k}.${i}`, isHeader, undefined, at, cells))
+      row(wrapped.map(l => l[i] ?? []), `${k}.${i}`, isHeader, undefined, at, cells, k))
   }
 
   if (box) {
@@ -1631,7 +1667,7 @@ const leadInline = (blocks: Block[]): Inline[] => {
 }
 
 const renderNested = (el: ElementTable, style: Style, blocks: Block[], columns: number, key: string, copy?: CopyButton, fold?: Fold, tip?: Tip) =>
-  renderBlocks(el, style, blocks, columns, drawMath(el, style, blocks), copy && ((text, id, label, html) => copy(text, `${key}.${id}`, label, html)), fold && ((id, hidden, k) => fold(id, hidden, `${key}.${k}`)), tip)
+  renderBlocks(el, { ...style, within: `${style.within ?? ''}${key}.` }, blocks, columns, drawMath(el, style, blocks), copy && ((text, id, label, html) => copy(text, `${key}.${id}`, label, html)), fold && ((id, hidden, k) => fold(id, hidden, `${key}.${k}`)), tip)
 
 const quoteBar = (el: ElementTable, text: string, color: string | undefined, lines: number) =>
   lines <= 1 ? <el.Text color={color}>{text}</el.Text> : clip(el, width(text), <el.Text color={color}>{Array.from({ length: lines }, () => text).join('\n')}</el.Text>)

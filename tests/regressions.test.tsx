@@ -542,6 +542,7 @@ test('the help screen shows every element prismantis draws', async () => {
   expect(showcaseText([])).toContain('copyButtonStyle')
   expect(showcaseText([])).toContain('textCopyButtons')
   expect(showcaseText([])).toContain('sectionCopyButtons')
+  expect(showcaseText([])).toContain('Set `cellCopy` to `true` and, in the terminal, press a table cell to copy its text')
   expect(showcaseText([])).toContain('promptCopyButtons')
   expect(showcaseText([])).toContain('Set `diagramOpen` in `/config` and on macOS that line and every drawn diagram get a `⤢ open` button')
   expect(showcaseText([])).toContain('each block shows a dim ⧉ instead: point at it for its buttons')

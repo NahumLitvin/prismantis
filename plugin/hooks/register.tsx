@@ -15,7 +15,7 @@ import { drawTogether } from './gate'
 import type { Nav, NavWay } from './nav'
 import { navConfirmed, navPress, navRefused, newNav, noteSeen, spotsOf, textKey, toolKey } from './nav'
 import type { CallWatch, CopyButton, DrawPaste, Drawn, Fold, Hues, Script, TerminalEnv } from './render'
-import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsEngineRow, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapEngineRow, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
+import { MARK, SCRIPT_SHOW, SCRIPT_TOOL, atLeast, bashEdits, chipLabel, createsFreshFiles, drawScript, dropRunning, scriptChip, lineCount, drawMath, drawsHyperlinks, drawsToolPictures, editNotes, fileRoot, hasShellOutput, holdsEngineRow, holdsImage, instanceKey, isPlan, isReadOnlyCall, isUnfinished, leftToEngine, markerRoom, mirrored, noteTip, pasteLang, pathsToProbe, planBlock, drawsOwnFill, planRoom, toolPathsToProbe, remember, rememberCall, renderBashEdits, renderBlocks, renderDiffCard, renderDiffOutput, diffOutput, resultText, renderExpandedCall, renderFailure, renderPlan, renderPlanHead, renderReply, renderShellResult, renderToolGroup, renderToolText, renderToolRow, renderTurnDuration, swapEngineRow, renderUserPrompt, promptSource, replyRoom, replyStyleFor, scriptLines, selectionInCell, takesClickableMarks, takesEditorLinks, takesHttpLinks, takesMonoText, watchCalls, withoutBashEdits } from './render'
 import type { SetupStep } from './help'
 import { ESSENTIAL_STEPS, HINT, ISSUE_HINT, KEY_POINT_HINT, NARROW_PANE, PROSE_STYLE_HINT, narrowHint, SETUP_DONE, SETUP_ESSENTIALS_DONE, SETUP_MORE, SETUP_PANE_KEYS, SETUP_PANE_OPENED, ORCA_IMAGES_OFF, THEME_PREVIEW, findSetup, helpText, languageShowcase, rtlShowcaseText, setupParts, setupSteps, setupText, showcaseText } from './help'
 import { PRESET_NAMES } from './presets'
@@ -750,7 +750,30 @@ const folder = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolv
   return { folded, faced: look?.face !== undefined, element, around: (rows, hover) => <el.Button key={`${key}.rows`} plain label={label} hover={hover} onPress={toggle}>{rows}</el.Button> }
 }
 
+const NO_COPY = { copyButtons: false, cellCopy: false }
+
 const copies = { last: 0, pending: 0, queue: Promise.resolve() as Promise<unknown> }
+
+const usedSelection = { last: '' }
+
+const lastSelection = async ($: EngineInterface) => {
+  try {
+    return await $.ui.selection()
+  } catch {
+    return undefined
+  }
+}
+
+const copyCellNow = async ($: EngineInterface, style: Style, cell: string, surface: RenderSurface, id: string | undefined): Promise<string> => {
+  const selected = id === undefined ? undefined : await lastSelection($)
+  const seen = selected ? `${selected.requestId}\n${selected.text}` : ''
+  if (seen !== usedSelection.last) usedSelection.last = ''
+  const part = selected?.requestId === id && selected && !usedSelection.last ? selectionInCell(selected.text, cell) : undefined
+  const said = await copyNow($, style, part ?? cell, surface)
+  if (!part || said !== 'Copied') return said
+  usedSelection.last = seen
+  return 'Copied selection'
+}
 
 const lastCopy = (run: () => Promise<string>): Promise<string | null> => {
   const turn = ++copies.last
@@ -825,7 +848,7 @@ const copyButton = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['re
 
 const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, blocks: ReturnType<typeof parse>, columns: number, math: Map<number, Typeset> = new Map(), pictures: Map<number, Picture> = new Map(), reply?: string, open?: string[], notes?: { id: string; press: boolean }, planMath?: Map<number, Typeset>): RenderElement[] => {
   const copy = copyButton($, el, style)
-  const drawn = drawPlans($, el, style, blocks, columns, drawDiagrams(el, style, blocks, columns - markerRoom(style)), open, planMath)
+  const drawn = drawPlans($, el, style, blocks, columns, drawDiagrams(el, style, blocks, columns - markerRoom(style)), open, planMath, notes?.id)
   const Image = 'Image' in el ? el.Image : null
   if (Image) {
     for (const [i, formula] of math) {
@@ -838,7 +861,13 @@ const drawMarkdown = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['
     }
   }
   const tip = notes?.press ? noteTip(blocks, text => void $.ui.toast(text)) : undefined
-  const elements = renderBlocks(el, notes ? { ...style, noteKey: instanceKey(notes.id) } : style, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)
+  const copyCell = async (text: string, surface: RenderSurface) => {
+    const said = await lastCopy(() => copyCellNow($, style, text, surface, notes?.id)).catch(() => 'Copy failed')
+    if (said) $.ui.toast(said)
+  }
+  const noted = notes ? { ...style, noteKey: instanceKey(notes.id) } : style
+  const drawnStyle = style.cellCopy ? { ...noted, copyCell } : noted
+  const elements = renderBlocks(el, drawnStyle, blocks, columns, drawMath(el, style, blocks, drawn), copy, folder($, el, open, false, style.folds === 'open'), tip)
   const button = reply === undefined ? null : copy(reply, 'reply', '⧉ copy reply')
   if (!button) return elements
   return [...elements, style.copyButtonStyle === 'hover' ? replyMarker(el, button, notes?.id) : <el.Box key="reply" alignSelf="flex-end">{button}</el.Box>]
@@ -1282,8 +1311,8 @@ const planOf = (tool: string, output: unknown): { plan: string; filePath?: strin
   return typeof filePath === 'string' ? { plan, filePath } : { plan }
 }
 
-const drawPlans = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, blocks: ReturnType<typeof parse>, columns: number, drawn: Drawn, open?: string[], math?: Map<number, Typeset>): Drawn => {
-  for (const [i, block] of blocks.entries()) if (isPlan(style, block)) drawn.set(i, { element: renderPlan(el, style, drawMarkdown($, el, style, parse(block.lines.join('\n'), { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns - planRoom(style), math, undefined, undefined, open), `b${i}`) })
+const drawPlans = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, blocks: ReturnType<typeof parse>, columns: number, drawn: Drawn, open?: string[], math?: Map<number, Typeset>, id?: string): Drawn => {
+  for (const [i, block] of blocks.entries()) if (isPlan(style, block)) drawn.set(i, { element: renderPlan(el, style, drawMarkdown($, el, { ...style, within: `${style.within ?? ''}b${i}.plan.` }, parse(block.lines.join('\n'), { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns - planRoom(style), math, undefined, undefined, open, id === undefined ? undefined : { id, press: false }), `b${i}`) })
   return drawn
 }
 
@@ -1429,7 +1458,7 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: ['UserMessage', 'AssistantMessage', 'ToolGroup'], surface: 'terminal' }, ($, e, next) =>
     e.viewport?.isFullscreen === false ? drawTogether(gate, open => void $.clock.after(DRAW_TOGETHER_MS, open), async () => next(e)) : next(e))
   const forSurface = (base: Style, { surface, viewport }: { surface: RenderSurface; viewport?: { isFullscreen?: boolean } }, links: LinkReach): Style => {
-    const drawn = surface === 'terminal' ? { ...base, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths, lineLinks: !links.opensApps } : {}) } : { ...base, hyperlinks: true, htmlCopy: appCopy(base, surface), diagramOpen: false, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
+    const drawn = surface === 'terminal' ? { ...base, cellCopy: base.cellCopy && links.marks, hyperlinks: links.hyperlinks, ...(links.http || links.editor ? { httpLinks: links.http, ...appLinks(links, viewport?.isFullscreen), fileLinks: links.files, pathLinks: links.paths, lineLinks: !links.opensApps } : {}) } : { ...base, hyperlinks: true, htmlCopy: appCopy(base, surface), diagramOpen: false, cellCopy: false, nativeCode: true, gridFace: surface === 'desktop' || surface === 'vscode', monoFace: surface === 'desktop' && links.monoText, svgArt: surface === 'vscode', svgFigures: surface === 'desktop' }
     const rooted = links.root === undefined ? drawn : { ...drawn, cwd: links.root }
     return (surface === 'mobile' || surface === 'vscode') && rooted.copyButtonStyle === 'hover' ? { ...rooted, copyButtonStyle: 'inline' } : rooted
   }
@@ -1687,7 +1716,7 @@ export const register: Register = (on, options) => {
       landing = land
       if (land) landSetupFocus($, land)
     }
-    const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
+    const base = { ...forSurface(style, e, await linkReach($, probes, style)), ...NO_COPY, pathLinks: false, images: await imagesOn($, probes, e) }
     const view: SetupView = { el: $.ui.resolve(e), base, options, at, step, current: currentOf(step), columns: e.props.bodyColumns, rows: e.props.scroll.bodyRows, pick: value => void pickInPane($, picked, at, value, currentOf).catch(() => undefined) }
     return setupKeyboardPane($, view, await read($, setupFocus), picked.theme)
   })
@@ -1701,7 +1730,7 @@ export const register: Register = (on, options) => {
     const found = e.props.command === 'prismantis' ? findSetup(PRESET_NAMES, e.props.text) : undefined
     if (found) {
       const el = $.ui.resolve(e)
-      const base = { ...forSurface(style, e, await linkReach($, probes, style)), copyButtons: false, pathLinks: false, images: await imagesOn($, probes, e) }
+      const base = { ...forSurface(style, e, await linkReach($, probes, style)), ...NO_COPY, pathLinks: false, images: await imagesOn($, probes, e) }
       return <el.Box flexDirection="column" rowGap={1}>{drawSetup($, el, base, options, found, columnsOf(e.viewport, base))}</el.Box>
     }
     const blocks = parseCached(e.props.text)
@@ -1768,6 +1797,6 @@ export const register: Register = (on, options) => {
     const el = $.ui.resolve({ surface: e.surface, component: 'AssistantMessage' })
     const { Box } = el
     const surfaceStyle = forSurface(style, e, await linkReach($, probes, style))
-    return { value: <Box flexDirection="column" rowGap={1} {...fullWidth(e.text)}>{drawMarkdown($, el, { ...surfaceStyle, copyButtons: false }, blocks, Math.max(MIN_COLUMNS, e.columns || 0))}</Box> }
+    return { value: <Box flexDirection="column" rowGap={1} {...fullWidth(e.text)}>{drawMarkdown($, el, { ...surfaceStyle, ...NO_COPY }, blocks, Math.max(MIN_COLUMNS, e.columns || 0))}</Box> }
   })
 }
