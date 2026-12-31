@@ -168,6 +168,21 @@ test('cellCopy gives every cell of a reply its own key, in quotes, lists and pla
   await ui.unmount()
 })
 
+test('cellCopy tells apart the cells of plans inside two plans', { options: { cellCopy: true, planStyle: 'card' } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  claudeAt(on, '2.1.295')
+  const copies = recordCopies(on)
+  await startSession($, on)
+  const outer = (word: string) => `\`\`\`\`\`plan\n${plan.replace('five', word)}\n\`\`\`\`\``
+  const ui = await $.ui.mount(cellMount(`${outer('one')}\n\n${outer('two')}`, 80))
+  const keys = (await cellButtons(ui)).map(b => b.key)
+  expect(keys.length).toBe(2)
+  expect(new Set(keys).size).toBe(2)
+  await pressAll(ui)
+  expect(copies).toEqual(['one', 'two'])
+  await ui.unmount()
+})
+
 test('the setup preview draws its table without cell buttons', { options: { cellCopy: true } }, async ($, on) => {
   clipboardEnv(on, 'other')
   claudeAt(on, '2.1.295')

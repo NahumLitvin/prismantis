@@ -766,8 +766,9 @@ const lastSelection = async ($: EngineInterface) => {
 
 const copyCellNow = async ($: EngineInterface, style: Style, cell: string, surface: RenderSurface, id: string | undefined): Promise<string> => {
   const selected = id === undefined ? undefined : await lastSelection($)
-  const seen = `${id}\n${selected?.text}`
-  const part = selected?.requestId === id && selected && seen !== usedSelection.last ? selectionInCell(selected.text, cell) : undefined
+  const seen = selected ? `${selected.requestId}\n${selected.text}` : ''
+  if (seen !== usedSelection.last) usedSelection.last = ''
+  const part = selected?.requestId === id && selected && !usedSelection.last ? selectionInCell(selected.text, cell) : undefined
   const said = await copyNow($, style, part ?? cell, surface)
   if (!part || said !== 'Copied') return said
   usedSelection.last = seen
@@ -1311,7 +1312,7 @@ const planOf = (tool: string, output: unknown): { plan: string; filePath?: strin
 }
 
 const drawPlans = ($: EngineInterface, el: ReturnType<EngineInterface['ui']['resolve']>, style: Style, blocks: ReturnType<typeof parse>, columns: number, drawn: Drawn, open?: string[], math?: Map<number, Typeset>, id?: string): Drawn => {
-  for (const [i, block] of blocks.entries()) if (isPlan(style, block)) drawn.set(i, { element: renderPlan(el, style, drawMarkdown($, el, { ...style, within: `b${i}.plan.` }, parse(block.lines.join('\n'), { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns - planRoom(style), math, undefined, undefined, open, id === undefined ? undefined : { id, press: false }), `b${i}`) })
+  for (const [i, block] of blocks.entries()) if (isPlan(style, block)) drawn.set(i, { element: renderPlan(el, style, drawMarkdown($, el, { ...style, within: `${style.within ?? ''}b${i}.plan.` }, parse(block.lines.join('\n'), { numbers: style.highlightNumbers, paths: style.highlightPaths }), columns - planRoom(style), math, undefined, undefined, open, id === undefined ? undefined : { id, press: false }), `b${i}`) })
   return drawn
 }
 

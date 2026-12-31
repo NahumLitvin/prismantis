@@ -34,6 +34,41 @@ test('cellCopy: a press right after selecting part of a wrapped cell copies only
   await ui.unmount()
 })
 
+test('cellCopy copies the same words again once a press has seen the selection gone', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  claudeAt(on, '2.1.295')
+  const copies = recordCopies(on)
+  const now = selection(on)
+  await startSession($, on)
+  const ui = await $.ui.mount(cellMount(source, 50))
+  const { key } = (await cellButtons(ui, cellNote))[0]!
+  const picked = { text: 'load balancer', requestId: 'reply-1' }
+  for (const answer of [picked, picked, undefined, picked]) {
+    now.answer = answer
+    await ui.press({ key })
+  }
+  expect(copies).toEqual(['load balancer', cellNote, cellNote, 'load balancer'])
+  await ui.unmount()
+})
+
+test('cellCopy keeps a used selection used after a press in another reply', { options: { cellCopy: true } }, async ($, on) => {
+  clipboardEnv(on, 'other')
+  claudeAt(on, '2.1.295')
+  const copies = recordCopies(on)
+  const now = selection(on)
+  await startSession($, on)
+  const first = await $.ui.mount(cellMount(source, 50))
+  const second = await $.ui.mount({ ...cellMount(source, 50), requestId: 'reply-2' })
+  const { key } = (await cellButtons(first, cellNote))[0]!
+  now.answer = { text: 'load balancer', requestId: 'reply-1' }
+  await first.press({ key })
+  await second.press({ key: (await cellButtons(second, cellNote))[0]!.key })
+  await first.press({ key })
+  expect(copies).toEqual(['load balancer', cellNote, cellNote])
+  await first.unmount()
+  await second.unmount()
+})
+
 test('cellCopy ignores a selection from another reply or outside the cell and copies the whole cell', { options: { cellCopy: true } }, async ($, on) => {
   clipboardEnv(on, 'other')
   claudeAt(on, '2.1.295')
@@ -100,4 +135,9 @@ test('selectionInCell keeps the part of a selection that lies in the cell, acros
 
 test('selectionInCell joins lines that broke at a space and lines that broke inside a run', () => {
   expect(selectionInCell('中文內容很長的\n備註會 HTTPS\n折行', '中文內容很長的備註會 HTTPS 折行')).toBe('中文內容很長的備註會 HTTPS 折行')
+})
+
+test('selectionInCell keeps a box rule or a wide gap that belongs to the cell', () => {
+  expect(selectionInCell('left│right', 'left│right tail')).toBe('left│right')
+  expect(selectionInCell('left   right', 'left   right tail')).toBe('left right')
 })

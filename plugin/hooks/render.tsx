@@ -1394,7 +1394,7 @@ const squeeze = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 export const selectionInCell = (selection: string, cell: string): string | undefined => {
   const whole = squeeze(cell)
-  const longest = (line: string) => line.split(/│|\s{2,}/).map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length).slice(0, 1)
+  const longest = (line: string) => [line, ...line.split(/│|\s{2,}/)].map(squeeze).filter(piece => piece && whole.includes(piece)).sort((a, b) => b.length - a.length).slice(0, 1)
   const [first, ...rest] = selection.split('\n').flatMap(longest)
   return rest.reduce<string | undefined>((joined, piece) => joined && [`${joined} ${piece}`, joined + piece].find(text => whole.includes(text)), first)
 }
